@@ -13,6 +13,8 @@ import ErrorCarga from '../../components/ErrorCarga';
 import SelectorPaginado from '../../components/SelectorPaginado';
 import useListado from '../../hooks/useListado';
 import Paginacion from '../../components/Paginacion';
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../roles';
 
 // Redondea cada línea a pesos sin introducir decimales de coma flotante.
 function subtotalLinea(detalle) {
@@ -75,6 +77,8 @@ function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
 
 function Formulario({ registro }) {
     const navigate = useNavigate();
+    const { usuario } = useAuth();
+    const gestionaObras = [ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol);
     const [cliente, setCliente] = useState(String(registro?.id_cliente || ''));
     const [categoria, setCategoria] = useState(String(registro?.id_categoria_servicio || ''));
     const [detalles, setDetalles] = useState(registro?.detalles || []);
@@ -142,7 +146,7 @@ function Formulario({ registro }) {
         </fieldset></form>
         {modificado && <p>Guarda los cambios antes de aprobar o rechazar.</p>}
         {registro?.estado === 'Pendiente' && <p>Decidir sobre el presupuesto guardado: <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></p>}
-        {registro?.estado === 'Aprobado' && <p>{registro.id_obra
+        {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
             ? <Link to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
             : <Link to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
         {error && <div role="alert"><p>{error.message}</p>{Object.entries(error.errores || {}).map(([campo, mensaje]) => <p key={campo}>{mensaje}</p>)}</div>}

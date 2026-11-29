@@ -2,6 +2,42 @@
 
 El backend recibe las peticiones del frontend, comprueba permisos y trabaja con PostgreSQL.
 
+`config.js` obtiene los orígenes del frontend desde `CORS_ORIGINS`, separados por comas.
+En desarrollo admite por defecto `http://localhost:5173` y `http://127.0.0.1:5173`;
+en producción exige configurarlos explícitamente. `app.js` compara el origen exacto,
+responde los preflight autorizados y rechaza los demás con 403. Las peticiones sin
+`Origin` conservan las comprobaciones habituales de autenticación y permisos.
+
+Administrador General tiene acceso a todas las funcionalidades del ERP, incluidos compras,
+inventario, presupuestos, obras, facturación, reportes, usuarios y auditoría. Gamma permanece
+exclusivo del Técnico. Este acceso conserva las validaciones de negocio de cada operación.
+
+Administración, Supervisor de Obras y Administrador General pueden consultar, crear, editar
+presupuestos pendientes y decidir su aprobación o rechazo. Administración consulta categorías
+y tareas para cotizar y puede crear una tarea desde el presupuesto; el mantenimiento de
+categorías y la edición del catálogo de tareas permanecen con Supervisor y Administrador General.
+El acceso a presupuestos no concede a Administración permisos de gestión de obras.
+
+## Intentos de inicio de sesión
+
+`middlewares/limitarLogin.js` usa **express-rate-limit 8.7.5** solo en `POST /api/auth/login`.
+Las constantes `VENTANA_MINUTOS` y `MAX_INTENTOS_FALLIDOS`, al inicio del archivo, permiten
+cambiar los valores actuales: cinco fallos por combinación de IP y correo durante cinco minutos.
+El correo se normaliza igual que en el login; IPv6 se agrupa por red mediante la librería.
+Otra cuenta desde la misma IP tiene su propio contador. Un acceso correcto borra los fallos
+de esa combinación; los errores internos del servidor no cuentan como fallos de credenciales.
+
+Después de cinco fallos se devuelve HTTP 429 con `{ mensaje, reintentar_en_segundos }` y
+la cabecera `Retry-After`. Se espera lo que reste de la ventana, sin prolongarla con nuevos
+intentos bloqueados. También se comprueba el límite antes de validar una contraseña correcta.
+Las solicitudes simultáneas se cuentan provisionalmente mientras se resuelven.
+
+Los contadores están en RAM, vencen automáticamente y desaparecen al reiniciar Node. Esta
+configuración corresponde a una sola instancia; no añade tablas ni un almacén compartido.
+En desarrollo se utiliza la IP de la conexión local. Antes de publicar detrás del proxy de
+Render, debe comprobarse la topología y configurar `trust proxy` en `app.js` para ese proxy;
+no se activa a ciegas ni se confía directamente en un `X-Forwarded-For` enviado por el cliente.
+
 ## Fechas y zona horaria
 
 Los cálculos de documentos y saldos utilizan `tasa_iva` guardada en cada documento. Las NC copian la tasa de la factura original al registrarse; JavaScript, consultas SQL, vista materializada y comprobantes usan esa tasa. El 19 % permanece como regla predeterminada para nuevas compras y facturas del MVP, sin habilitar edición de IVA al usuario.
@@ -12,7 +48,7 @@ Gamma conserva el contrato offline de fecha de servicio `AAAA-MM-DD`: el backend
 
 ## Abonos y alertas de facturas de clientes
 
-El menú principal incluye también `obras-por-cerrar` y `presupuestos-pendientes`, solo para Supervisor de Obras y Administrador General. La primera consulta obras En proceso con al menos una tarea contratada y todas sus hojas Completadas; no exige firma para avisar ni finaliza automáticamente. La segunda consulta presupuestos Pendientes. Ambas se consultan en vivo, muestran cinco registros por página y enlazan al detalle existente. Administración y Bodega mantienen únicamente sus tipos de alertas anteriores; el backend verifica permisos por tipo.
+El menú principal incluye `obras-por-cerrar` para Supervisor de Obras y Administrador General, y `presupuestos-pendientes` también para Administración. La primera consulta obras En proceso con al menos una tarea contratada y todas sus hojas Completadas; no exige firma para avisar ni finaliza automáticamente. La segunda consulta presupuestos Pendientes. Ambas se consultan en vivo, muestran cinco registros por página y enlazan al detalle existente. El backend verifica permisos por tipo.
 
 `modules/pagos-documento/service.js` reutiliza `pago_documento` para proveedores y clientes. Para una factura de cliente obtiene el total reconstruido mediante `facturas-cliente/service.js`; las NC de monto y abonos se restan al saldo. Admite pagos parciales y completos en pesos enteros. La factura se bloquea antes de consultar su saldo, igual que al registrar una NC; pagos concurrentes no pueden superar lo pendiente. Pago y auditoría se confirman juntos y el UUID impide duplicar reintentos. Las notas de crédito no reciben abonos. Listado e historial conservan el endpoint `/api/pagos-documento/:id`, restringido a Administración/Administrador General.
 
@@ -59,6 +95,7 @@ Es un registro interno: no integra emisión tributaria SII. Comprobaciones: `nod
 | `db.js` | Crea y comparte el pool de conexiones a PostgreSQL. |
 | `middlewares/` | Controles que se ejecutan antes de una operación. |
 | `middlewares/auth.js` | Verifica el JWT y el estado del usuario; también comprueba los roles permitidos. |
+| `middlewares/limitarLogin.js` | Limita intentos de login por IP y correo; reúne el plazo y el máximo de fallos configurables. |
 | `modules/` | Agrupa las funcionalidades del sistema en carpetas. |
 | `utils/` | Funciones y herramientas compartidas por varios módulos. |
 | `utils/formatoImportes.js` | Formato de presentación CLP en pesos enteros para PDF. Excel aplica formato visual sin decimales a sus celdas monetarias numéricas, conservando el valor exportado. |
@@ -67,7 +104,7 @@ Es un registro interno: no integra emisión tributaria SII. Comprobaciones: `nod
 | `utils/decimales.js` | Convierte decimales no negativos ya validados a enteros con BigInt. Documentos de proveedor y recepciones comparten esta conversión; sus fórmulas y redondeos permanecen en cada servicio. |
 | `utils/validaciones.js` | Reglas para validar y normalizar RUT, nombres, correo y contraseña. |
 | `utils/ErrorHttp.js` | Permite que un servicio lance un error con estado y mensaje; `app.js` lo convierte en respuesta. |
-| `scripts/crearAdmin.js` | Se ejecuta manualmente para crear el administrador inicial. |
+| `scripts/crearAdmin.js` | Crea el administrador inicial desde una terminal: recibe el correo y pide la contraseña oculta y su confirmación; valida los datos y no sobrescribe cuentas existentes. |
 | `scripts/crearDatosPrueba.js` | Carga manualmente 3 clientes, 2 proveedores, 6 artículos, 3 presupuestos y una obra ficticios. Requiere seed actualizado, administrador activo y `tecnico@fyag.cl` creado con `crearUsuariosPrueba.js`. Reutiliza servicios y auditoría; los ingresos iniciales pasan por Cardex con claves de reintento estables. |
 
 Desde `backend`, ejecutar `node src/scripts/crearDatosPrueba.js` para cargar ejemplos. Si el administrador tiene otro correo, enviarlo como argumento: `node src/scripts/crearDatosPrueba.js correo@example.com`. Usa la base indicada en `.env`; está pensado para desarrollo y no se ejecuta al iniciar el servidor. No crea usuarios ni documentos tributarios.

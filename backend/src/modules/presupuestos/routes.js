@@ -3,7 +3,7 @@ const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
 const servicio = require('./service');
 
-router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.SUPERVISOR));
+router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.SUPERVISOR, config.roles.ADMINISTRACION));
 
 // GET /api/presupuestos/clientes: selector de clientes para la cotización.
 router.get('/clientes', async (req, res) => {

@@ -3,7 +3,8 @@ const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
 const servicio = require('./service');
 
-router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.SUPERVISOR));
+// Administración necesita consultar tareas y crear una nueva desde el presupuesto.
+router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.SUPERVISOR, config.roles.ADMINISTRACION));
 
 // GET /api/tareas-servicio
 router.get('/', async (req, res) => {
@@ -21,7 +22,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT /api/tareas-servicio/:id
-router.put('/:id', async (req, res) => {
+router.put('/:id', autorizar(config.roles.ADMIN, config.roles.SUPERVISOR), async (req, res) => {
     res.json(await servicio.guardar(req.body || {}, req.user.id_usuario, req.params.id));
 });
 

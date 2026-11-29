@@ -219,7 +219,7 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
     return (
         <section className="alpha">
             <div>{soloFormulario ? <button type="button" disabled={guardando} onClick={volver}>Volver al listado</button> : <Link to="/">Volver al inicio</Link>}</div>
-            {tipo === 'categorias' && usuario.rol === ROLES.BODEGA && <p><Link to="/alpha/articulos">Volver a artículos</Link></p>}
+            {tipo === 'categorias' && [ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p><Link to="/alpha/articulos">Volver a artículos</Link></p>}
             <h1>{titulo}</h1>
             <p>Los campos con * son obligatorios.</p>
             {errorRegiones && <p role="alert">No se pudo cargar el listado de regiones: {errorRegiones}

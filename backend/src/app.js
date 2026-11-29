@@ -10,7 +10,16 @@ const ErrorHttp = require('./utils/ErrorHttp');
 const app = express(); //Instancia de express
 
 app.use(helmet()); // cabeceras http
-app.use(cors());
+app.use(cors({
+  origin(origen, responder) {
+    // Herramientas de consola y consultas del servidor pueden no enviar Origin; siguen requiriendo autenticación.
+    if (!origen || config.corsOrigins.includes(origen)) return responder(null, true);
+    return responder(new ErrorHttp(403, 'Origen no permitido'));
+  },
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Retry-After'],
+}));
 // Las firmas de terreno requieren más espacio que los formularios del ERP.
 app.use('/api/gamma', express.json({ limit: '1mb' }), require('./modules/gamma/routes'));
 app.use(express.json());      // permite leer el cuerpo JSON de las peticiones

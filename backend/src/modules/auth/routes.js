@@ -1,11 +1,13 @@
 // Rutas HTTP: reciben la peticion, aplican seguridad y envian la respuesta
 const router = require('express').Router();
 const { autenticar } = require('../../middlewares/auth');
+const { limitarLogin, reiniciarIntentosLogin } = require('../../middlewares/limitarLogin');
 const servicio = require('./service');
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', limitarLogin, async (req, res) => {
     const resultado = await servicio.login(req.body || {});
+    await reiniciarIntentosLogin(req);
     res.json(resultado);
 });
 

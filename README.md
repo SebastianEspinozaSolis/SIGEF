@@ -57,6 +57,7 @@ Copiar y completar valores de `.env.example` a `.env`
 PORT=3000
 DATABASE_URL=postgresql://sigef_user:TU_CLAVE@localhost:5432/sigef
 JWT_SECRET=<texto largo y aleatorio>
+CORS_ORIGINS=http://localhost:5173
 ```
 
 Para generar un `JWT_SECRET` seguro:
@@ -68,8 +69,12 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 Crear el usuario administrador (una sola vez, y de nuevo cada vez que se reinicie la base):
  
 ```
-node src/scripts/crearAdmin.js admin@fyag.cl Admin1234
+node src/scripts/crearAdmin.js admin@fyag.cl
 ```
+
+El script solicita la contraseña y su confirmación sin mostrarlas mientras escribes.
+Valida el correo y exige una contraseña de al menos ocho caracteres, con una letra y un número.
+Si los datos no son válidos o la cuenta ya existe, informa el problema sin sobrescribirla.
 
 Para cargar cuentas ficticias de desarrollo de los demás roles (después de `seed.sql`), desde `backend`:
 

@@ -34,14 +34,16 @@ export default function Inicio() {
             <h2>Menú principal</h2>
             <nav className="alpha-menu" aria-label="Menú principal">
                 {usuario.rol === ROLES.TECNICO && <Link to="/gamma/" onClick={abrirTerreno}>Portal de terreno</Link>}
-                {[ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol) && <>
+                {[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION].includes(usuario.rol) &&
                     <Link to="/beta/presupuestos">Presupuestos</Link>
+                }
+                {[ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol) && <>
                     <Link to="/beta/obras">Obras</Link>
                     <Link to="/beta/categorias-servicio">Categorías de servicio</Link>
                 </>}
                 {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) &&
                     <Link to="/alpha/articulos"><strong>Artículos</strong><span>Catálogo, existencias y Cardex</span></Link>}
-                {usuario.rol === ROLES.BODEGA && <Link to="/alpha/recepciones-compra"><strong>Recepción de compras</strong><span>Recibir materiales contra documentos de proveedores</span></Link>}
+                {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/recepciones-compra"><strong>Recepción de compras</strong><span>Recibir materiales contra documentos de proveedores</span></Link>}
                 {[ROLES.BODEGA, ROLES.ADMIN].includes(usuario.rol) &&
                     <Link to="/alpha/inventario-fisico"><strong>Inventario físico</strong><span>Crear conteos y consultar diferencias</span></Link>}
                 {[ROLES.ADMIN, ROLES.ADMINISTRACION].includes(usuario.rol) && <>
@@ -49,9 +51,6 @@ export default function Inicio() {
                     <Link to="/alpha/clientes">Clientes</Link>
                     <Link to="/beta/facturas-clientes">Facturas de clientes</Link>
                     <Link to="/alpha/proveedores">Proveedores</Link>
-                </>}
-                {usuario.rol === ROLES.ADMINISTRACION && <>
-                    <div className="alpha-menu-pendiente"><strong>Presupuestos</strong><span>Pendiente de implementación</span></div>
                 </>}
             </nav>
             {errorTerreno && <p role="alert">{errorTerreno}</p>}
