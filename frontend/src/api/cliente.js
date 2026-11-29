@@ -9,7 +9,7 @@ import { API_URL } from '../config';
 import { configuracionSesion } from '../utils/sesion';
 
 
-export async function api(ruta, { method = 'GET', body, archivo = false, sesion } = {}) {
+export async function api(ruta, { method = 'GET', body, archivo = false, sesion, signal } = {}) {
     const area = sesion || (ruta.startsWith('/api/gamma/') ? 'gamma' : configuracionSesion(window.location.pathname).area);
     const claveToken = area === 'gamma' ? 'gamma-token' : 'token';
     const token = localStorage.getItem(claveToken); //Comprueba si hay token
@@ -17,6 +17,7 @@ export async function api(ruta, { method = 'GET', body, archivo = false, sesion 
     //El token lo agrega a la cabecera de peticion 
     const res = await fetch(`${API_URL}${ruta}`, {
         method,
+        signal,
         headers: {
             'Content-Type': 'application/json',
             ...(token && { Authorization: `Bearer ${token}` }),
@@ -26,6 +27,8 @@ export async function api(ruta, { method = 'GET', body, archivo = false, sesion 
 
     if (archivo && res.ok) return res.blob();
     const data = await res.json().catch(() => ({})); // Evita errores si la respuesta no es JSON
+    // Cancelar una lectura no debe tratarse como un fallo ni cerrar la sesión.
+    signal?.throwIfAborted();
 
     // Manejo de errores centralizado
     if (!res.ok) {

@@ -1,3 +1,4 @@
+const { unidadesPendientesSql } = require('../../utils/estadoTareasObra');
 const pool = require('../../db');
 const config = require('../../config');
 const ErrorHttp = require('../../utils/ErrorHttp');
@@ -16,8 +17,7 @@ const columnas = `o.id_obra,o.nombre_obra,o.id_presupuesto,p.id_categoria_servic
     (SELECT d.id_documento FROM documento_tributario d WHERE d.id_obra=o.id_obra AND d.id_proveedor IS NULL AND d.tipo_documento='factura' ORDER BY d.id_documento LIMIT 1) AS id_factura_cliente,
     (EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto)
     AND NOT EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto
-        AND (SELECT COUNT(*) FROM hoja_de_servicio h WHERE h.id_detalle_presupuesto=d.id_detalle_presupuesto
-            AND h.numero_unidad BETWEEN 1 AND d.cantidad AND h.estado='Completada')<d.cantidad)) AS tareas_completadas`;
+        AND ${unidadesPendientesSql})) AS tareas_completadas`;
 
 // La firma permanece en la obra, sin copiarla a respuestas generales o auditoría.
 function sinFirma(registro) {
@@ -148,8 +148,7 @@ async function comprobarCierre(client, obra) {
         JOIN obra o ON o.id_presupuesto=d.id_presupuesto WHERE o.id_obra=$1
     ) SELECT
         EXISTS (SELECT 1 FROM detalle_presupuesto d JOIN obra o USING(id_presupuesto) WHERE o.id_obra=$1
-            AND (SELECT COUNT(*) FROM hojas h WHERE h.id_detalle_presupuesto=d.id_detalle_presupuesto
-                AND h.numero_unidad BETWEEN 1 AND d.cantidad AND h.estado='Completada')<d.cantidad) AS tareas_pendientes,
+            AND ${unidadesPendientesSql}) AS tareas_pendientes,
         EXISTS (SELECT 1 FROM hojas h WHERE h.id_obra=$1 AND h.horas_trabajadas>0
             AND h.horas_trabajadas<>'NaN'::numeric) AS horas_registradas,
         (SELECT COUNT(*)::int FROM egresos WHERE cantidad_neta>0) AS materiales_entregados,

@@ -30,7 +30,8 @@ function ProveedorSesion({ children, configuracion }) {
     const claveUsuario = `${claveToken}-usuario`;
     useEffect(() => { if (area === 'gamma') return prepararPwaGamma(); }, [area]);
     const [usuario, setUsuario] = useState(null); // Guarda infromacion del usuario logeado
-    const [cargando, setCargando] = useState(true); // inicia cargando para no pestañear la app mientras se valida el token
+    // Solo espera la validación inicial si hay una sesión guardada.
+    const [cargando, setCargando] = useState(() => Boolean(localStorage.getItem(claveToken)));
     const [mensajeSesion, setMensajeSesion] = useState('');
 
     // Borra la sesion local. useCallback mantiene estable la funcion entre renders
@@ -134,10 +135,7 @@ function ProveedorSesion({ children, configuracion }) {
     useEffect(() => {
         let vigente = true;
         const token = localStorage.getItem(claveToken);
-        if (!token) {
-            setCargando(false);
-            return;
-        }
+        if (!token) return;
         api('/api/auth/me', { sesion: area })
         .then((datos) => {
             if (!vigente || localStorage.getItem(claveToken) !== token) return;

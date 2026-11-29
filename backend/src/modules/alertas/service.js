@@ -1,3 +1,4 @@
+const { unidadesPendientesSql } = require('../../utils/estadoTareasObra');
 const pool = require('../../db');
 const { roles } = require('../../config');
 const ErrorHttp = require('../../utils/ErrorHttp');
@@ -19,7 +20,6 @@ async function listar(tipo, rol, filtros = {}) {
     // Se usa la misma regla de mínimo del catálogo; solo participan artículos activos.
     const hoy = `(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santiago')::date`;
     const cliente=tipo.startsWith('clientes-');
-    const tercero=cliente?'cliente':'proveedor';
     const totalSql=cliente?totalFacturaClienteSql:totalDocumentoSql;
     const origen = tipo === 'obras-por-cerrar'
         ? `SELECT o.id_obra,o.nombre_obra,o.fecha_creacion,c.razon_social
@@ -28,8 +28,7 @@ async function listar(tipo, rol, filtros = {}) {
             WHERE o.estado='En proceso'
             AND EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto)
             AND NOT EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto
-                AND (SELECT COUNT(*) FROM hoja_de_servicio h WHERE h.id_detalle_presupuesto=d.id_detalle_presupuesto
-                    AND h.numero_unidad BETWEEN 1 AND d.cantidad AND h.estado='Completada')<d.cantidad)`
+                AND ${unidadesPendientesSql})`
         : tipo === 'presupuestos-pendientes'
             ? `SELECT p.id_presupuesto,p.fecha_emision,p.monto_total,p.origen,c.razon_social
                 FROM presupuesto p JOIN cliente c ON c.id_cliente=p.id_cliente WHERE p.estado='Pendiente'`

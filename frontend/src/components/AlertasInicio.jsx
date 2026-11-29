@@ -4,9 +4,9 @@
  */
 
 import { pesos } from '../utils/importes';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/cliente';
+import useRegistro from '../hooks/useRegistro';
 import { ROLES } from '../roles';
 
 const alertas = [
@@ -33,25 +33,15 @@ export default function AlertasInicio({ rol }) {
 
 function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
     const [pagina, setPagina] = useState(1);
-    const [version, setVersion] = useState(0);
-    const [resultado, setResultado] = useState(null);
-    const clave = `${tipo}-${pagina}-${version}`;
-    useEffect(() => {
-        let vigente = true;
-        api(`/api/alertas/${tipo}?${new URLSearchParams({ pagina })}`)
-            .then(datos => { if (vigente) setResultado({ clave, datos }); })
-            .catch(error => { if (vigente) setResultado({ clave, error: error.message }); });
-        return () => { vigente = false; };
-    }, [tipo, pagina, version, clave]);
-    const vigente = resultado?.clave === clave;
+    const { datos, error, cargando, recargar } = useRegistro(`/api/alertas/${tipo}?${new URLSearchParams({ pagina })}`);
     return <article className="alpha-alerta">
         <h3>{titulo}</h3><p>{descripcion}</p>
-        {!vigente ? <p role="status">Cargando alertas…</p> : resultado.error
-            ? <p role="alert">{resultado.error}<button onClick={() => setVersion(v => v + 1)}>Reintentar</button></p>
+        {cargando ? <p role="status">Cargando alertas…</p> : error
+            ? <p role="alert">{error.message}<button onClick={recargar}>Reintentar</button></p>
             : <>
-                <p className={resultado.datos.total ? 'alpha-critico' : undefined}><strong>{resultado.datos.total}</strong> {tipo === 'stock' ? 'artículos' : tipo === 'obras-por-cerrar' ? 'obras' : tipo === 'presupuestos-pendientes' ? 'presupuestos' : 'facturas'}</p>
-                {!resultado.datos.total && <p>No hay alertas de este tipo.</p>}
-                <ul>{resultado.datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
+                <p className={datos.total ? 'alpha-critico' : undefined}><strong>{datos.total}</strong> {tipo === 'stock' ? 'artículos' : tipo === 'obras-por-cerrar' ? 'obras' : tipo === 'presupuestos-pendientes' ? 'presupuestos' : 'facturas'}</p>
+                {!datos.total && <p>No hay alertas de este tipo.</p>}
+                <ul>{datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
                         <Link to={`/beta/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
                         <p>Tareas completadas. Pendiente de revisión y cierre.</p>
@@ -70,12 +60,12 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
                         {r.dias_restantes!=null && <p>{r.dias_restantes<0?`Vencida hace ${Math.abs(r.dias_restantes)} días`:r.dias_restantes===0?'Vence hoy':`Vence en ${r.dias_restantes} días`}</p>}
                     </>}
                 </li>)}</ul>
-                {resultado.datos.total > resultado.datos.limite && <nav aria-label={`Páginas de ${titulo.toLowerCase()}`}>
+                {datos.total > datos.limite && <nav aria-label={`Páginas de ${titulo.toLowerCase()}`}>
                     <button disabled={pagina <= 1} onClick={() => setPagina(p => p - 1)}>Anterior</button>
                     <span>Página {pagina}</span>
-                    <button disabled={pagina * resultado.datos.limite >= resultado.datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
+                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
                 </nav>}
-                <button type="button" onClick={() => { setPagina(1); setVersion(v => v + 1); }}>Actualizar</button>
+                <button type="button" onClick={() => { setPagina(1); recargar(); }}>Actualizar</button>
             </>}
     </article>;
 }

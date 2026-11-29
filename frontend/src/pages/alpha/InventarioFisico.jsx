@@ -3,30 +3,20 @@
  * Desde aquí se accede al detalle del conteo para comparar lo encontrado en bodega con lo registrado por el sistema.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/cliente';
+import useRegistro from '../../hooks/useRegistro';
 import './alpha.css';
 
 export default function InventarioFisico() {
     const navigate = useNavigate();
-    const [datos, setDatos] = useState({ registros: [], total: 0 });
     const [pagina, setPagina] = useState(1);
     const [estado, setEstado] = useState('');
-    const [version, setVersion] = useState(0);
-    const [cargando, setCargando] = useState(true);
     const [creando, setCreando] = useState(false);
-    const [error, setError] = useState('');
     const [errorCrear, setErrorCrear] = useState('');
 
-    useEffect(() => {
-        let vigente = true;
-        api(`/api/inventario-fisico?${new URLSearchParams({ pagina, estado })}`)
-            .then((r) => { if (vigente) setDatos(r); })
-            .catch((err) => { if (vigente) setError(err.message); })
-            .finally(() => { if (vigente) setCargando(false); });
-        return () => { vigente = false; };
-    }, [pagina, estado, version]);
+    const { datos, error, cargando, recargar } = useRegistro(`/api/inventario-fisico?${new URLSearchParams({ pagina, estado })}`);
 
     async function crear() {
         setCreando(true); setErrorCrear('');
@@ -44,11 +34,11 @@ export default function InventarioFisico() {
         <button disabled={creando} onClick={crear}>{creando ? 'Creando…' : 'Crear conteo'}</button>
         {errorCrear && <p role="alert">{errorCrear}</p>}
         <div className="alpha-filtros"><label>Estado
-            <select value={estado} onChange={(e) => { setEstado(e.target.value); setPagina(1); setCargando(true); setError(''); }}>
+            <select value={estado} onChange={(e) => { setEstado(e.target.value); setPagina(1); }}>
                 <option value="">Todos</option><option>En proceso</option><option>Finalizado</option>
             </select>
         </label></div>
-        {error && <p role="alert">{error} <button onClick={() => { setCargando(true); setError(''); setVersion((v) => v + 1); }}>Reintentar</button></p>}
+        {error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
         {cargando ? <p role="status">Cargando conteos…</p> : !error && <>
             <div className="alpha-tabla"><table>
                 <thead><tr><th>Conteo</th><th>Fecha</th><th>Estado</th><th>Artículos contados</th><th>Con diferencia</th><th>Acciones</th></tr></thead>
@@ -60,8 +50,8 @@ export default function InventarioFisico() {
             </table></div>
             {datos.registros.length === 0 && <p>No hay conteos para este filtro.</p>}
             <nav aria-label="Paginación de inventarios">
-                <button disabled={pagina <= 1} onClick={() => { setCargando(true); setPagina((p) => p - 1); }}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setCargando(true); setPagina((p) => p + 1); }}>Siguiente</button>
+                <button disabled={pagina <= 1} onClick={() => { setPagina((p) => p - 1); }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setPagina((p) => p + 1); }}>Siguiente</button>
             </nav>
         </>}
     </section>;

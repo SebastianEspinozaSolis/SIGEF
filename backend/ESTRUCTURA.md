@@ -537,3 +537,5 @@ La descarga de Gamma incluye las recepciones del técnico con tipo de movimiento
 Los documentos de proveedores y clientes validan el folio con `folioValido` en `utils/validaciones.js`: entre 1 y 10 dígitos, positivo y sin ceros iniciales. Se conserva como VARCHAR(30); la regla de formato se aplica en la aplicación, sin CHECK adicional ni conversión de folios existentes. La unicidad de proveedor, tipo y folio se conserva.
 
 Hojas por unidad: `hoja_de_servicio.numero_unidad` identifica cada unidad de una línea de presupuesto. UNIQUE(id_detalle_presupuesto,numero_unidad) impide duplicados; el backend valida unidad entre 1 y cantidad. La obra se bloquea al guardar para serializar avances concurrentes. Un registro offline antiguo sin unidad solo se aplica automáticamente a cantidad 1 y conserva su normalización para reintentos; los de varias unidades se rechazan sin repartir ni borrar datos. El resumen del ERP muestra unidades sin iniciar; cierre y alerta requieren todas completadas.
+
+`src/utils/estadoTareasObra.js` comparte la condición SQL de unidades pendientes entre obras, cierre y alertas, sin consultas adicionales.

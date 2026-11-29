@@ -15,12 +15,14 @@ export default function useRegistro(ruta, espera = 0) {
     useEffect(() => {
         if (!ruta) return;
         let vigente = true;
-        const cargar = () => api(ruta)
+        const controlador = new AbortController();
+        const cargar = () => api(ruta, { signal: controlador.signal })
             .then((datos) => { if (vigente) setResultado({ ruta, version, datos }); })
             .catch((error) => { if (vigente) setResultado({ ruta, version, error }); });
         const temporizador = espera > 0 ? setTimeout(cargar, espera) : null;
         if (espera === 0) cargar();
-        return () => { vigente = false; clearTimeout(temporizador); };
+        // Al cambiar la consulta o salir, deja de esperar la respuesta anterior.
+        return () => { vigente = false; clearTimeout(temporizador); controlador.abort(); };
     }, [ruta, version, espera]);
 
     const vigente = Boolean(ruta) && resultado?.ruta === ruta && resultado?.version === version;

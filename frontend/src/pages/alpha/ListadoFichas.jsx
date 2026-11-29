@@ -3,9 +3,8 @@
  * El tipo de ficha determina las columnas y los enlaces de creación o edición; mantiene búsqueda y páginas.
  */
 
-import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { api } from '../../api/cliente';
+import useRegistro from '../../hooks/useRegistro';
 import { fichas, areasCliente, camposBanco } from './configuracionFichas';
 import './alpha.css';
 
@@ -17,24 +16,11 @@ export default function ListadoFichas({ tipo }) {
     const pagina = Number.isSafeInteger(paginaEntrada) && paginaEntrada > 0 ? paginaEntrada : 1;
     const { titulo, id, campos } = fichas[tipo];
     const base = `/alpha/${tipo}`;
-    const [datos, setDatos] = useState({ registros: [], total: 0 });
-    const [cargando, setCargando] = useState(true);
-    const [errorListado, setErrorListado] = useState('');
-    const [version, setVersion] = useState(0);
+    const { datos, error, cargando, recargar } = useRegistro(`/api/${tipo}?${new URLSearchParams({ q: busqueda, pagina })}`, 250);
+    const errorListado = error?.message;
     function cambiarConsulta(q, pagina) {
-        setCargando(true);
         setParametros({ q, pagina: String(pagina) }, { replace: true });
     }
-    useEffect(() => {
-        let vigente = true;
-        const temporizador = setTimeout(() => {
-            api(`/api/${tipo}?${new URLSearchParams({ q: busqueda, pagina })}`)
-                .then((r) => { if (vigente) { setDatos(r); setErrorListado(''); } })
-                .catch((err) => { if (vigente) setErrorListado(err.message); })
-                .finally(() => { if (vigente) setCargando(false); });
-        }, 250);
-        return () => { vigente = false; clearTimeout(temporizador); };
-    }, [tipo, busqueda, pagina, version]);
     return <section className="alpha">
         <Link to="/">Volver al inicio</Link>
         <h1>{titulo}</h1>
@@ -46,7 +32,7 @@ export default function ListadoFichas({ tipo }) {
                     onChange={(e) => { cambiarConsulta(e.target.value, 1); }} />
             </label>
             {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado}
-                <button onClick={() => setVersion((valor) => valor + 1)}>Reintentar</button></p>}
+                <button onClick={recargar}>Reintentar</button></p>}
             {cargando ? <p role="status">Cargando…</p> : !errorListado && <>
                 <p>{datos.total} registros encontrados</p>
                 <div className="alpha-tabla"><table>

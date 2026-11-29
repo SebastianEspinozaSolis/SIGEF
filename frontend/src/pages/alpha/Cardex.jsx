@@ -4,9 +4,9 @@
  */
 
 import { pesos } from '../../utils/importes';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../../api/cliente';
+import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
 import './alpha.css';
 import IngresoArticulo from './IngresoArticulo';
@@ -20,21 +20,10 @@ export default function Cardex() {
 }
 
 function HistorialArticulo({ id }) {
-    const [datos, setDatos] = useState(null);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
     const [tipo, setTipo] = useState('INGRESO');
     const [pagina, setPagina] = useState(1);
-    const [version, setVersion] = useState(0);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState(null);
-    useEffect(() => {
-        let vigente = true;
-        api(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina })}`)
-            .then((r) => { if (vigente) setDatos(r); })
-            .catch((err) => { if (vigente) setError(err); })
-            .finally(() => { if (vigente) setCargando(false); });
-        return () => { vigente = false; };
-    }, [id, pagina, version]);
+    const { datos, error, cargando, recargar } = useRegistro(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina })}`);
     return <section className="alpha">
         {mostrarFormulario
             ? <button type="button" onClick={() => setMostrarFormulario(false)}>Volver al historial</button>
@@ -42,7 +31,7 @@ function HistorialArticulo({ id }) {
         <h1>{mostrarFormulario ? 'Nuevo movimiento' : 'Movimientos del artículo'}</h1>
         {error && <ErrorCarga error={error} noEncontrado="Artículo no encontrado."
             volver="/alpha/articulos" etiqueta="Volver a artículos"
-            reintentar={() => { setCargando(true); setError(null); setVersion((v) => v + 1); }} />}
+            reintentar={recargar} />}
         {cargando ? <p role="status">Cargando movimientos…</p> : !error && datos && <>
             <h2>{datos.articulo.codigo_interno} — {datos.articulo.nombre}</h2>
             {!mostrarFormulario && <>
@@ -59,7 +48,7 @@ function HistorialArticulo({ id }) {
                 </label>
                 {/* Cambiar de tipo reinicia los campos específicos para evitar mezclar sus datos. */}
                 <BorradorMovimiento key={tipo} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
-                    setMostrarFormulario(false); setCargando(true); setPagina(1); setError(null); setVersion(v => v + 1);
+                    setMostrarFormulario(false); setPagina(1); recargar();
                 }} />
             </section>}
             {!mostrarFormulario && <>
@@ -75,8 +64,8 @@ function HistorialArticulo({ id }) {
             </table></div>
             {datos.registros.length === 0 && <p>Este artículo aún no tiene movimientos registrados.</p>}
             <nav aria-label="Paginación de movimientos">
-                <button disabled={pagina <= 1} onClick={() => { setCargando(true); setPagina((p) => p - 1); }}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setCargando(true); setPagina((p) => p + 1); }}>Siguiente</button>
+                <button disabled={pagina <= 1} onClick={() => { setPagina((p) => p - 1); }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setPagina((p) => p + 1); }}>Siguiente</button>
             </nav>
             </>}
         </>}

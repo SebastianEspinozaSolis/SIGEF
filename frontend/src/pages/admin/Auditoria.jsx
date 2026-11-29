@@ -3,8 +3,8 @@
  * Permite consultar y filtrar los registros; esta pantalla no modifica las operaciones del historial.
  */
 
-import { useEffect, useState } from 'react';
-import { api } from '../../api/cliente';
+import { useState } from 'react';
+import useRegistro from '../../hooks/useRegistro';
 
 const filtrosVacios = { id_usuario: '', accion: '' };
 const limite = 20;
@@ -28,53 +28,29 @@ function Valores({ datos }) {
 }
 
 export default function Auditoria() {
-    const [registros, setRegistros] = useState([]);
-    const [usuarios, setUsuarios] = useState([]);
     const [form, setForm] = useState(filtrosVacios);
     const [consulta, setConsulta] = useState({ pagina: 1, ...filtrosVacios });
-    const [total, setTotal] = useState(0);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState('');
-    const [errorUsuarios, setErrorUsuarios] = useState('');
-
-    // Carga responsables para poder filtrar por nombre en vez de escribir un id
-    useEffect(() => {
-        let vigente = true;
-        api('/api/usuarios')
-            .then((datos) => { if (vigente) setUsuarios(datos); })
-            .catch(() => { if (vigente) setErrorUsuarios('No se pudo cargar el filtro de responsables.'); });
-        return () => { vigente = false; };
-    }, []);
-
-    // Consulta otra pagina o aplica filtros. Ignora respuestas de consultas anteriores
-    useEffect(() => {
-        let vigente = true;
-        setCargando(true);
-        setError('');
-        const parametros = new URLSearchParams({ pagina: consulta.pagina, limite });
-        if (consulta.id_usuario) parametros.set('id_usuario', consulta.id_usuario);
-        if (consulta.accion) parametros.set('accion', consulta.accion);
-
-        api(`/api/auditoria?${parametros}`)
-            .then((datos) => {
-                if (!vigente) return;
-                setRegistros(datos.registros);
-                setTotal(datos.total);
-            })
-            .catch((err) => { if (vigente) setError(err.message); })
-            .finally(() => { if (vigente) setCargando(false); });
-
-        return () => { vigente = false; };
-    }, [consulta]);
+    // Ambas lecturas comparten carga, errores y cancelación con el resto de pantallas.
+    const responsables = useRegistro('/api/usuarios');
+    const usuarios = responsables.datos ?? [];
+    const errorUsuarios = responsables.error ? 'No se pudo cargar el filtro de responsables.' : '';
+    const parametros = new URLSearchParams({ pagina: consulta.pagina, limite });
+    if (consulta.id_usuario) parametros.set('id_usuario', consulta.id_usuario);
+    if (consulta.accion) parametros.set('accion', consulta.accion);
+    const { datos, error, cargando, recargar } = useRegistro(`/api/auditoria?${parametros}`);
+    const registros = datos?.registros ?? [];
+    const total = datos?.total ?? 0;
 
     function filtrar(e) {
         e.preventDefault();
         setConsulta({ ...form, accion: form.accion.trim(), pagina: 1 });
+        recargar();
     }
 
     function limpiar() {
         setForm(filtrosVacios);
         setConsulta({ ...filtrosVacios, pagina: 1 });
+        recargar();
     }
 
     const paginas = Math.max(1, Math.ceil(total / limite));
@@ -102,12 +78,12 @@ export default function Auditoria() {
                 </label>
                 <button type="submit" disabled={cargando}>Filtrar</button>
                 <button type="button" onClick={limpiar} disabled={cargando}>Limpiar filtros</button>
-                <button type="button" onClick={() => setConsulta({ ...consulta })}
+                <button type="button" onClick={recargar}
                     disabled={cargando}>Actualizar</button>
             </form>
 
             {errorUsuarios && <p role="status">{errorUsuarios}</p>}
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert">{error.message}</p>}
             {cargando && <p role="status">Cargando registros...</p>}
 
             {!cargando && !error && (
