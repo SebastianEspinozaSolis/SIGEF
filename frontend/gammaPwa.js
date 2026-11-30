@@ -3,7 +3,7 @@ export default function gammaPwa() {
     return {
         name: 'gamma-pwa',
         generateBundle(_opciones, bundle) {
-            const archivos = new Set(['/gamma/', '/gamma-icon.svg', '/gamma.webmanifest']);
+            const archivos = new Set(['/gamma/', '/gamma-icon-192.png', '/gamma-icon-512.png', '/gamma.webmanifest']);
             const visitar = archivo => {
                 if (!archivo || archivos.has(`/${archivo}`)) return;
                 archivos.add(`/${archivo}`);

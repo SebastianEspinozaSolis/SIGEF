@@ -3,10 +3,14 @@
   "name": "SIGEF Terreno",
   "short_name": "SIGEF",
   "lang": "es-CL",
+  "id": "/gamma/",
   "start_url": "/gamma/",
   "scope": "/gamma/",
   "display": "standalone",
   "background_color": "#f3f6fa",
   "theme_color": "#173b62",
-  "icons": [{ "src": "/gamma-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [
+    { "src": "/gamma-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/gamma-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
 }

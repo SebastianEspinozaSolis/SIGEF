@@ -3,8 +3,30 @@
  * En producción enlaza el manifiesto y registra el servicio de caché; esto no sincroniza por sí solo los formularios con el backend.
  */
 
+let solicitudInstalacion = null;
+const oyentes = new Set();
+export const obtenerInstalacionGamma = () => solicitudInstalacion;
+export function escucharInstalacionGamma(oyente) {
+    oyentes.add(oyente);
+    return () => oyentes.delete(oyente);
+}
+function actualizarSolicitud(solicitud) {
+    solicitudInstalacion = solicitud;
+    oyentes.forEach(oyente => oyente());
+}
+export function descartarInstalacionGamma() { actualizarSolicitud(null); }
+
 export function prepararPwaGamma() {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    // Conserva la invitación aunque llegue antes de iniciar sesión en terreno.
+    const ofrecer = evento => {
+        if (window.matchMedia('(display-mode: standalone)').matches) return;
+        evento.preventDefault();
+        actualizarSolicitud(evento);
+    };
+    const instalada = () => actualizarSolicitud(null);
+    window.addEventListener('beforeinstallprompt', ofrecer);
+    window.addEventListener('appinstalled', instalada);
     const enlace = document.createElement('link');
     enlace.rel = 'manifest';
     enlace.href = '/gamma.webmanifest';
@@ -12,5 +34,10 @@ export function prepararPwaGamma() {
     navigator.serviceWorker.register('/gamma-sw.js', { scope: '/' }).catch(error => {
         console.warn('No se pudo preparar el acceso sin conexión de terreno:', error.message);
     });
-    return () => enlace.remove();
+    return () => {
+        enlace.remove();
+        window.removeEventListener('beforeinstallprompt', ofrecer);
+        window.removeEventListener('appinstalled', instalada);
+        actualizarSolicitud(null);
+    };
 }

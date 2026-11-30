@@ -11,6 +11,7 @@ import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useParams, useLocation } from 'react-router-dom';
 import logo from '../../assets/logo-fyag.png';
+import InstalarGamma from './InstalarGamma';
 import { useAuth } from '../../context/AuthContext';
 import { leerDescarga, descargarDatos, guardarOperacion, listarOperaciones, sincronizarPendientes } from '../../utils/gammaOffline';
 import Firma from './Firma';
@@ -275,6 +276,7 @@ export default function PortalGamma() {
         {error && <p role="alert">{error}</p>}{mensaje && rutaMensaje === ubicacion.pathname && <p role="status">{mensaje}</p>}
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
+                <InstalarGamma />
                 <section className="gamma-panel" aria-label="Datos del dispositivo"><p>Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
                     <button disabled={ocupado || !online} onClick={()=>ejecutar('descargar')}>{ocupado?'Procesando...':'Descargar datos'}</button>
                 </section>
