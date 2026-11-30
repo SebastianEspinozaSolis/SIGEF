@@ -69,7 +69,7 @@ body:has(.gamma) { margin: 0; background: #edf2f7; }
     .gamma-firma .gamma-ayuda { display: block; margin: .75rem 0 0; }
 }
 
-.gamma-logo { width: 150px; height: 64px; object-fit: contain; background: white; padding: .4rem; border-radius: .5rem; }
+.gamma-logo { display: block; width: 150px; height: 64px; object-fit: contain; }
 .gamma .gamma-menu { display: grid; grid-template-columns: 1fr; }
 .gamma .gamma-menu a { min-height: 80px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
 .gamma-obras { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1.5rem; }
