@@ -26,4 +26,9 @@ router.put('/:id', async (req, res) => {
     res.json(categoria);
 });
 
+// DELETE /api/categorias/:id: solo categorías sin artículos asociados.
+router.delete('/:id', async (req, res) => {
+    res.json(await servicio.eliminar(req.params.id, req.user.id_usuario));
+});
+
 module.exports = router;

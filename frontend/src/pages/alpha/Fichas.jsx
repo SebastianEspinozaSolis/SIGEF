@@ -133,6 +133,20 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
         setContactosCliente({ contactos_proyecto: [], contactos_finanzas: [] });
     }
 
+    async function eliminarCategoria(registro) {
+        if (!window.confirm(`¿Eliminar la categoría "${registro.nombre_categoria}"? Solo se permite si no tiene artículos asociados.`)) return;
+        setGuardando(true); setError(''); setOk('');
+        try {
+            await api(`/api/categorias/${registro.id_categoria}`, { method: 'DELETE' });
+            if (editando === registro.id_categoria) limpiar();
+            setOk('Categoría eliminada');
+            setCargando(true);
+            setPagina(1);
+            setVersion(v => v + 1);
+        } catch (err) { setError(err.message); }
+        finally { setGuardando(false); }
+    }
+
     async function guardar(e) {
         e.preventDefault();
         if (tipo !== 'categorias' && !ubicacionValida) { setError('Selecciona una región y una comuna válidas'); return; }
@@ -352,7 +366,8 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
                     <thead><tr>{campos.map(([campo, etiqueta]) => <th key={campo}>{etiqueta}</th>)}<th>Acciones</th></tr></thead>
                     <tbody>{datos.registros.map((registro) => <tr key={registro[id]}>
                         {campos.map(([campo]) => <td key={campo}>{registro[campo] || '—'}</td>)}
-                        <td><button disabled={guardando} onClick={() => editar(registro)}>Editar</button></td>
+                        <td><button disabled={guardando} onClick={() => editar(registro)}>Editar</button>
+                            <button type="button" disabled={guardando} onClick={() => eliminarCategoria(registro)}>Eliminar</button></td>
                     </tr>)}</tbody>
                 </table></div>
                 {datos.registros.length === 0 && <p>No hay registros para esta búsqueda.</p>}
