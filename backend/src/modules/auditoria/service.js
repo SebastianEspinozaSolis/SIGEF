@@ -27,8 +27,9 @@ async function listarAuditoria(filtros = {}) {
         if (typeof filtros.accion !== 'string' || !filtros.accion.trim() || filtros.accion.length > 20) {
             throw new ErrorHttp(400, 'Acción inválida');
         }
-        parametros.push(filtros.accion.trim());
-        condiciones.push(`a.accion = $${parametros.length}`);
+        // Busca por inicio; los símbolos escritos no se interpretan como comodines.
+        parametros.push(filtros.accion.trim().replace(/[\\%_]/g, '\\$&') + '%');
+        condiciones.push(`a.accion ILIKE $${parametros.length}`);
     }
     // Solo se construyen fragmentos fijos de SQL; los valores van por separado
     const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';

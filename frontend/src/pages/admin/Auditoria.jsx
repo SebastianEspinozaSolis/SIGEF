@@ -72,7 +72,7 @@ export default function Auditoria() {
                         ))}
                     </select>
                 </label>
-                <label>Acción exacta
+                <label>Acción
                     <input value={form.accion} maxLength={20}
                         onChange={(e) => setForm({ ...form, accion: e.target.value })} />
                 </label>
