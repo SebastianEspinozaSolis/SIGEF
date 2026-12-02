@@ -186,4 +186,17 @@ function htmlFacturaCliente(d) {
         ${d.observaciones?`<p>${escapar(d.observaciones)}</p>`:''}
         <p class="aviso">Registro interno de SIGEF. No reemplaza un documento tributario emitido ante el SII.</p>`);
 }
-module.exports = { htmlDocumento, htmlFacturaCliente, htmlResumen, crearExcel, generarPdf };
+function htmlBodega(d) {
+    return pagina('Informe de bodega', `Movimientos: ${fecha(d.desde)} al ${fecha(d.hasta)} · Generado: ${fechaHora(d.generado_en)}`, `
+        <p>Búsqueda: ${escapar(d.q || 'Todos los artículos')}</p>
+        <div class="datos"><span>Artículos activos: ${escapar(d.indicadores.activos)}</span>
+            <span>Artículos críticos: ${escapar(d.indicadores.criticos)}</span>
+            <span>Artículos con material comprometido: ${escapar(d.indicadores.comprometidos)}</span></div>
+        <p class="aviso">Las existencias son actuales, no el stock al cierre del período. Solo se muestran artículos activos en existencias; los movimientos incluyen también inactivos que coincidan con la búsqueda.</p>
+        ${tabla('Existencias actuales — críticos primero', ['Código / artículo','Ubicación','Unidad','Actual','Comprometido','Disponible','Mínimo','Estado'],
+            d.existencias.map(a=>[`${a.codigo_interno} — ${a.nombre}`,`${a.bodega_sector} / ${a.ubicacion_bodega}`,a.unidad_medida,a.stock_actual,a.stock_comprometido,a.disponible,a.stock_minimo,a.critico?'Crítico':'Normal']),[3,4,5,6])}
+        <p class="aviso">Cantidades por artículo y tipo, sin sumar unidades diferentes. Las reversas registradas en el período descuentan del tipo original; el neto puede ser negativo si corrige otro período. AJUSTE conserva su signo. Uso interno es asignación al técnico; no se suma al egreso como consumo.</p>
+        ${tabla('Movimientos netos del período', ['Código / artículo','Tipo','Unidad','Cantidad neta','Registros','Reversas incluidas'],
+            d.movimientos.map(m=>[`${m.codigo_interno} — ${m.nombre}`,movimientos[m.tipo] || m.tipo,m.unidad_medida,m.cantidad,m.registros,m.reversas]),[3,4,5])}`);
+}
+module.exports = { htmlBodega, htmlDocumento, htmlFacturaCliente, htmlResumen, crearExcel, generarPdf };

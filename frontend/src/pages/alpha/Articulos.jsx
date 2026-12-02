@@ -111,6 +111,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         {!soloFormulario && <>
         <p>Consulta las existencias y abre los movimientos de cada artículo para ver sus movimientos.</p>
         <nav aria-label="Opciones de artículos">
+            <Link to="/alpha/articulos/informe">Informe de bodega</Link>
             <button disabled={guardando} onClick={() => navigate('/alpha/articulos/nuevo', { state: { retorno: { filtros, pagina } } })}>Crear artículo</button>
             {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/categorias">Categorías</Link>}
         </nav>

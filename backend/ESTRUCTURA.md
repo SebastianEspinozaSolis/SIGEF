@@ -539,3 +539,10 @@ Los documentos de proveedores y clientes validan el folio con `folioValido` en `
 Hojas por unidad: `hoja_de_servicio.numero_unidad` identifica cada unidad de una línea de presupuesto. UNIQUE(id_detalle_presupuesto,numero_unidad) impide duplicados; el backend valida unidad entre 1 y cantidad. La obra se bloquea al guardar para serializar avances concurrentes. Un registro offline antiguo sin unidad solo se aplica automáticamente a cantidad 1 y conserva su normalización para reintentos; los de varias unidades se rechazan sin repartir ni borrar datos. El resumen del ERP muestra unidades sin iniciar; cierre y alerta requieren todas completadas.
 
 `src/utils/estadoTareasObra.js` comparte la condición SQL de unidades pendientes entre obras, cierre y alertas, sin consultas adicionales.
+## Informe operativo de bodega
+
+`modules/articulos/service.js`, mediante `obtenerInformeBodega`, consulta existencias actuales y movimientos en una única sentencia SQL. Las rutas `GET /api/articulos/informe-bodega` y `/api/articulos/informe-bodega/pdf` comparten los permisos de artículos: Administrador General y Bodega. Reciben `desde`, `hasta` y búsqueda opcional `q`; el período admite hasta 30 días inclusivos, con calendario America/Santiago.
+
+Las existencias solo incluyen artículos activos, ordenados por criticidad. Los movimientos incluyen también inactivos, agrupados por artículo y tipo efectivo; las reversas del período corrigen el tipo original, incluso si el original es anterior al período. AJUSTE conserva su signo. No se suman cantidades de artículos o unidades diferentes ni se presenta USO_INTERNO como consumo.
+
+El límite combinado es 200 filas de existencias y grupos de movimientos. Se comprueba antes de construir el JSON; superar el límite responde 413 y pide acotar filtros, sin truncar resultados ni iniciar Puppeteer. La plantilla `htmlBodega` reutiliza la generación PDF existente. No crea vistas ni modifica stock. La descarga hace una nueva lectura y puede diferir de una consulta anterior. Excel queda fuera de esta entrega.

@@ -2,9 +2,24 @@ const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
 const servicio = require('./service');
+const exportaciones = require('../exportaciones/service');
 
 // Administrador General y Bodega comparten el flujo completo de artículos.
 router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.BODEGA));
+
+// Informe operativo en vivo; las fechas solo afectan a los movimientos.
+router.get('/informe-bodega', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await servicio.obtenerInformeBodega(req.query));
+});
+router.get('/informe-bodega/pdf', async (req, res) => {
+    const datos = await servicio.obtenerInformeBodega(req.query);
+    const pdf = await exportaciones.generarPdf(exportaciones.htmlBodega(datos));
+    res.set('Cache-Control', 'no-store');
+    res.type('application/pdf');
+    res.attachment(`bodega-${datos.desde}-${datos.hasta}.pdf`);
+    res.send(pdf);
+});
 
 // GET /api/articulos/obras
 router.get('/obras', async (req, res) => {

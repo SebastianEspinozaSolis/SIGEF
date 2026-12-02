@@ -1,5 +1,6 @@
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
+const { fechaValida } = require('../../utils/validaciones');
 const { registrarAuditoria } = require('../auditoria/service');
 const { texto, idPositivo, filtrosListado, comprobarErrores } = require('../../utils/catalogos');
 
@@ -182,4 +183,53 @@ async function obtener(idArticulo) {
     return r.rows[0];
 }
 
-module.exports = { listar, obtener, guardar, listarCardex, listarObras };
+const LIMITE_FILAS_INFORME = 200;
+
+// Existencias actuales y actividad del período comparten una sola instantánea de lectura.
+async function obtenerInformeBodega(filtros = {}) {
+    const { desde, hasta } = filtros;
+    if (!fechaValida(desde) || !fechaValida(hasta)) throw new ErrorHttp(400, 'Selecciona fechas válidas');
+    const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000 + 1;
+    if (dias < 1 || dias > 30) throw new ErrorHttp(400, 'El período debe abarcar entre 1 y 30 días, contando ambas fechas');
+    const { patron } = filtrosListado({ q: filtros.q });
+    const r = await pool.query(`WITH seleccion AS (
+        SELECT id_articulo,codigo_interno,nombre,unidad_medida,ubicacion_bodega,bodega_sector,
+            stock_actual,stock_comprometido,stock_actual-stock_comprometido AS disponible,stock_minimo,activo
+        FROM articulo WHERE nombre ILIKE $3 OR codigo_interno ILIKE $3 OR codigo_barras ILIKE $3
+    ), existencias AS (
+        SELECT *,disponible<=stock_minimo AS critico FROM seleccion WHERE activo=true
+    ), actividad AS (
+        SELECT a.id_articulo,a.codigo_interno,a.nombre,a.unidad_medida,
+            CASE WHEN m.tipo_movimiento='REVERSA' THEN original.tipo_movimiento ELSE m.tipo_movimiento END AS tipo,
+            CASE WHEN m.tipo_movimiento='REVERSA' AND original.tipo_movimiento<>'AJUSTE'
+                THEN -ABS(m.cantidad) ELSE m.cantidad END AS cantidad,
+            m.tipo_movimiento='REVERSA' AS es_reversa
+        FROM movimiento_cardex m JOIN seleccion a USING(id_articulo)
+        LEFT JOIN movimiento_cardex original ON original.id_movimiento=m.id_movimiento_revertido
+        WHERE m.fecha_hora >= ($1::date::timestamp AT TIME ZONE 'America/Santiago')
+            AND m.fecha_hora < (($2::date+1)::timestamp AT TIME ZONE 'America/Santiago')
+    ), movimientos AS (
+        SELECT id_articulo,codigo_interno,nombre,unidad_medida,tipo,SUM(cantidad) AS cantidad,
+            COUNT(*)::int AS registros,COUNT(*) FILTER (WHERE es_reversa)::int AS reversas
+        FROM actividad GROUP BY id_articulo,codigo_interno,nombre,unidad_medida,tipo
+    ), conteos AS (
+        SELECT (SELECT COUNT(*)::int FROM existencias) AS activos,
+            (SELECT COUNT(*)::int FROM existencias WHERE critico) AS criticos,
+            (SELECT COUNT(*)::int FROM existencias WHERE stock_comprometido>0) AS comprometidos,
+            (SELECT COUNT(*)::int FROM movimientos) AS filas_movimientos
+    ) SELECT now() AS generado_en,row_to_json(c) AS indicadores,
+        CASE WHEN c.activos+c.filas_movimientos<=$4 THEN
+            COALESCE((SELECT json_agg(e ORDER BY e.critico DESC,e.codigo_interno) FROM existencias e),'[]'::json)
+            ELSE '[]'::json END AS existencias,
+        CASE WHEN c.activos+c.filas_movimientos<=$4 THEN
+            COALESCE((SELECT json_agg(m ORDER BY m.codigo_interno,m.tipo) FROM movimientos m),'[]'::json)
+            ELSE '[]'::json END AS movimientos FROM conteos c`, [desde, hasta, patron, LIMITE_FILAS_INFORME]);
+    const datos = r.rows[0];
+    if (datos.indicadores.activos + datos.indicadores.filas_movimientos > LIMITE_FILAS_INFORME) {
+        throw new ErrorHttp(413, 'El informe supera las 200 filas. Acota la búsqueda por artículo o el período; no se han recortado resultados');
+    }
+    return { ...datos, desde, hasta, q: (filtros.q || '').trim(), limite: LIMITE_FILAS_INFORME };
+}
+
+
+module.exports = { listar, obtener, guardar, listarCardex, listarObras, obtenerInformeBodega };

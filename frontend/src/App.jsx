@@ -27,6 +27,7 @@ const Fichas = lazy(() => import('./pages/alpha/Fichas'));
 const ListadoFichas = lazy(() => import('./pages/alpha/ListadoFichas'));
 const EditorFicha = lazy(() => import('./pages/alpha/EditorFicha'));
 const Articulos = lazy(() => import('./pages/alpha/Articulos'));
+const InformeBodega = lazy(() => import('./pages/alpha/InformeBodega'));
 const EditorArticulo = lazy(() => import('./pages/alpha/EditorArticulo'));
 const InventarioFisico = lazy(() => import('./pages/alpha/InventarioFisico'));
 const ConteoInventario = lazy(() => import('./pages/alpha/ConteoInventario'));
@@ -87,6 +88,7 @@ export default function App() {
         <Route path="/alpha/proveedores/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorFicha key="proveedores-:id/editar" tipo="proveedores" /></RutaProtegida>} />
         <Route path="/alpha/categorias" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><Fichas key="categorias" tipo="categorias" /></RutaProtegida>} />
         <Route path="/alpha/articulos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><Articulos /></RutaProtegida>} />
+        <Route path="/alpha/articulos/informe" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><InformeBodega /></RutaProtegida>} />
         <Route path="/alpha/recepciones-compra" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><RecepcionesCompra /></RutaProtegida>} />
         <Route path="/alpha/recepciones-compra/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><RecepcionesCompra /></RutaProtegida>} />
         <Route path="/alpha/articulos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><EditorArticulo key="nuevo" /></RutaProtegida>} />
