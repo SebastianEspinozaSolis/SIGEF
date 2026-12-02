@@ -5,8 +5,18 @@
 
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import useRegistro from '../../hooks/useRegistro';
-import { fichas, areasCliente, camposBanco } from './configuracionFichas';
+import { fichas, areasCliente, camposBanco, camposEjecutivo } from './configuracionFichas';
 import './alpha.css';
+
+// Cada contacto conserva sus datos completos, visibles al desplegar su resumen.
+function ContactoDesplegable({ contacto }) {
+    return <details className="alpha-detalle-ficha">
+        <summary>{contacto.nombre} — {contacto.cargo}</summary>
+        <dl>{camposEjecutivo.map(([campo, etiqueta]) => <div key={campo}>
+            <dt>{etiqueta}</dt><dd>{contacto[campo]}</dd>
+        </div>)}</dl>
+    </details>;
+}
 
 export default function ListadoFichas({ tipo }) {
     const location = useLocation();
@@ -41,15 +51,16 @@ export default function ListadoFichas({ tipo }) {
                         {tipo === 'clientes' && areasCliente.map(([lista, tituloArea]) => <th key={lista}>{tituloArea}</th>)}<th>Acciones</th></tr></thead>
                     <tbody>{datos.registros.map((registro) => <tr key={registro[id]}>
                         {campos.map(([campo]) => <td key={campo}>{registro[campo === 'id_region' ? 'region' : campo === 'id_comuna' ? 'comuna' : campo] || '—'}</td>)}
-                        {tipo === 'proveedores' && <td>{registro.ejecutivos?.length ? <ul>
-                            {registro.ejecutivos.map((e) => <li key={e.id_ejecutivo}>{e.nombre} — {e.rut} — {e.cargo} — {e.email} — {e.telefono}</li>)}
+                        {tipo === 'proveedores' && <td>{registro.ejecutivos?.length ? <ul className="alpha-detalles-ficha">
+                            {registro.ejecutivos.map((e) => <li key={e.id_ejecutivo}><ContactoDesplegable contacto={e} /></li>)}
                         </ul> : 'Sin ejecutivos'}</td>}
-                        {tipo === 'proveedores' && <td>{registro.cuentas_bancarias?.length ? <ul>{registro.cuentas_bancarias.map((cuenta) =>
-                            <li key={cuenta.id_datos_bancarios}><strong>{cuenta.activo ? 'Activa' : 'Inactiva'}</strong>
+                        {tipo === 'proveedores' && <td>{registro.cuentas_bancarias?.length ? <ul className="alpha-detalles-ficha">{registro.cuentas_bancarias.map((cuenta) =>
+                            <li key={cuenta.id_datos_bancarios}><details className="alpha-detalle-ficha">
+                                <summary>{cuenta.banco} · {cuenta.tipo_cuenta} · termina en {String(cuenta.numero_cuenta).slice(-4)} · <strong>{cuenta.activo ? 'Activa' : 'Inactiva'}</strong></summary>
                                 <dl>{camposBanco.map(([campo, etiqueta]) => <div key={campo}><dt>{etiqueta}</dt><dd>{cuenta[campo]}</dd></div>)}</dl>
-                            </li>)}</ul> : 'Sin cuentas bancarias'}</td>}
-                        {tipo === 'clientes' && areasCliente.map(([lista]) => <td key={lista}>{registro[lista]?.length ? <ul>
-                            {registro[lista].map((c) => <li key={c.id_contacto}>{c.nombre} — {c.rut} — {c.cargo} — {c.email} — {c.telefono}</li>)}
+                            </details></li>)}</ul> : 'Sin cuentas bancarias'}</td>}
+                        {tipo === 'clientes' && areasCliente.map(([lista]) => <td key={lista}>{registro[lista]?.length ? <ul className="alpha-detalles-ficha">
+                            {registro[lista].map((c) => <li key={c.id_contacto}><ContactoDesplegable contacto={c} /></li>)}
                         </ul> : 'Sin contactos'}</td>)}
                         <td><Link to={`${base}/${registro[id]}/editar${location.search}`}>Editar</Link>{tipo === 'proveedores' && <> <Link to={`/alpha/proveedores/${registro[id]}/documentos/nuevo`}>Crear documento</Link> <Link to={`/alpha/proveedores/${registro[id]}/documentos`}>Documentos</Link></>}</td>
                     </tr>)}</tbody>

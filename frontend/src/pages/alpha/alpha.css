@@ -22,3 +22,12 @@
 .alpha-alerta ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
 .alpha-alerta li { margin-bottom: .8rem; }
 .alpha-alerta li p { margin: .25rem 0; }
+/* Datos secundarios plegados: cada contacto o cuenta se abre por separado. */
+.alpha-detalles-ficha { list-style: none; padding: 0; margin: 0; }
+.alpha-detalles-ficha li + li { margin-top: .35rem; }
+.alpha-detalle-ficha { min-width: 170px; max-width: 320px; overflow-wrap: anywhere; }
+.alpha-detalle-ficha summary { cursor: pointer; padding: .5rem .25rem; min-height: 44px; }
+.alpha-detalle-ficha summary:focus-visible { outline: 2px solid #24588c; outline-offset: 2px; }
+.alpha-detalle-ficha dl { margin: .25rem 0 .75rem; padding: .5rem; border-left: 2px solid #ccc; }
+.alpha-detalle-ficha dt { font-weight: 600; }
+.alpha-detalle-ficha dd { margin: 0 0 .4rem; }
