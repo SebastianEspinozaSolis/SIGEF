@@ -45,6 +45,10 @@ function validar(datos) {
             email_pagos: texto(dato.email_pagos, `${prefijo}.email_pagos`, 120, errores)?.toLowerCase() || '',
             activo: dato.activo === undefined ? true : dato.activo,
         };
+        // Se conserva como texto para no perder ceros iniciales.
+        if (cuenta.numero_cuenta && !/^[0-9]+$/.test(cuenta.numero_cuenta)) {
+            errores[`${prefijo}.numero_cuenta`] = 'Ingresa solo números, sin puntos, espacios ni guiones';
+        }
         if (!validarEmail(cuenta.email_pagos)) errores[`${prefijo}.email_pagos`] = 'Correo para pagos inválido';
         if (typeof cuenta.activo !== 'boolean') errores[`${prefijo}.activo`] = 'Estado de cuenta inválido';
         if (dato.id_datos_bancarios !== undefined) {

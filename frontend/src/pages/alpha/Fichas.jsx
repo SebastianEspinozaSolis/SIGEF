@@ -276,9 +276,13 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
                                     maximo={maximo} error={errores[claveError]} descripcionError={`error-${cuenta.clave}-${campo}`} />;
                                 return <label key={campo}>{etiqueta} *
                                     <input type={campo === 'email_pagos' ? 'email' : 'text'} value={cuenta[campo]} required maxLength={maximo}
+                                        inputMode={campo === 'numero_cuenta' ? 'numeric' : undefined}
+                                        pattern={campo === 'numero_cuenta' ? '[0-9]+' : undefined}
+                                        title={campo === 'numero_cuenta' ? 'Solo números, sin puntos, espacios ni guiones' : undefined}
                                         aria-invalid={Boolean(errores[claveError])}
                                         aria-describedby={errores[claveError] ? `error-${cuenta.clave}-${campo}` : undefined}
                                         onChange={(e) => cambiarCuenta(cuenta.clave, campo, e.target.value)} />
+                                    {campo === 'numero_cuenta' && <small>Solo números, sin puntos, espacios ni guiones. Conserva los ceros iniciales.</small>}
                                     {errores[claveError] && <small id={`error-${cuenta.clave}-${campo}`}>{errores[claveError]}</small>}
                                 </label>;
                             })}</div>
