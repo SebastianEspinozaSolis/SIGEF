@@ -401,3 +401,5 @@ Gamma muestra «Unidad N de cantidad» y separa formularios, estado, borradores,
 `pages/beta/Tecnicos.jsx` permite a Administrador General y Supervisor consultar técnicos activos, con obras en proceso y suspendidas por separado, y abrir Obras filtradas por técnico. El supervisor solo consulta presupuestos aprobados; la creación, edición y decisión corresponden a Administración y Administrador General.
 
 El catálogo de categorías y tareas permite mantenimiento comercial a Administración y Administrador General. Supervisor consulta las categorías y tareas y edita únicamente el checklist. El formulario envía las comprobaciones a `/api/tareas-servicio/:id/checklist`; guardar datos comerciales desde Administración omite los ítems, conservando los existentes.
+
+`ResumenTrabajo` muestra estados y horas por unidad en filas desplegables, con checklist y materiales. El detalle de Obra permite actualizar el avance y muestra la última sincronización de hojas obtenida de auditoría. Gamma ofrece sincronizar pendientes desde su inicio reutilizando el mismo envío que Pendientes.

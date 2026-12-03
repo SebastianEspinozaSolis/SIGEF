@@ -58,6 +58,11 @@ async function obtener(idFicha) {
     // Cada hoja conserva su consumo efectivo, sin confundirlo con entregas directas.
     const hojas=await pool.query(`SELECT d.id_detalle_presupuesto,d.descripcion,unidad.numero_unidad,d.cantidad AS cantidad_contratada,
         h.id_hoja_servicio,COALESCE(h.estado,'Sin iniciar') AS estado,h.horas_trabajadas,
+        (SELECT MAX(a.fecha_hora) FROM registro_auditoria a
+            WHERE a.tabla_afectada='hoja_de_servicio' AND a.id_registro_afectado=h.id_hoja_servicio
+              AND a.accion='GAMMA_SINCRONIZAR') AS ultimo_avance_recibido,
+        COALESCE((SELECT json_agg(json_build_object('pregunta',rc.pregunta,'estado',rc.estado,'observacion',rc.observacion) ORDER BY rc.id_respuesta)
+            FROM respuesta_checklist rc WHERE rc.id_hoja_servicio=h.id_hoja_servicio),'[]'::json) AS respuestas,
         COALESCE((SELECT json_agg(consumo) FROM (
             SELECT a.id_articulo,a.nombre,a.unidad_medida,
                 SUM(m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v

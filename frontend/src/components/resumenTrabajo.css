@@ -1,0 +1,11 @@
+.resumen-trabajo { margin-block: 1.5rem; }
+.resumen-trabajo-indicadores { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding: .75rem; background: #f1f5f9; color: #1e293b; border-radius: .4rem; }
+.resumen-trabajo-tarea { border: 1px solid #cbd5e1; border-radius: .4rem; margin-block: .65rem; overflow-wrap: anywhere; }
+.resumen-trabajo-tarea summary { padding: .85rem; min-height: 44px; box-sizing: border-box; cursor: pointer; }
+.resumen-trabajo-tarea summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.resumen-trabajo-tarea summary > span { margin-right: .8rem; }
+.resumen-trabajo-nombre { font-weight: 600; }
+.resumen-trabajo-estado { display: inline-block; padding: .2rem .5rem; background: #f1f5f9; color: #334155; border-radius: .3rem; }
+.resumen-trabajo-completada { background: #dcfce7; color: #166534; }
+.resumen-trabajo-detalle { border-top: 1px solid #cbd5e1; padding: 0 .85rem .5rem; }
+@media (max-width: 600px) { .resumen-trabajo-nombre { display: block; margin-bottom: .6rem; } }

@@ -51,6 +51,7 @@ export default function DetalleObra() {
             {datos.estado === 'En proceso' && <button disabled={guardando} onClick={() => cambiarEstado('Finalizada')}>Finalizar obra</button>}</p>}
         {datos.estado === 'En proceso' && <p>Para finalizar deben estar registradas las horas y los materiales utilizados, o confirmarse que no se usaron materiales.</p>}
         {fallo && <p role="alert">{fallo.message}</p>}
+        <button type="button" disabled={guardando} onClick={recargar}>Actualizar avance</button>
         <ResumenTrabajo hojas={datos.hojas} fechaCierre={datos.fecha_cierre} />
         {datos.estado === 'Finalizada' && <ConformidadObra key={id} id={id} />}
         <h2>Materiales entregados</h2>

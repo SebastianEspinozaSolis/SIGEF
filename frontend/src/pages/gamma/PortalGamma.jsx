@@ -138,7 +138,10 @@ function Obras({ snapshot, operaciones }) {
         <div className="gamma-obras">{obras.map(obra=><Link className="gamma-panel gamma-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
             <strong>{obra.razon_social}</strong><span>{obraNombre(obra)}</span><span>{obra.nombre_servicio} · {obra.estado}</span>
         </Link>)}</div>
-        <Actividad snapshot={snapshot} operaciones={operaciones} />
+        <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={() => ejecutar('sincronizar')}>
+                    {ocupado ? 'Procesando...' : `Sincronizar pendientes (${pendientes})`}
+                </button>
+                <Actividad snapshot={snapshot} operaciones={operaciones} />
     </section>;
 }
 
@@ -245,6 +248,7 @@ export default function PortalGamma() {
     }, [usuarioId]);
     const actualizarCola = async () => setOperaciones(await listarOperaciones(usuarioId));
     async function ejecutar(accion) {
+        if (ocupado) return;
         setOcupado(true); setError(''); setMensaje('');
         setRutaMensaje(ubicacion.pathname);
         try {
@@ -282,6 +286,9 @@ export default function PortalGamma() {
                     <button disabled={ocupado || !online} onClick={()=>ejecutar('descargar')}>{ocupado?'Procesando...':'Descargar datos'}</button>
                 </section>
                 <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
+                <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={() => ejecutar('sincronizar')}>
+                    {ocupado ? 'Procesando...' : `Sincronizar pendientes (${pendientes})`}
+                </button>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
             <Route path="pendientes" element={<section><h2>Pendientes y envíos</h2>
