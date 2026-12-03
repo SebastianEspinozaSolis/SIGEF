@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Catálogo y formulario de artículos de bodega: permite consultar registros, crearlos o editarlos según cómo se abra.
  * Mantiene búsqueda y páginas para trabajar sin descargar todos los artículos de una vez.
@@ -192,7 +193,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                     <td>{articulo.codigo_interno}</td><td>{articulo.codigo_barras || '—'}</td><td>{articulo.nombre}</td>
                     <td>{articulo.nombre_categoria || 'Sin categoría'}</td><td>{unidades.find(([codigo]) => codigo === articulo.unidad_medida)?.[1] || articulo.unidad_medida}</td><td>{articulo.ubicacion_bodega || '—'}</td>
                     <td>{articulo.bodega_sector}</td><td>{articulo.descripcion || '—'}</td>
-                    <td>{articulo.stock_actual}</td><td>{articulo.stock_comprometido}</td><td>{articulo.stock_disponible}</td><td>{articulo.stock_minimo}</td>
+                    <td>{cantidadVisible(articulo.stock_actual)}</td><td>{cantidadVisible(articulo.stock_comprometido)}</td><td>{cantidadVisible(articulo.stock_disponible)}</td><td>{cantidadVisible(articulo.stock_minimo)}</td>
                     <td>{pesos(articulo.precio_pmp)}</td><td>{articulo.ultimo_costo_compra == null ? 'Sin compras registradas' : pesos(articulo.ultimo_costo_compra)}</td>
                     <td>{pesos(articulo.precio_lista)}</td><td>{articulo.fecha_actualizacion_precio ? new Date(articulo.fecha_actualizacion_precio).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</td><td>{articulo.activo ? 'Activo' : 'Inactivo'}</td>
                     <td>{articulo.stock_critico ? <span className="alpha-critico">Stock en mínimo o inferior</span> : '—'}</td>

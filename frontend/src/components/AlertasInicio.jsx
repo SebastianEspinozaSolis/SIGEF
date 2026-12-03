@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../utils/movimientos';
 /*
  * Alertas del menú principal: muestra situaciones que requieren atención según el perfil.
  * Consulta el backend y ofrece accesos al apartado correspondiente; conserva los estados de carga y error al rediseñar las tarjetas.
@@ -52,7 +53,7 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
                         {[ROLES.ADMIN, ROLES.BODEGA].includes(rol)
                             ? <Link to={`/alpha/articulos/${r.id_articulo}/movimientos`}>{r.codigo_interno} — {r.nombre}</Link>
                             : <span>{r.codigo_interno} — {r.nombre}</span>}
-                        <p>Disponible: {Number(r.stock_disponible)} {r.unidad_medida} · Mínimo: {Number(r.stock_minimo)} {r.unidad_medida}</p>
+                        <p>Disponible: {cantidadVisible(r.stock_disponible)} {r.unidad_medida} · Mínimo: {cantidadVisible(r.stock_minimo)} {r.unidad_medida}</p>
                     </> : <>
                         <Link to={tipo.startsWith('clientes-')?`/beta/facturas-clientes/${r.id_documento}`:`/alpha/proveedores/${r.id_proveedor}/documentos/${r.id_documento}/comprobante`}>Factura {r.folio} — {r.razon_social}</Link>
                         <p>Vencimiento: {String(r.fecha_vencimiento).slice(0, 10).split('-').reverse().join('-')}</p>

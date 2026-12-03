@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Portal de terreno: organiza mis obras, recepciones, pendientes y navegación del técnico.
  * Descarga datos para trabajar sin conexión y permite sincronizar los registros pendientes. Conserva los avisos de guardado y los errores para evitar pérdida de trabajo.
@@ -89,7 +90,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
                     <option value="">Selecciona una entrega</option>
                     {recepciones.filter(item => !item.firmada && !recepcionesEnCola.has(String(item.id_recepcion))).map(item => <option key={item.id_recepcion} value={item.id_recepcion}>Recepción #{item.id_recepcion}{item.movimientos?.[0]?.tipo_movimiento==='EGRESO'?` · ${item.movimientos[0].nombre_obra || `Obra #${item.movimientos[0].id_obra}`}`:' · Uso interno'}</option>)}
                 </select></label>
-                {recepcion ? <ul>{(recepcion.movimientos || []).map((item, indice) => <li key={item.id_movimiento || indice}>{item.nombre}: {item.cantidad ?? item.cantidad_disponible} {item.unidad_medida}</li>)}</ul> : null}
+                {recepcion ? <ul>{(recepcion.movimientos || []).map((item, indice) => <li key={item.id_movimiento || indice}>{item.nombre}: {cantidadVisible(item.cantidad ?? item.cantidad_disponible)} {item.unidad_medida}</li>)}</ul> : null}
                 {recepcion?.movimientos?.some(item=>item.tipo_movimiento==='EGRESO') && <p>Confirma que recibiste estos materiales para la obra. No debes volver a registrarlos como utilizados.</p>}
                 <Firma label="Firma de recepción del técnico" value={datos.firma} onChange={valor => editar('firma', valor)} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />
             </> : <>

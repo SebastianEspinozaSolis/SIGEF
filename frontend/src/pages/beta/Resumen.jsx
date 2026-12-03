@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Resumen de gestión: presenta indicadores, tablas y gráficos del período seleccionado.
  * Consulta resúmenes guardados en la base de datos. El botón de actualización solicita refrescarlos y respeta la espera impuesta por el backend.
@@ -122,7 +123,7 @@ export default function Resumen() {
             <h2>Movimientos de materiales del mes</h2>
             <p>Las cantidades se separan por artículo y tipo. Las reversas corrigen el tipo original; pueden producir un neto negativo si revierten movimientos de otro mes. Uso interno representa asignación, no consumo definitivo.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Artículo</th><th>Tipo</th><th>Cantidad neta</th><th>Unidad</th><th>Registros incluidos</th></tr></thead>
-                <tbody>{datos.materiales.registros.map(m => <tr key={`${m.id_articulo}-${m.tipo}`}><td>{m.codigo_interno} — {m.nombre}</td><td>{nombresMovimiento[m.tipo] || m.tipo}</td><td>{Number(m.cantidad).toLocaleString('es-CL', { maximumFractionDigits: 3 })}</td><td>{m.unidad_medida}</td><td>{m.registros}</td></tr>)}</tbody></table></div>
+                <tbody>{datos.materiales.registros.map(m => <tr key={`${m.id_articulo}-${m.tipo}`}><td>{m.codigo_interno} — {m.nombre}</td><td>{nombresMovimiento[m.tipo] || m.tipo}</td><td>{cantidadVisible(m.cantidad)}</td><td>{m.unidad_medida}</td><td>{m.registros}</td></tr>)}</tbody></table></div>
             {!datos.materiales.total && <p>No hay movimientos en el mes consultado.</p>}
             <Paginacion pagina={pagina} limite={datos.materiales.limite} total={datos.materiales.total} setPagina={setPagina} etiqueta="Paginación de materiales" />
         </>}

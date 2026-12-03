@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Seguimiento de una obra en el ERP: reúne sus datos, hojas de servicio, avance y acciones disponibles.
  * Permite revisar el trabajo antes del cierre autorizado. Las hojas se distinguen por tarea y unidad; el backend controla los cambios de estado.
@@ -54,7 +55,7 @@ export default function DetalleObra() {
         {datos.estado === 'Finalizada' && <ConformidadObra key={id} id={id} />}
         <h2>Materiales entregados</h2>
         <div className="alpha-tabla"><table><caption>Egresos asociados a la obra, descontando sus reversas</caption><thead><tr><th>Movimiento</th><th>Artículo</th><th>Unidad</th><th>Cantidad neta</th><th>Costo unitario neto (CLP)</th><th>Costo neto (CLP)</th></tr></thead>
-            <tbody>{datos.materiales.map(m => <tr key={m.id_movimiento}><td>#{m.id_movimiento}</td><td>{m.nombre}</td><td>{m.unidad_medida}</td><td>{Number(m.cantidad_neta).toLocaleString('es-CL', { maximumFractionDigits: 3 })}</td><td>{pesos(m.costo_unitario)}</td><td>{pesos(m.costo_neto)}</td></tr>)}</tbody></table></div>
+            <tbody>{datos.materiales.map(m => <tr key={m.id_movimiento}><td>#{m.id_movimiento}</td><td>{m.nombre}</td><td>{m.unidad_medida}</td><td>{cantidadVisible(m.cantidad_neta)}</td><td>{pesos(m.costo_unitario)}</td><td>{pesos(m.costo_neto)}</td></tr>)}</tbody></table></div>
         {!datos.materiales.length && <p>No hay egresos registrados para esta obra.</p>}
         <p>Costo neto de materiales entregados: {pesos(datos.costo_materiales)} CLP</p>
     </section>;

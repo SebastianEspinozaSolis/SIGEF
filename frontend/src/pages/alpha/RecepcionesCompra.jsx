@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Recepción física de materiales comprados: muestra lo pendiente de recibir por documento.
  * La confirmación envía las cantidades al backend para actualizar inventario y costos; registrar la factura por sí solo no realiza esta recepción.
@@ -84,7 +85,7 @@ export function Recepcion({id, idArticulo, idLinea, onConfirmado}) {
                         const disponible=Number(l.cantidad_pendiente)>0&&l.activo;
                         return <tr key={l.id_detalle_documento}><td><input type="checkbox" aria-label={`Recibir ${l.nombre}`} disabled={!disponible} checked={entrada.activo}
                             onChange={e=>setEntradas(a=>({...a,[l.id_detalle_documento]:{...entrada,activo:e.target.checked,cantidad:entrada.cantidad||String(Number(l.cantidad_pendiente))}}))} /></td>
-                            <td>{l.codigo_interno} — {l.nombre}{!l.activo&&' (inactivo)'}</td><td>{l.unidad_medida}</td><td>{Number(l.cantidad)}</td><td>{Number(l.cantidad_recibida)}</td><td>{Number(l.cantidad_pendiente)}</td>
+                            <td>{l.codigo_interno} — {l.nombre}{!l.activo&&' (inactivo)'}</td><td>{l.unidad_medida}</td><td>{cantidadVisible(l.cantidad)}</td><td>{cantidadVisible(l.cantidad_recibida)}</td><td>{cantidadVisible(l.cantidad_pendiente)}</td>
                             <td><input type="number" aria-label={`Cantidad recibida de ${l.nombre}`} disabled={!entrada.activo||!disponible} required={entrada.activo}
                                 min={l.unidad_medida==='UN'?'1':'0.001'} max={l.cantidad_pendiente} step={l.unidad_medida==='UN'?'1':'0.001'} value={entrada.cantidad}
                                 onChange={e=>setEntradas(a=>({...a,[l.id_detalle_documento]:{...entrada,cantidad:e.target.value}}))}

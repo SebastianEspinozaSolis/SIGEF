@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../utils/movimientos';
 /*
  * Resumen del trabajo de una obra: reúne sus hojas, estados, horas y materiales registrados.
  * Distingue cada unidad contratada. Se comparte entre el ERP y terreno para mostrar el mismo avance.
@@ -17,7 +18,7 @@ export default function ResumenTrabajo({ hojas = [], fechaCierre }) {
             <h3>{h.descripcion}{h.numero_unidad!=null?` · Unidad ${h.numero_unidad} de ${h.cantidad_contratada || 1}`:''}</h3>
             <p>{h.estado} · {tiempo(minutos(h.horas_trabajadas))}</p>
             {h.materiales?.length ? <><p>Materiales utilizados:</p><ul>{h.materiales.map((m,i)=><li key={m.id_articulo ?? m.id_movimiento_asignacion ?? i}>
-                {m.nombre} — {Number(m.cantidad).toLocaleString('es-CL',{maximumFractionDigits:3})} {m.unidad_medida}
+                {m.nombre} — {cantidadVisible(m.cantidad)} {m.unidad_medida}
             </li>)}</ul></> : <p>Sin consumo de materiales registrado.</p>}
         </article>)}
         {!hojas.length && <p>No hay tareas registradas para esta obra.</p>}

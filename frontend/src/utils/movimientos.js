@@ -12,7 +12,10 @@ export const tiposMovimiento = [
 
 export const nombresMovimiento = Object.fromEntries(tiposMovimiento);
 
-// Quita ceros decimales sobrantes sin redondear la cantidad.
+// Solo presentación: no utilizar el resultado en campos numéricos ni solicitudes a la API.
+const formatoCantidad = new Intl.NumberFormat('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 export function cantidadVisible(valor) {
-    return String(valor).replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1');
+    if (valor == null || valor === '') return '—';
+    const numero = Number(valor);
+    return Number.isFinite(numero) ? formatoCantidad.format(numero) : '—';
 }

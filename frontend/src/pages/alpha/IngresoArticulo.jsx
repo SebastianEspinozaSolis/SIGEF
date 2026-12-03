@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Entrada de materiales desde un artículo: permite registrar un ingreso o asociarlo a una compra pendiente.
  * Cuando se elige una compra, reutiliza su recepción y costo aplicado en lugar de crear un ingreso separado.
@@ -29,7 +30,7 @@ function ComprasPendientes({ idArticulo, unidad, onConfirmado }) {
             vacio="No hay compras pendientes de este artículo para esta búsqueda."
             valor={seleccion?.id_detalle_documento ?? ''} opcionActual={seleccion} campoId="id_detalle_documento"
             alCambiar={(_id, registro) => setSeleccion(registro)}
-            nombre={l => `${tiposDocumento.find(([t]) => t === l.tipo_documento)?.[1]} ${l.folio} — ${l.razon_social} — Pendiente: ${Number(l.cantidad_pendiente)} ${unidad} — línea ${l.id_detalle_documento}`} />
+            nombre={l => `${tiposDocumento.find(([t]) => t === l.tipo_documento)?.[1]} ${l.folio} — ${l.razon_social} — Pendiente: ${cantidadVisible(l.cantidad_pendiente)} ${unidad} — línea ${l.id_detalle_documento}`} />
         {seleccion&&<>
             <p>Costo neto unitario aplicado: {pesos(seleccion.costo_unitario_aplicado)} CLP, incluidos los descuentos del documento.</p>
             <Recepcion key={seleccion.id_detalle_documento} id={seleccion.id_documento} idArticulo={idArticulo} idLinea={seleccion.id_detalle_documento}

@@ -60,7 +60,7 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
                 valor={receptor?.id_usuario ?? ''} opcionActual={receptor} alCambiar={(_id, registro) => setReceptor(registro)} nombre={u=>`${u.nombres} ${u.apellidos}`} />}
             {necesitaOrigen&&<SelectorPaginado key={tipo} ruta={`/api/movimientos/${idArticulo}/referencias?tipo=${tipo}`} campoId="id_movimiento"
                 etiqueta={tipo==='REVERSA'?'Movimiento a corregir':'Ingreso original del proveedor'} valor={original?.id_movimiento ?? ''} opcionActual={original}
-                alCambiar={(_id,m)=>{setOriginal(m);setCantidad(tipo==='REVERSA'&&m?cantidadVisible(m.cantidad_disponible):'');}}
+                alCambiar={(_id,m)=>{setOriginal(m);setCantidad(tipo==='REVERSA'&&m?String(Number(m.cantidad_disponible)):'');}}
                 nombre={m=>`${nombres[m.tipo_movimiento]} #${m.id_movimiento} — ${cantidadVisible(m.cantidad_disponible)} ${unidad} disponibles${m.receptor_nombres?` — ${m.receptor_nombres} ${m.receptor_apellidos}`:''}${m.proveedor?` — ${m.proveedor} · ${m.documento_folio}`:''}`} />}
             {original&&<p>Original: {cantidadVisible(original.cantidad)} {unidad}. Costo unitario: {pesos(original.costo_unitario)} CLP. Disponible para esta operación: {cantidadVisible(original.cantidad_disponible)} {unidad}.</p>}
             <label>{tipo==='REVERSA'?'Cantidad a revertir':tipo==='AJUSTE'?'Diferencia (positiva o negativa)':'Cantidad'} ({unidad}) *

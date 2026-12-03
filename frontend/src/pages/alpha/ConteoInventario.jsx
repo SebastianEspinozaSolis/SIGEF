@@ -1,3 +1,4 @@
+import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Detalle de un conteo: permite ingresar las cantidades físicas de los artículos y revisar sus diferencias.
  * Conserva la referencia de stock del conteo. Cerrarlo registra el resultado; los ajustes de inventario se realizan por su flujo correspondiente.
@@ -104,7 +105,7 @@ function DetalleConteo({ id }) {
                 return { ...actual, detalles, total_contados: detalles.length,
                     total_con_diferencia: detalles.filter((d) => Number(d.diferencia) !== 0).length };
             });
-            setOk(`Conteo guardado. Diferencia: ${Number(detalle.diferencia)} ${seleccionado.unidad_medida}. No se modificó el stock.`);
+            setOk(`Conteo guardado. Diferencia: ${cantidadVisible(detalle.diferencia)} ${seleccionado.unidad_medida}. No se modificó el stock.`);
             setSeleccionado(null); setCantidad('');
         } catch (err) { setError(err.errores?.stock_fisico || err.message); }
         finally { setGuardando(false); }
@@ -170,8 +171,8 @@ function DetalleConteo({ id }) {
             <div className="alpha-tabla"><table>
                 <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Esperado en bodega</th><th>Contado en bodega</th><th>Diferencia</th><th>Acción</th></tr></thead>
                 <tbody>{detallesVisibles.map((d) => <Fragment key={d.id_articulo}><tr>
-                    <td>{d.codigo_interno}</td><td>{d.nombre}</td><td>{d.unidad_medida}</td><td>{Number(d.stock_sistema)}</td><td>{Number(d.stock_fisico)}</td>
-                    <td className={Number(d.diferencia) !== 0 ? 'alpha-critico' : undefined}>{Number(d.diferencia)}</td>
+                    <td>{d.codigo_interno}</td><td>{d.nombre}</td><td>{d.unidad_medida}</td><td>{cantidadVisible(d.stock_sistema)}</td><td>{cantidadVisible(d.stock_fisico)}</td>
+                    <td className={Number(d.diferencia) !== 0 ? 'alpha-critico' : undefined}>{cantidadVisible(d.diferencia)}</td>
                     <td>{enProceso
                         ? <button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button>
                         : inventario.estado === 'Finalizado' && Number(d.diferencia) !== 0 && <Link
