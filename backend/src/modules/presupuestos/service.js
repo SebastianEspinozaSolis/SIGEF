@@ -38,16 +38,17 @@ async function detallesCon(conexion, id) {
 
 async function listar(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
+    const cliente = filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
     const estado = filtros.estado || null;
     if (estado && !['Pendiente', 'Aprobado', 'Rechazado'].includes(estado)) throw new ErrorHttp(400, 'Estado inválido');
     const from = `FROM presupuesto p JOIN cliente c ON c.id_cliente = p.id_cliente
         JOIN categoria_servicio cs ON cs.id_categoria_servicio = p.id_categoria_servicio
         LEFT JOIN obra o ON o.id_presupuesto = p.id_presupuesto
         WHERE (c.razon_social ILIKE $1 OR c.rut_cliente ILIKE $1 OR p.id_presupuesto::text ILIKE $1)
-        AND ($2::text IS NULL OR p.estado = $2)`;
-    const total = await pool.query(`SELECT COUNT(*) AS total ${from}`, [patron, estado]);
+        AND ($2::text IS NULL OR p.estado = $2) AND ($3::int IS NULL OR p.id_cliente = $3)`;
+    const total = await pool.query(`SELECT COUNT(*) AS total ${from}`, [patron, estado, cliente]);
     const r = await pool.query(`SELECT p.*, c.razon_social, c.rut_cliente, o.id_obra, cs.nombre_servicio ${from}
-        ORDER BY p.id_presupuesto DESC LIMIT $3 OFFSET $4`, [patron, estado, limite, offset]);
+        ORDER BY p.id_presupuesto DESC LIMIT $4 OFFSET $5`, [patron, estado, cliente, limite, offset]);
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 

@@ -48,3 +48,5 @@
 .alpha-editor-conteo input { box-sizing: border-box; width: 100%; max-width: 20rem; min-height: 44px; }
 .alpha-editor-conteo-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .alpha-conteo button { min-height: 44px; }
+
+.alpha-accesos-cliente { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }

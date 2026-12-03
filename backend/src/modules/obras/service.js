@@ -29,12 +29,13 @@ function sinFirma(registro) {
 
 async function listar(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
+    const cliente = filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
     const estado = filtros.estado || null;
     if (estado && !['En proceso', 'Suspendida', 'Cancelada', 'Finalizada'].includes(estado)) throw new ErrorHttp(400, 'Estado inválido');
-    const where = `WHERE (o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1) AND ($2::text IS NULL OR o.estado = $2)`;
-    const total = await pool.query(`SELECT COUNT(*) AS total ${consultaObra} ${where}`, [patron, estado]);
+    const where = `WHERE (o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1) AND ($2::text IS NULL OR o.estado = $2) AND ($3::int IS NULL OR p.id_cliente = $3)`;
+    const total = await pool.query(`SELECT COUNT(*) AS total ${consultaObra} ${where}`, [patron, estado, cliente]);
     const r = await pool.query(`SELECT ${columnas} ${consultaObra} ${where}
-        ORDER BY o.id_obra DESC LIMIT $3 OFFSET $4`, [patron, estado, limite, offset]);
+        ORDER BY o.id_obra DESC LIMIT $4 OFFSET $5`, [patron, estado, cliente, limite, offset]);
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 

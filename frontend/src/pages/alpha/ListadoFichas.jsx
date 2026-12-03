@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../roles';
 /*
  * Listado compartido para consultar clientes, proveedores o categorías de artículos.
  * El tipo de ficha determina las columnas y los enlaces de creación o edición; mantiene búsqueda y páginas.
@@ -20,6 +22,7 @@ function ContactoDesplegable({ contacto }) {
 
 export default function ListadoFichas({ tipo }) {
     const location = useLocation();
+    const { usuario } = useAuth();
     const [parametros, setParametros] = useSearchParams();
     const busqueda = parametros.get('q') || '';
     const paginaEntrada = Number(parametros.get('pagina') || 1);
@@ -62,7 +65,11 @@ export default function ListadoFichas({ tipo }) {
                         {tipo === 'clientes' && areasCliente.map(([lista]) => <td key={lista}>{registro[lista]?.length ? <ul className="alpha-detalles-ficha">
                             {registro[lista].map((c) => <li key={c.id_contacto}><ContactoDesplegable contacto={c} /></li>)}
                         </ul> : 'Sin contactos'}</td>)}
-                        <td><Link to={`${base}/${registro[id]}/editar${location.search}`}>Editar</Link>{tipo === 'proveedores' && <> <Link to={`/alpha/proveedores/${registro[id]}/documentos/nuevo`}>Crear documento</Link> <Link to={`/alpha/proveedores/${registro[id]}/documentos`}>Documentos</Link></>}</td>
+                        <td><Link to={`${base}/${registro[id]}/editar${location.search}`}>Editar</Link>{tipo === 'clientes' && <div className="alpha-accesos-cliente">
+                            <Link to={`/beta/presupuestos?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Presupuestos</Link>
+                            {usuario.rol === ROLES.ADMIN && <Link to={`/beta/obras?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Obras</Link>}
+                            {[ROLES.ADMIN, ROLES.ADMINISTRACION].includes(usuario.rol) && <Link to={`/beta/facturas-clientes?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Documentos</Link>}
+                        </div>}{tipo === 'proveedores' && <> <Link to={`/alpha/proveedores/${registro[id]}/documentos/nuevo`}>Crear documento</Link> <Link to={`/alpha/proveedores/${registro[id]}/documentos`}>Documentos</Link></>}</td>
                     </tr>)}</tbody>
                 </table></div>
                 {datos.registros.length === 0 && <p>No hay registros para esta búsqueda.</p>}

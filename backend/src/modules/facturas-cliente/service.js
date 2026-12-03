@@ -76,11 +76,12 @@ async function previsualizar(id,descuento) {
 }
 async function listar(filtros={}) {
     const {pagina,limite,patron,offset}=filtrosListado(filtros);
+    const cliente = filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
     const desde=`FROM documento_tributario d JOIN obra o USING(id_obra) JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente
-        WHERE d.tipo_documento IN ('factura','nota_credito') AND (d.folio ILIKE $1 OR c.razon_social ILIKE $1 OR o.nombre_obra ILIKE $1)`;
-    const total=(await pool.query(`SELECT COUNT(*) AS total ${desde}`,[patron])).rows[0].total;
+        WHERE d.tipo_documento IN ('factura','nota_credito') AND (d.folio ILIKE $1 OR c.razon_social ILIKE $1 OR o.nombre_obra ILIKE $1) AND ($2::int IS NULL OR p.id_cliente = $2)`;
+    const total=(await pool.query(`SELECT COUNT(*) AS total ${desde}`,[patron,cliente])).rows[0].total;
     const r=await pool.query(`SELECT d.id_documento,d.tipo_documento,d.folio,d.fecha_emision,d.id_obra,c.razon_social,o.nombre_obra ${desde}
-        ORDER BY d.id_documento DESC LIMIT $2 OFFSET $3`,[patron,limite,offset]);
+        ORDER BY d.id_documento DESC LIMIT $3 OFFSET $4`,[patron,cliente,limite,offset]);
     return {registros:r.rows,total:Number(total),pagina,limite};
 }
 async function obtenerCon(conexion,id) {

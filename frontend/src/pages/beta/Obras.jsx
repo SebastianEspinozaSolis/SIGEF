@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 /*
  * Listado de obras para consultar su estado y abrir su seguimiento.
  * Desde aquí se accede a nuevas obras y al detalle de las existentes, manteniendo búsqueda y páginas.
@@ -10,11 +11,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import useListado from '../../hooks/useListado';
 
 export default function Obras() {
+    const [parametros, setParametros] = useSearchParams();
+    const cliente = parametros.get('id_cliente') || '';
+    const nombreCliente = parametros.get('cliente') || `#${cliente}`;
     const navigate = useNavigate();
     const [estado, setEstado] = useState('');
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}`);
+    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}`);
     return <section className="alpha"><h1>Obras</h1>
         <p><Link to="/">Menú principal</Link> · <Link to="/beta/obras/nuevo">Nueva obra</Link> · <Link to="/beta/presupuestos">Presupuestos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+        {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
+            const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
+            setPagina(1); setParametros(nuevos);
+        }}>Quitar filtro</button></p>}
         <h2>Registros</h2>
         <div className="alpha-filtros"><label>Buscar obra o cliente <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
         <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}><option value="">Todos</option>

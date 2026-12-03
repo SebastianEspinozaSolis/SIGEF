@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 /*
  * Listado de presupuestos para consultar propuestas y acceder a su creación o revisión.
  * Permite distinguir sus estados y abrir el detalle; la aprobación es el paso previo a crear una obra.
@@ -13,15 +14,22 @@ import { useAuth } from '../../context/AuthContext';
 import { ROLES } from '../../roles';
 
 export default function Presupuestos() {
+    const [parametros, setParametros] = useSearchParams();
+    const cliente = parametros.get('id_cliente') || '';
+    const nombreCliente = parametros.get('cliente') || `#${cliente}`;
     const navigate = useNavigate();
     const { usuario } = useAuth();
     const gestionaObras = [ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol);
     const [estado, setEstado] = useState('');
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(estado)}`);
+    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}`);
     return <section className="alpha">
         <h1>Presupuestos</h1>
         {gestionaObras && <p><Link to="/beta/categorias-servicio">Categorías de servicio y tareas</Link></p>}
         <p><Link to="/">Menú principal</Link> · <Link to="/beta/presupuestos/nuevo">Nuevo presupuesto</Link>{gestionaObras && <> · <Link to="/beta/obras">Obras</Link></>}</p>
+        {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
+            const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
+            setPagina(1); setParametros(nuevos);
+        }}>Quitar filtro</button></p>}
         <h2>Registros</h2>
         <div className="alpha-filtros"><label>Buscar cliente o presupuesto <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
         <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}>
