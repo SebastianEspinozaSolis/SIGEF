@@ -25,7 +25,7 @@ export default function Presupuestos() {
     return <section className="alpha">
         <h1>Presupuestos</h1>
         {gestionaObras && <p><Link to="/beta/categorias-servicio">Categorías de servicio y tareas</Link></p>}
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/presupuestos/nuevo">Nuevo presupuesto</Link>{gestionaObras && <> · <Link to="/beta/obras">Obras</Link></>}</p>
+        <p><Link to="/">Menú principal</Link> · <Link to={`/beta/presupuestos/nuevo${cliente ? `?${new URLSearchParams({ id_cliente: cliente, cliente: nombreCliente })}` : ''}`}>Nuevo presupuesto</Link>{gestionaObras && <> · <Link to="/beta/obras">Obras</Link></>}</p>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);

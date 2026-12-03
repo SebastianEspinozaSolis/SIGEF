@@ -6,7 +6,7 @@
 import { evitarCambioConRueda, pesos } from '../../utils/importes';
 import '../alpha/alpha.css';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -75,11 +75,11 @@ function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
     </fieldset>;
 }
 
-function Formulario({ registro }) {
+function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
     const navigate = useNavigate();
     const { usuario } = useAuth();
     const gestionaObras = [ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol);
-    const [cliente, setCliente] = useState(String(registro?.id_cliente || ''));
+    const [cliente, setCliente] = useState(String(registro?.id_cliente || clienteInicial || ''));
     const [categoria, setCategoria] = useState(String(registro?.id_categoria_servicio || ''));
     const [detalles, setDetalles] = useState(registro?.detalles || []);
     const [error, setError] = useState(null);
@@ -127,7 +127,7 @@ function Formulario({ registro }) {
     return <>
         {registro && <p>Estado: {registro.estado} · Origen: {registro.origen} · Fecha de emisión: {new Date(registro.fecha_emision).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
         <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || creandoTarea || !editable}>
-            <SelectorPaginado etiqueta="Cliente" ruta="/api/presupuestos/clientes" valor={cliente} seleccionado={registro?.razon_social}
+            <SelectorPaginado etiqueta="Cliente" ruta="/api/presupuestos/clientes" valor={cliente} seleccionado={registro?.razon_social || nombreClienteInicial}
                 alCambiar={setCliente} campoId="id_cliente" nombre={c => `${c.razon_social} — ${c.rut_cliente}`} />
                 <SelectorPaginado etiqueta="Categoría de servicio" ruta="/api/categorias-servicio" valor={categoria} seleccionado={registro?.nombre_servicio}
                     alCambiar={cambiarCategoria} campoId="id_categoria_servicio" nombre={c => c.nombre_servicio} />
@@ -155,11 +155,17 @@ function Formulario({ registro }) {
 
 export default function EditorPresupuesto() {
     const { id } = useParams();
+    const [parametros] = useSearchParams();
+    // El cliente del listado solo preselecciona presupuestos nuevos; nunca reemplaza el de uno existente.
+    const entrada = parametros.get('id_cliente') || '';
+    const clienteInicial = !id && /^[1-9]\d*$/.test(entrada) && Number.isSafeInteger(Number(entrada)) ? entrada : '';
+    const nombreClienteInicial = clienteInicial ? parametros.get('cliente') || `Cliente #${clienteInicial}` : '';
+    const filtro = clienteInicial ? `?${new URLSearchParams({ id_cliente: clienteInicial, cliente: nombreClienteInicial })}` : '';
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/presupuestos/${id}` : null);
     if (cargando) return <p role="status">Cargando presupuesto…</p>;
     if (error) return <ErrorCarga error={error} noEncontrado="Presupuesto no encontrado" volver="/beta/presupuestos" reintentar={recargar} />;
     return <section className="alpha"><h1>{id ? `Presupuesto #${id}` : 'Nuevo presupuesto'}</h1>
-        <p><Link to="/beta/presupuestos">Volver a presupuestos</Link></p>
-        {(!id || datos) && <Formulario key={id || 'nuevo'} registro={datos} />}
+        <p><Link to={`/beta/presupuestos${filtro}`}>Volver a presupuestos</Link></p>
+        {(!id || datos) && <Formulario key={id || `nuevo-${clienteInicial}`} registro={datos} clienteInicial={clienteInicial} nombreClienteInicial={nombreClienteInicial} />}
     </section>;
 }
