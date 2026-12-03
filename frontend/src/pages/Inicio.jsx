@@ -44,6 +44,7 @@ export default function Inicio() {
                 </>}
                 {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) &&
                     <Link to="/alpha/articulos"><strong>Artículos</strong><span>Catálogo, existencias y Cardex</span></Link>}
+                {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/entregas-tecnicos"><strong>Entregas a técnicos</strong><span>Materiales entregados y confirmaciones de recepción</span></Link>}
                 {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/recepciones-compra"><strong>Recepción de compras</strong><span>Recibir materiales contra documentos de proveedores</span></Link>}
                 {[ROLES.BODEGA, ROLES.ADMIN].includes(usuario.rol) &&
                     <Link to="/alpha/inventario-fisico"><strong>Inventario físico</strong><span>Crear conteos y consultar diferencias</span></Link>}
