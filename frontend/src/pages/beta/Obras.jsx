@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../roles';
 import { useSearchParams } from 'react-router-dom';
 /*
  * Listado de obras para consultar su estado y abrir su seguimiento.
@@ -12,17 +14,24 @@ import useListado from '../../hooks/useListado';
 
 export default function Obras() {
     const [parametros, setParametros] = useSearchParams();
+    const { usuario } = useAuth();
+    const tecnico = parametros.get('id_tecnico') || '';
+    const nombreTecnico = parametros.get('tecnico') || `#${tecnico}`;
     const cliente = parametros.get('id_cliente') || '';
     const nombreCliente = parametros.get('cliente') || `#${cliente}`;
     const navigate = useNavigate();
     const [estado, setEstado] = useState('');
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}`);
+    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}&id_tecnico=${encodeURIComponent(tecnico)}`);
     return <section className="alpha"><h1>Obras</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/obras/nuevo">Nueva obra</Link> · <Link to="/beta/presupuestos">Presupuestos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+        <p><Link to="/">Menú principal</Link> · <Link to="/beta/obras/nuevo">Nueva obra</Link> · <Link to="/beta/presupuestos">{usuario.rol === ROLES.SUPERVISOR ? 'Presupuestos aprobados' : 'Presupuestos'}</Link> · <Link to="/beta/tecnicos">Técnicos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);
         }}>Quitar filtro</button></p>}
+        {tecnico && <p>Técnico: <strong>{nombreTecnico}</strong> · <button onClick={() => {
+            const nuevos = new URLSearchParams(parametros); nuevos.delete('id_tecnico'); nuevos.delete('tecnico');
+            setPagina(1); setParametros(nuevos);
+        }}>Quitar filtro de técnico</button></p>}
         <h2>Registros</h2>
         <div className="alpha-filtros"><label>Buscar obra o cliente <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
         <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}><option value="">Todos</option>

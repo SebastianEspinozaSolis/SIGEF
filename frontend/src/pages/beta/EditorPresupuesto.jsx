@@ -85,7 +85,7 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
     const [error, setError] = useState(null);
     const [guardando, setGuardando] = useState(false);
     const [creandoTarea, setCreandoTarea] = useState(false);
-    const editable = !registro || registro.estado === 'Pendiente';
+    const editable = usuario.rol !== ROLES.SUPERVISOR && (!registro || registro.estado === 'Pendiente');
     const modificado = Boolean(registro && (cliente !== String(registro.id_cliente)
         || categoria !== String(registro.id_categoria_servicio) || JSON.stringify(detalles) !== JSON.stringify(registro.detalles)));
     const subtotal = detalles.reduce((total, d) => total + subtotalLinea(d), 0n);
@@ -124,6 +124,15 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         finally { setGuardando(false); }
     }
 
+    if (usuario.rol === ROLES.SUPERVISOR) return <>
+        <p>Cliente: {registro?.razon_social} · Categoría: {registro?.nombre_servicio} · Estado: {registro?.estado}</p>
+        <div className="alpha-tabla"><table><thead><tr><th>Tarea</th><th>Cantidad</th><th>Precio neto (CLP)</th></tr></thead>
+            <tbody>{detalles.map(d => <tr key={d.id_tarea}><td>{d.descripcion}</td><td>{d.cantidad}</td><td>{pesos(d.precio_neto_unitario)}</td></tr>)}</tbody></table></div>
+        <p>Total: {pesos(subtotal + iva)} CLP</p>
+        {registro?.estado === 'Aprobado' && <p>{registro.id_obra
+            ? <Link to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
+            : <Link to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
+    </>;
     return <>
         {registro && <p>Estado: {registro.estado} · Origen: {registro.origen} · Fecha de emisión: {new Date(registro.fecha_emision).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
         <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || creandoTarea || !editable}>
@@ -145,7 +154,7 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
             {editable && <button type="submit" disabled={!detalles.length}>{guardando ? 'Guardando…' : 'Guardar presupuesto'}</button>}
         </fieldset></form>
         {modificado && <p>Guarda los cambios antes de aprobar o rechazar.</p>}
-        {registro?.estado === 'Pendiente' && <p>Decidir sobre el presupuesto guardado: <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></p>}
+        {editable && registro?.estado === 'Pendiente' && <p>Decidir sobre el presupuesto guardado: <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></p>}
         {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
             ? <Link to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
             : <Link to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}

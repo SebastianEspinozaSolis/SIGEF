@@ -10,7 +10,7 @@ async function listar(tipo, rol, filtros = {}) {
     // lista de alertas validas
     if (!['stock', 'por-vencer', 'vencidas', 'clientes-por-vencer', 'clientes-vencidas', 'obras-por-cerrar', 'presupuestos-pendientes'].includes(tipo)) throw new ErrorHttp(400, 'Tipo de alerta inválido');
 
-    const permitidos = tipo === 'presupuestos-pendientes' ? [roles.ADMIN, roles.SUPERVISOR, roles.ADMINISTRACION]
+    const permitidos = tipo === 'presupuestos-pendientes' ? [roles.ADMIN, roles.ADMINISTRACION]
         : tipo === 'obras-por-cerrar' ? [roles.ADMIN, roles.SUPERVISOR]
         : tipo === 'stock' ? [roles.ADMIN, roles.ADMINISTRACION, roles.BODEGA] : [roles.ADMIN, roles.ADMINISTRACION];
     if (!permitidos.includes(rol)) throw new ErrorHttp(403, 'No tienes permiso para consultar estas alertas');

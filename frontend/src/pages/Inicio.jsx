@@ -35,10 +35,11 @@ export default function Inicio() {
             <nav className="alpha-menu" aria-label="Menú principal">
                 {usuario.rol === ROLES.TECNICO && <Link to="/gamma/" onClick={abrirTerreno}>Portal de terreno</Link>}
                 {[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION].includes(usuario.rol) &&
-                    <Link to="/beta/presupuestos">Presupuestos</Link>
+                    <Link to="/beta/presupuestos">{usuario.rol === ROLES.SUPERVISOR ? 'Presupuestos aprobados' : 'Presupuestos'}</Link>
                 }
                 {[ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol) && <>
                     <Link to="/beta/obras">Obras</Link>
+                    <Link to="/beta/tecnicos">Técnicos y obras asignadas</Link>
                     <Link to="/beta/categorias-servicio">Categorías de servicio</Link>
                 </>}
                 {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) &&

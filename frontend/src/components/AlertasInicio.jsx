@@ -23,7 +23,7 @@ const alertas = [
 export default function AlertasInicio({ rol }) {
     if (![ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.BODEGA, ROLES.SUPERVISOR].includes(rol)) return null;
     const visibles = alertas.filter(a => a.tipo === 'presupuestos-pendientes'
-        ? [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION].includes(rol)
+        ? [ROLES.ADMIN, ROLES.ADMINISTRACION].includes(rol)
         : a.tipo === 'obras-por-cerrar' ? [ROLES.ADMIN, ROLES.SUPERVISOR].includes(rol)
         : rol === ROLES.ADMIN || rol === ROLES.ADMINISTRACION || (rol === ROLES.BODEGA && a.tipo === 'stock'));
     return <section aria-labelledby="titulo-alertas"><h2 id="titulo-alertas">Alertas</h2>

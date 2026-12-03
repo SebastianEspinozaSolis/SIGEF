@@ -36,6 +36,7 @@ const Presupuestos = lazy(() => import('./pages/beta/Presupuestos'));
 const EditorPresupuesto = lazy(() => import('./pages/beta/EditorPresupuesto'));
 const TareasServicio = lazy(() => import('./pages/beta/TareasServicio'));
 const EditorTareaServicio = lazy(() => import('./pages/beta/EditorTareaServicio'));
+const Tecnicos = lazy(() => import('./pages/beta/Tecnicos'));
 const Obras = lazy(() => import('./pages/beta/Obras'));
 const EditorObra = lazy(() => import('./pages/beta/EditorObra'));
 const DetalleObra = lazy(() => import('./pages/beta/DetalleObra'));
@@ -64,11 +65,12 @@ export default function App() {
         <Route path="/beta/facturas-clientes/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><DetalleFacturaCliente /></RutaProtegida>} />
         <Route path="/beta/facturas-clientes/:id/pagos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><PagosDocumento cliente /></RutaProtegida>} />
         <Route path="/beta/presupuestos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><Presupuestos /></RutaProtegida>} />
-        <Route path="/beta/presupuestos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><EditorPresupuesto key="nuevo" /></RutaProtegida>} />
+        <Route path="/beta/presupuestos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorPresupuesto key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/presupuestos/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><EditorPresupuesto /></RutaProtegida>} />
         <Route path="/beta/tareas-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><TareasServicio /></RutaProtegida>} />
         <Route path="/beta/tareas-servicio/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorTareaServicio key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/tareas-servicio/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorTareaServicio /></RutaProtegida>} />
+        <Route path="/beta/tecnicos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><Tecnicos /></RutaProtegida>} />
         <Route path="/beta/obras" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><Obras /></RutaProtegida>} />
         <Route path="/beta/obras/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/obras/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra /></RutaProtegida>} />

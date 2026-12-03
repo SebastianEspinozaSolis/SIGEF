@@ -5,7 +5,7 @@ const servicio = require('./service');
 
 router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.SUPERVISOR));
 
-// GET /api/obras/tecnicos: solo identificación de técnicos activos.
+// GET /api/obras/tecnicos: técnicos activos y cantidad de obras por estado.
 router.get('/tecnicos', async (req, res) => {
     res.json(await servicio.listarTecnicos(req.query));
 });

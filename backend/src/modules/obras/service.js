@@ -29,13 +29,14 @@ function sinFirma(registro) {
 
 async function listar(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
+    const tecnico = filtros.id_tecnico ? idPositivo(filtros.id_tecnico) : null;
     const cliente = filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
     const estado = filtros.estado || null;
     if (estado && !['En proceso', 'Suspendida', 'Cancelada', 'Finalizada'].includes(estado)) throw new ErrorHttp(400, 'Estado inválido');
-    const where = `WHERE (o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1) AND ($2::text IS NULL OR o.estado = $2) AND ($3::int IS NULL OR p.id_cliente = $3)`;
-    const total = await pool.query(`SELECT COUNT(*) AS total ${consultaObra} ${where}`, [patron, estado, cliente]);
+    const where = `WHERE (o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1) AND ($2::text IS NULL OR o.estado = $2) AND ($3::int IS NULL OR p.id_cliente = $3) AND ($4::int IS NULL OR o.id_tecnico = $4)`;
+    const total = await pool.query(`SELECT COUNT(*) AS total ${consultaObra} ${where}`, [patron, estado, cliente, tecnico]);
     const r = await pool.query(`SELECT ${columnas} ${consultaObra} ${where}
-        ORDER BY o.id_obra DESC LIMIT $4 OFFSET $5`, [patron, estado, cliente, limite, offset]);
+        ORDER BY o.id_obra DESC LIMIT $5 OFFSET $6`, [patron, estado, cliente, tecnico, limite, offset]);
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 
@@ -88,7 +89,9 @@ async function listarTecnicos(filtros) {
         WHERE u.estado = 'Activo' AND r.nombre_rol = $1
         AND (u.nombres || ' ' || u.apellidos) ILIKE $2`;
     const total = await pool.query(`SELECT COUNT(*) AS total ${from}`, [config.roles.TECNICO, patron]);
-    const r = await pool.query(`SELECT u.id_usuario, u.nombres, u.apellidos ${from}
+    const r = await pool.query(`SELECT u.id_usuario, u.nombres, u.apellidos,
+        (SELECT COUNT(*)::int FROM obra o WHERE o.id_tecnico=u.id_usuario AND o.estado='En proceso') AS obras_en_proceso,
+        (SELECT COUNT(*)::int FROM obra o WHERE o.id_tecnico=u.id_usuario AND o.estado='Suspendida') AS obras_suspendidas ${from}
         ORDER BY u.nombres, u.apellidos, u.id_usuario LIMIT $3 OFFSET $4`, [config.roles.TECNICO, patron, limite, offset]);
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
