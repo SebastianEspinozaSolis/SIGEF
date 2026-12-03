@@ -64,11 +64,12 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
             {original&&<p>Original: {cantidadVisible(original.cantidad)} {unidad}. Costo unitario: {pesos(original.costo_unitario)} CLP. Disponible para esta operación: {cantidadVisible(original.cantidad_disponible)} {unidad}.</p>}
             <label>{tipo==='REVERSA'?'Cantidad a revertir':tipo==='AJUSTE'?'Diferencia (positiva o negativa)':'Cantidad'} ({unidad}) *
                 <input type="number" min={tipo==='AJUSTE'?(unidad==='UN'?'-999999999':'-999999999.999'):(unidad==='UN'?'1':'0.001')}
-                    max={maximo} step={unidad==='UN'?'1':'0.001'} required value={cantidad} onChange={e=>setCantidad(e.target.value)} />
+                    max={maximo} step={unidad==='UN'?'1':'0.001'} required value={cantidad} onChange={e=>setCantidad(e.target.value)}
+                    aria-describedby={tipo==='REVERSA'?'ayuda-reversa':undefined} />
+                {tipo==='REVERSA'&&<span id="ayuda-reversa">Ingresa cuánto quieres revertir. Se aplica el efecto contrario sin borrar el movimiento anterior.</span>}
                 {errores.cantidad&&<small>{errores.cantidad}</small>}
             </label>
             {tipo==='INGRESO'&&<label>Costo neto unitario (sin IVA) *<input type="number" min="0" max="9999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={costo} onChange={e=>setCosto(e.target.value)} /></label>}
-            {tipo==='REVERSA'&&<p>Indica una cantidad positiva. El sistema aplica el efecto contrario al movimiento original; no edita ni elimina ese registro.</p>}
             {tipo==='USO_INTERNO'&&<p>Se asigna material al técnico: aumenta el stock comprometido sin disminuir el total.</p>}
             <label>Justificación *<textarea maxLength={2000} required value={justificacion} onChange={e=>setJustificacion(e.target.value)} /></label>
             {Object.entries(errores).filter(([campo])=>campo!=='cantidad').map(([campo,mensaje])=><small key={campo}>{mensaje}</small>)}
