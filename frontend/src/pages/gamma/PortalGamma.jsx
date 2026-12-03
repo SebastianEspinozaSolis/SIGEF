@@ -138,10 +138,7 @@ function Obras({ snapshot, operaciones }) {
         <div className="gamma-obras">{obras.map(obra=><Link className="gamma-panel gamma-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
             <strong>{obra.razon_social}</strong><span>{obraNombre(obra)}</span><span>{obra.nombre_servicio} · {obra.estado}</span>
         </Link>)}</div>
-        <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={() => ejecutar('sincronizar')}>
-                    {ocupado ? 'Procesando...' : `Sincronizar pendientes (${pendientes})`}
-                </button>
-                <Actividad snapshot={snapshot} operaciones={operaciones} />
+        <Actividad snapshot={snapshot} operaciones={operaciones} />
     </section>;
 }
 
