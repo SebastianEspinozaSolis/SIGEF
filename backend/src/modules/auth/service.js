@@ -37,11 +37,11 @@ async function login(datos) {
         throw new ErrorHttp(401, 'Credenciales inválidas');
     }
 
-    // Prueba temporal en Render: restaurar 7d al terminar de comprobar el vencimiento.
+    // Genera el token con una vigencia de siete dias.
     const token = jwt.sign(
         { id_usuario: usuario.id_usuario, rol: usuario.nombre_rol },
         config.jwtSecret,
-        { algorithm: 'HS256', expiresIn: '10m' }
+        { algorithm: 'HS256', expiresIn: '7d' }
     );
 
     // Devuelve token y datos del usuario
