@@ -7,7 +7,7 @@ const { validarPassword, validarEmail } = require('../../utils/validaciones');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
 
-// Valida credenciales y genera el token de una semana
+// Valida credenciales y genera el token de sesión
 async function login(datos) {
     const { email, password } = datos;
     // Valida que se envíen email y password
@@ -37,11 +37,11 @@ async function login(datos) {
         throw new ErrorHttp(401, 'Credenciales inválidas');
     }
 
-    // Genera token con el id y rol, expira en 7 dias 
+    // Prueba temporal en Render: restaurar 7d al terminar de comprobar el vencimiento.
     const token = jwt.sign(
         { id_usuario: usuario.id_usuario, rol: usuario.nombre_rol },
         config.jwtSecret,
-        { algorithm: 'HS256', expiresIn: '7d' }
+        { algorithm: 'HS256', expiresIn: '10m' }
     );
 
     // Devuelve token y datos del usuario
