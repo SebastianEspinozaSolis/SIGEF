@@ -143,7 +143,11 @@ async function listarCardex(idArticulo, filtros = {}) {
     const id = idPositivo(idArticulo);
     const { pagina, limite, offset } = filtrosListado(filtros);
     const ficha = await pool.query(
-        'SELECT id_articulo, codigo_interno, nombre, unidad_medida, activo FROM articulo WHERE id_articulo = $1', [id]
+        `SELECT id_articulo, codigo_interno, nombre, unidad_medida, activo,
+            (SELECT json_build_object('fecha_hora', m.fecha_hora, 'cantidad', m.cantidad)
+             FROM movimiento_cardex m WHERE m.id_articulo = articulo.id_articulo AND m.tipo_movimiento = 'AJUSTE'
+             ORDER BY m.fecha_hora DESC, m.id_movimiento DESC LIMIT 1) AS ultimo_ajuste
+         FROM articulo WHERE id_articulo = $1`, [id]
     );
     if (!ficha.rows[0]) throw new ErrorHttp(404, 'Artículo no encontrado');
     const total = await pool.query('SELECT COUNT(*) AS total FROM movimiento_cardex WHERE id_articulo = $1', [id]);

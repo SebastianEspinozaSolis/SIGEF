@@ -177,7 +177,7 @@ function DetalleConteo({ id }) {
                         ? <button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button>
                         : inventario.estado === 'Finalizado' && Number(d.diferencia) !== 0 && <Link
                             to={`/alpha/articulos/${d.id_articulo}/movimientos`}
-                            state={{ conteo: { id, idArticulo: d.id_articulo, diferencia: Number(d.diferencia) } }}>Registrar ajuste</Link>}</td>
+                            state={{ conteo: { id, idArticulo: d.id_articulo, fechaFinalizacion: inventario.fecha_finalizacion, diferencia: Number(d.diferencia) } }}>Registrar ajuste</Link>}</td>
                 </tr>{enProceso && seleccionado?.id_articulo === d.id_articulo && <tr><td colSpan={7}>{editor}</td></tr>}</Fragment>)}</tbody>
             </table></div>
             {detallesVisibles.length === 0 && <p>{soloDiferencias ? 'No hay artículos con diferencias.' : 'Aún no hay artículos contados.'}</p>}

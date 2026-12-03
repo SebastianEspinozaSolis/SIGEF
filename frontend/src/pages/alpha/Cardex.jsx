@@ -26,6 +26,10 @@ function HistorialArticulo({ id, conteo }) {
     const [pagina, setPagina] = useState(1);
     const { datos, error, cargando, recargar } = useRegistro(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina })}`);
     const existencias = useRegistro(conteo && mostrarFormulario ? `/api/articulos/${id}` : null);
+    // El aviso es informativo: un ajuste posterior puede corresponder a otro motivo o haberse revertido.
+    const ultimoAjuste = datos?.articulo.ultimo_ajuste;
+    const ajustePosterior = ultimoAjuste && conteo?.fechaFinalizacion &&
+        new Date(ultimoAjuste.fecha_hora).getTime() > new Date(conteo.fechaFinalizacion).getTime();
     return <section className="alpha">
         {mostrarFormulario
             ? <button type="button" onClick={() => setMostrarFormulario(false)}>Volver al historial</button>
@@ -46,6 +50,7 @@ function HistorialArticulo({ id, conteo }) {
                 {conteo && tipo === 'AJUSTE' && <aside>
                     <p>Diferencia del conteo #{conteo.id}: <strong>{cantidadVisible(conteo.diferencia)} {datos.articulo.unidad_medida}</strong>.</p>
                     <p>El stock puede haber cambiado desde el conteo. Revisa la cantidad y completa la justificación; no se aplica ningún ajuste automáticamente.</p>
+                    {ajustePosterior && <p role="status"><strong>Este artículo tuvo un ajuste posterior al conteo:</strong> {cantidadVisible(ultimoAjuste.cantidad)} {datos.articulo.unidad_medida} el {new Date(ultimoAjuste.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}. Tenlo en cuenta antes de registrar otro.</p>}
                     {existencias.cargando && <p role="status">Consultando stock actual…</p>}
                     {existencias.error && <p role="alert">No se pudo consultar el stock actual. <button type="button" onClick={existencias.recargar}>Reintentar</button></p>}
                     {existencias.datos && <p>Stock al abrir el formulario: total {cantidadVisible(existencias.datos.stock_actual)}, comprometido {cantidadVisible(existencias.datos.stock_comprometido)}, disponible {cantidadVisible(existencias.datos.stock_disponible)} {datos.articulo.unidad_medida}.</p>}

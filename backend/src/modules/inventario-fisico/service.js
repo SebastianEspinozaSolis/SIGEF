@@ -43,7 +43,11 @@ async function obtener(idInventario) {
     const id = idPositivo(idInventario);
     // Una sola consulta mantiene coherentes la cabecera y los detalles de esta lectura.
     const r = await pool.query(
-        `SELECT i.*, ${resumen('i')}, COALESCE((
+        `SELECT i.*, ${resumen('i')},
+            (SELECT MAX(a.fecha_hora) FROM registro_auditoria a
+             WHERE a.tabla_afectada = 'inventario_fisico' AND a.id_registro_afectado = i.id_inventario
+               AND a.accion = 'FINALIZAR_INVENTARIO') AS fecha_finalizacion,
+            COALESCE((
             SELECT json_agg(fila ORDER BY fila.id_articulo) FROM (
                 SELECT d.*, (d.stock_fisico - d.stock_sistema)::numeric(12,3) AS diferencia, a.codigo_interno, a.nombre, a.unidad_medida
                 FROM detalle_inventario_fisico d JOIN articulo a ON a.id_articulo = d.id_articulo
