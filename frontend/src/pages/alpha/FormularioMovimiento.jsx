@@ -48,7 +48,7 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
         }catch(e){setError(e.message);setErrores(e.errores||{});if(e.status>=400&&e.status<500){setPendiente(null);sessionStorage.removeItem(almacenamiento);}}
         finally{setGuardando(false);}
     }
-    return <form onSubmit={guardar}>
+    return <form className="alpha-movimiento" onSubmit={guardar}>
         {ok&&<p role="status">{ok}</p>}{error&&<p role="alert">{error}</p>}
         {pendiente&&<p role="status">Hay una confirmación pendiente de respuesta. Reinténtala antes de registrar otra.</p>}
         <fieldset disabled={guardando||Boolean(pendiente)} className="alpha-campos">
@@ -71,7 +71,7 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
             </label>
             {tipo==='INGRESO'&&<label>Costo neto unitario (sin IVA) *<input type="number" min="0" max="9999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={costo} onChange={e=>setCosto(e.target.value)} /></label>}
             {tipo==='USO_INTERNO'&&<p>Se asigna material al técnico: aumenta el stock comprometido sin disminuir el total.</p>}
-            <label>Justificación *<textarea maxLength={2000} required value={justificacion} onChange={e=>setJustificacion(e.target.value)} /></label>
+            <label>Justificación *<textarea rows={3} maxLength={2000} required value={justificacion} onChange={e=>setJustificacion(e.target.value)} /></label>
             {Object.entries(errores).filter(([campo])=>campo!=='cantidad').map(([campo,mensaje])=><small key={campo}>{mensaje}</small>)}
         </fieldset>
         <button type="submit" disabled={guardando||(!pendiente&&((necesitaOrigen&&!original)||(necesitaReceptor&&!receptor)||((tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&!obra)))}>

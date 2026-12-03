@@ -31,3 +31,12 @@
 .alpha-detalle-ficha dl { margin: .25rem 0 .75rem; padding: .5rem; border-left: 2px solid #ccc; }
 .alpha-detalle-ficha dt { font-weight: 600; }
 .alpha-detalle-ficha dd { margin: 0 0 .4rem; }
+/* Secuencia vertical para que las ayudas no compitan con los campos en móvil. */
+.alpha-movimiento > .alpha-campos { grid-template-columns: minmax(0, 1fr); }
+.alpha-movimiento fieldset, .alpha-movimiento label { min-width: 0; }
+.alpha-movimiento input, .alpha-movimiento select, .alpha-movimiento textarea { box-sizing: border-box; width: 100%; min-width: 0; }
+.alpha-movimiento textarea { padding: .5rem; font: inherit; resize: vertical; }
+.alpha-movimiento #ayuda-reversa { color: #475569; font-size: .9rem; line-height: 1.5; }
+@media (max-width: 600px) {
+    .alpha-movimiento .alpha-campos { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
+}
