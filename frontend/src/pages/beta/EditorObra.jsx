@@ -33,9 +33,9 @@ function Formulario({ registro, presupuestoInicial }) {
     return <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || Boolean(registro && !['En proceso', 'Suspendida'].includes(registro.estado))}>
         <legend>Datos de la obra</legend>
         <label>Nombre * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
-        <SelectorPaginado etiqueta="Presupuesto aprobado" ruta="/api/presupuestos?estado=Aprobado" disabled={Boolean(registro)}
+        <SelectorPaginado etiqueta="Presupuesto aprobado" ruta={`/api/presupuestos?estado=Aprobado${registro ? '' : '&sin_obra=true'}`} disabled={Boolean(registro)}
             valor={ficha.id_presupuesto} seleccionado={presupuesto.datos ? `#${presupuesto.datos.id_presupuesto} — ${presupuesto.datos.razon_social}` : undefined}
-            alCambiar={v => cambiar('id_presupuesto', v)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}${p.id_obra ? ' (ya tiene obra)' : ''}`} />
+            alCambiar={v => cambiar('id_presupuesto', v)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}`} />
         {presupuesto.cargando && <p role="status">Consultando presupuesto…</p>}
         {presupuesto.error && <p role="alert">{presupuesto.error.message} <button type="button" onClick={presupuesto.recargar}>Reintentar</button></p>}
         {presupuesto.datos && <p>Cliente: {presupuesto.datos.razon_social} — {presupuesto.datos.rut_cliente} · Monto acordado: {pesos(presupuesto.datos.monto_total)} CLP{categoriaPresupuesto && <> · Categoría: {presupuesto.datos.nombre_servicio}</>}</p>}
