@@ -9,13 +9,14 @@ import SelectorPaginado from '../../components/SelectorPaginado';
 import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
 import { cantidadVisible, nombresMovimiento as nombres } from '../../utils/movimientos';
-export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmado}) {
+export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmado,justificacionInicial=''}) {
     const {usuario}=useAuth();
     const almacenamiento=`movimiento-${usuario.id_usuario}-${idArticulo}-${tipo}`;
     const [pendiente,setPendiente]=useState(()=>{try{return JSON.parse(sessionStorage.getItem(almacenamiento))||null;}catch{return null;}});
     const [cantidad,setCantidad]=useState('');
     const [costo,setCosto]=useState('');
-    const [justificacion,setJustificacion]=useState('');
+    // La referencia solo prepara el texto; la cantidad siempre se ingresa manualmente.
+    const [justificacion,setJustificacion]=useState(justificacionInicial);
     const [asociarObra,setAsociarObra]=useState(false);
     const [obra,setObra]=useState(null);
     const [receptor,setReceptor]=useState(null);

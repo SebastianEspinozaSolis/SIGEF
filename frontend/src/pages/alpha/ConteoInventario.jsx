@@ -56,6 +56,7 @@ function DetalleConteo({ id }) {
     const [error, setError] = useState('');
     const [ok, setOk] = useState('');
     const [confirmar, setConfirmar] = useState(false);
+    const [soloDiferencias, setSoloDiferencias] = useState(false);
 
     useEffect(() => {
         let vigente = true;
@@ -123,6 +124,7 @@ function DetalleConteo({ id }) {
     const contados = new Set(inventario?.detalles.map((d) => d.id_articulo));
     // La paginación sigue siendo la del catálogo; se ocultan los ya contados en cada página.
     const pendientes = articulos.registros.filter((a) => !contados.has(a.id_articulo));
+    const detallesVisibles = (inventario?.detalles ?? []).filter((d) => !soloDiferencias || Number(d.diferencia) !== 0);
     const editor = seleccionado && <EditorConteo key={seleccionado.id_articulo} articulo={seleccionado}
         cantidad={cantidad} cambiarCantidad={setCantidad} guardar={guardar} cancelar={cerrarEditor}
         guardando={guardando} error={error} />;
@@ -162,15 +164,22 @@ function DetalleConteo({ id }) {
             {error && !seleccionado && <p role="alert">{error}</p>}{ok && <p role="status">{ok}</p>}
             <h2>Artículos contados y diferencias</h2>
             <p>El esperado en bodega es el stock total menos lo comprometido al guardar el primer conteo de cada artículo. Esa referencia se conserva al corregirlo.</p>
+            <label><span><input type="checkbox" checked={soloDiferencias} disabled={guardando}
+                onChange={(e) => { cerrarEditor(); setSoloDiferencias(e.target.checked); }} /> Solo con diferencias</span></label>
+            {inventario.estado === 'Finalizado' && <p>Los ajustes se revisan y confirman por separado. La diferencia del conteo no cambia al registrar un movimiento.</p>}
             <div className="alpha-tabla"><table>
-                <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Esperado en bodega</th><th>Contado en bodega</th><th>Diferencia</th>{enProceso && <th>Acción</th>}</tr></thead>
-                <tbody>{inventario.detalles.map((d) => <Fragment key={d.id_articulo}><tr>
+                <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Esperado en bodega</th><th>Contado en bodega</th><th>Diferencia</th><th>Acción</th></tr></thead>
+                <tbody>{detallesVisibles.map((d) => <Fragment key={d.id_articulo}><tr>
                     <td>{d.codigo_interno}</td><td>{d.nombre}</td><td>{d.unidad_medida}</td><td>{Number(d.stock_sistema)}</td><td>{Number(d.stock_fisico)}</td>
                     <td className={Number(d.diferencia) !== 0 ? 'alpha-critico' : undefined}>{Number(d.diferencia)}</td>
-                    {enProceso && <td><button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button></td>}
+                    <td>{enProceso
+                        ? <button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button>
+                        : inventario.estado === 'Finalizado' && Number(d.diferencia) !== 0 && <Link
+                            to={`/alpha/articulos/${d.id_articulo}/movimientos`}
+                            state={{ conteo: { id, idArticulo: d.id_articulo, diferencia: Number(d.diferencia) } }}>Registrar ajuste</Link>}</td>
                 </tr>{enProceso && seleccionado?.id_articulo === d.id_articulo && <tr><td colSpan={7}>{editor}</td></tr>}</Fragment>)}</tbody>
             </table></div>
-            {inventario.detalles.length === 0 && <p>Aún no hay artículos contados.</p>}
+            {detallesVisibles.length === 0 && <p>{soloDiferencias ? 'No hay artículos con diferencias.' : 'Aún no hay artículos contados.'}</p>}
             {enProceso && (confirmar ? <div>
                 <p>Al finalizar no podrás corregir este conteo. Las diferencias quedarán registradas sin aplicar ajustes.</p>
                 <button disabled={guardando} onClick={finalizar}>Confirmar finalización</button>

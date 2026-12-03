@@ -5,7 +5,7 @@
 
 import { pesos } from '../../utils/importes';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
 import './alpha.css';
@@ -15,19 +15,22 @@ import { cantidadVisible, tiposMovimiento } from '../../utils/movimientos';
 
 export default function Cardex() {
     const { id } = useParams();
+    const { state, key } = useLocation();
     // Cambiar de artículo descarta la página y las respuestas del artículo anterior.
-    return <HistorialArticulo key={id} id={id} />;
+    return <HistorialArticulo key={`${id}-${key}`} id={id} conteo={state?.conteo?.idArticulo === Number(id) ? state.conteo : null} />;
 }
 
-function HistorialArticulo({ id }) {
-    const [mostrarFormulario, setMostrarFormulario] = useState(false);
-    const [tipo, setTipo] = useState('INGRESO');
+function HistorialArticulo({ id, conteo }) {
+    const [mostrarFormulario, setMostrarFormulario] = useState(Boolean(conteo));
+    const [tipo, setTipo] = useState(conteo ? 'AJUSTE' : 'INGRESO');
     const [pagina, setPagina] = useState(1);
     const { datos, error, cargando, recargar } = useRegistro(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina })}`);
+    const existencias = useRegistro(conteo && mostrarFormulario ? `/api/articulos/${id}` : null);
     return <section className="alpha">
         {mostrarFormulario
             ? <button type="button" onClick={() => setMostrarFormulario(false)}>Volver al historial</button>
             : <Link to="/alpha/articulos">Volver a artículos</Link>}
+        {conteo && <p><Link to={`/alpha/inventario-fisico/${conteo.id}`}>Volver al conteo #{conteo.id}</Link></p>}
         <h1>{mostrarFormulario ? 'Nuevo movimiento' : 'Movimientos del artículo'}</h1>
         {error && <ErrorCarga error={error} noEncontrado="Artículo no encontrado."
             volver="/alpha/articulos" etiqueta="Volver a artículos"
@@ -40,6 +43,13 @@ function HistorialArticulo({ id }) {
             </>}
             {!datos.articulo.activo && <p role="status">Artículo inactivo: no se pueden generar movimientos.</p>}
             {mostrarFormulario && datos.articulo.activo && <section aria-labelledby="titulo-movimiento">
+                {conteo && tipo === 'AJUSTE' && <aside>
+                    <p>Diferencia del conteo #{conteo.id}: <strong>{cantidadVisible(conteo.diferencia)} {datos.articulo.unidad_medida}</strong>.</p>
+                    <p>El stock puede haber cambiado desde el conteo. Revisa la cantidad y completa la justificación; no se aplica ningún ajuste automáticamente.</p>
+                    {existencias.cargando && <p role="status">Consultando stock actual…</p>}
+                    {existencias.error && <p role="alert">No se pudo consultar el stock actual. <button type="button" onClick={existencias.recargar}>Reintentar</button></p>}
+                    {existencias.datos && <p>Stock al abrir el formulario: total {cantidadVisible(existencias.datos.stock_actual)}, comprometido {cantidadVisible(existencias.datos.stock_comprometido)}, disponible {cantidadVisible(existencias.datos.stock_disponible)} {datos.articulo.unidad_medida}.</p>}
+                </aside>}
                 <h3 id="titulo-movimiento">Datos del movimiento</h3>
                 <label>Tipo de movimiento
                     <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
@@ -47,7 +57,7 @@ function HistorialArticulo({ id }) {
                     </select>
                 </label>
                 {/* Cambiar de tipo reinicia los campos específicos para evitar mezclar sus datos. */}
-                <BorradorMovimiento key={tipo} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
+                <BorradorMovimiento key={tipo} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
                     setMostrarFormulario(false); setPagina(1); recargar();
                 }} />
             </section>}
@@ -72,8 +82,8 @@ function HistorialArticulo({ id }) {
     </section>;
 }
 
-function BorradorMovimiento({ tipo, unidad, idArticulo, onConfirmado }) {
+function BorradorMovimiento({ tipo, unidad, idArticulo, onConfirmado, justificacionInicial }) {
     return tipo === 'INGRESO'
         ? <IngresoArticulo idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
-        : <FormularioMovimiento tipo={tipo} unidad={unidad} idArticulo={idArticulo} onConfirmado={onConfirmado} />;
+        : <FormularioMovimiento justificacionInicial={justificacionInicial} tipo={tipo} unidad={unidad} idArticulo={idArticulo} onConfirmado={onConfirmado} />;
 }
