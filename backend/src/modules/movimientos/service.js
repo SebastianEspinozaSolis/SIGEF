@@ -193,8 +193,9 @@ async function registrar(idArticulo, datos, responsable) {
         let tecnicoObra=null;
         if (obraAfectada!==null) {
             // Comparte el bloqueo con otros egresos, pero espera un cambio de estado.
-            const obra=await client.query('SELECT id_obra,estado,id_tecnico FROM obra WHERE id_obra=$1 FOR SHARE',[obraAfectada]);
+            const obra=await client.query('SELECT id_obra,estado,id_tecnico,sin_materiales FROM obra WHERE id_obra=$1 FOR SHARE',[obraAfectada]);
             if (!obra.rows.length) throw new ErrorHttp(400,'La obra indicada no existe');
+            if (solicitud.tipo_movimiento==='EGRESO' && obra.rows[0].sin_materiales) throw new ErrorHttp(409,'La obra está declarada sin materiales. Solicita al supervisor que actualice esa declaración antes de registrar un egreso');
             tecnicoObra=obra.rows[0].id_tecnico;
             await comprobarObraNoFacturada(client,obraAfectada);
             if (solicitud.tipo_movimiento==='EGRESO' && ['Cancelada','Finalizada'].includes(obra.rows[0].estado)) {

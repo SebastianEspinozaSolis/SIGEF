@@ -56,6 +56,7 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
             {tipo==='MERMA'&&<label><span><input type="checkbox" checked={asociarObra} onChange={e=>{setAsociarObra(e.target.checked);setObra(null);}} /> Asociar a una obra (opcional)</span></label>}
             {(tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&<SelectorPaginado ruta="/api/articulos/obras" campoId="id_obra" etiqueta="Obra asociada" valor={obra?.id_obra ?? ''} opcionActual={obra} alCambiar={(_id, registro) => setObra(registro)}
                 nombre={o=>`${o.nombre_obra} — ${o.cliente}`} />}
+            {tipo==='EGRESO' && obra?.sin_materiales && <p role="alert">La obra está declarada sin materiales. El supervisor debe modificar esa declaración antes de registrar un egreso.</p>}
             {necesitaReceptor&&<SelectorPaginado ruta="/api/movimientos/receptores?tecnico=true" campoId="id_usuario" etiqueta="Técnico responsable"
                 valor={receptor?.id_usuario ?? ''} opcionActual={receptor} alCambiar={(_id, registro) => setReceptor(registro)} nombre={u=>`${u.nombres} ${u.apellidos}`} />}
             {necesitaOrigen&&<SelectorPaginado key={tipo} ruta={`/api/movimientos/${idArticulo}/referencias?tipo=${tipo}`} campoId="id_movimiento"
@@ -75,7 +76,7 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
             <label>Justificación *<textarea rows={3} maxLength={2000} required value={justificacion} onChange={e=>setJustificacion(e.target.value)} /></label>
             {Object.entries(errores).filter(([campo])=>campo!=='cantidad').map(([campo,mensaje])=><small key={campo}>{mensaje}</small>)}
         </fieldset>
-        <button type="submit" disabled={guardando||(!pendiente&&((necesitaOrigen&&!original)||(necesitaReceptor&&!receptor)||((tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&!obra)))}>
+        <button type="submit" disabled={guardando||(tipo==='EGRESO'&&obra?.sin_materiales)||(!pendiente&&((necesitaOrigen&&!original)||(necesitaReceptor&&!receptor)||((tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&!obra)))}>
             {guardando?'Registrando…':pendiente?'Reintentar confirmación':'Registrar movimiento'}
         </button>
     </form>;

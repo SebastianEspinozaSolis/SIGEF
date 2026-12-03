@@ -60,6 +60,9 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
             setFallo('Revisa el tiempo trabajado: ingresa horas enteras y minutos entre 0 y 59. Para completar la hoja debe ser mayor que cero.');return;
         }
         if(estado==='Completada' && datos.respuestas.some(r=>r.estado==='Pendiente')) {setFallo('Resuelve las comprobaciones antes de completar.');return;}
+        if (obra.sin_materiales && datos.materiales.some(m => Number(m.cantidad) > Number(fuente?.materiales?.find(a => a.id_movimiento_asignacion === m.id_movimiento_asignacion)?.cantidad || 0))) {
+            setFallo('La obra está declarada sin materiales. Conserva este borrador y solicita al supervisor actualizar la obra; después descarga los datos.'); return;
+        }
         envio.current=true;setOcupado(true);
         try {
             // Solo se envía el formato decimal que ya utiliza el backend.
@@ -92,14 +95,15 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
             {!datos.respuestas.length && <p>Esta tarea no tiene comprobaciones predeterminadas. Puedes agregar las que correspondan.</p>}
             <button type="button" disabled={datos.respuestas.length>=200} onClick={()=>cambiar({...datos,respuestas:[...datos.respuestas,{id_item:null,pregunta:'',estado:'Pendiente',observacion:''}]})}>Agregar comprobación</button>
             <h3>Materiales utilizados</h3><p>Indica el total utilizado en esta tarea. Al continuar la hoja solo se descuenta el consumo adicional.</p>
-            {visibles.map(a=>{
+            {obra.sin_materiales && <p role="status">Esta obra está declarada sin materiales. Para registrar consumos, el supervisor debe actualizarla y debes descargar los datos. Los registros anteriores se conservan.</p>}
+            {(obra.sin_materiales ? visibles.filter(a => datos.materiales.some(m => m.id_movimiento_asignacion === a.id_movimiento_asignacion)) : visibles).map(a=>{
                 const usado=Number(fuente?.materiales?.find(m=>m.id_movimiento_asignacion===a.id_movimiento_asignacion)?.cantidad || 0);
                 const seleccionado=datos.materiales.find(m=>m.id_movimiento_asignacion===a.id_movimiento_asignacion);
                 const paso=a.unidad_medida==='UN'?'1':'0.001';
                 return <div className="gamma-panel" key={a.id_movimiento_asignacion}>
-                    <label className="gamma-material-seleccion"><input type="checkbox" checked={!!seleccionado} disabled={usado>0}
+                    <label className="gamma-material-seleccion"><input type="checkbox" checked={!!seleccionado} disabled={obra.sin_materiales || usado>0}
                         onChange={e=>seleccionarMaterial(a.id_movimiento_asignacion,e.target.checked)} />Utilicé {a.nombre} · {a.unidad_medida || ''}</label>
-                    <label>Cantidad utilizada<input aria-label={`Cantidad utilizada de ${a.nombre}`} type="number" required={!!seleccionado} disabled={!seleccionado}
+                    <label>Cantidad utilizada<input aria-label={`Cantidad utilizada de ${a.nombre}`} type="number" required={!!seleccionado} disabled={obra.sin_materiales || !seleccionado}
                         min={usado || paso} max={usado+Number(a.cantidad_disponible)} step={paso} value={seleccionado?.cantidad ?? ''}
                         onChange={e=>material(a.id_movimiento_asignacion,e.target.value)} /></label>
                 </div>;

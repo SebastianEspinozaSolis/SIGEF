@@ -124,6 +124,14 @@ async function guardar(datos, idResponsable, idFicha) {
             if (!['En proceso', 'Suspendida'].includes(anterior.estado)) throw new ErrorHttp(409, 'La obra ya no admite edición');
             if (anterior.id_presupuesto !== presupuesto) throw new ErrorHttp(409, 'No puedes cambiar el presupuesto de la obra');
         }
+        if (id !== null && datos.sin_materiales) {
+            // El bloqueo de la obra serializa esta declaración con egresos y consumos Gamma.
+            const vigentes = await client.query(`SELECT EXISTS(SELECT 1 FROM movimiento_cardex m
+                WHERE m.id_obra=$1 AND m.tipo_movimiento='EGRESO'
+                AND m.cantidad > COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
+                    WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0)) AS hay_materiales`, [id]);
+            if (vigentes.rows[0]?.hay_materiales) throw new ErrorHttp(409, 'La obra tiene egresos o consumos vigentes. Corrígelos mediante reversa antes de declararla sin materiales');
+        }
         const t = await client.query(`SELECT u.id_usuario FROM usuario u JOIN rol r ON r.id_rol = u.id_rol
             WHERE u.id_usuario = $1 AND u.estado = 'Activo' AND r.nombre_rol = $2 FOR SHARE OF u`, [tecnico, config.roles.TECNICO]);
         if (!t.rows[0]) throw new ErrorHttp(400, 'Selecciona un técnico activo');

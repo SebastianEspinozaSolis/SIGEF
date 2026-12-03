@@ -173,7 +173,7 @@ async function listarObras(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
     const where = '(o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1)';
     const total = await pool.query(`SELECT COUNT(*) AS total FROM obra o JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente WHERE ${where}`, [patron]);
-    const r = await pool.query(`SELECT o.id_obra, o.nombre_obra, c.razon_social AS cliente
+    const r = await pool.query(`SELECT o.id_obra, o.nombre_obra, o.sin_materiales, c.razon_social AS cliente
         FROM obra o JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente WHERE ${where}
         ORDER BY o.nombre_obra, o.id_obra LIMIT $2 OFFSET $3`, [patron, limite, offset]);
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };

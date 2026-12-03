@@ -125,6 +125,7 @@ async function guardarHoja(client, entrada, usuario, uuid) {
     if(consumidos.some(c=>escalar(d.materiales.find(m=>m.id_movimiento_asignacion===c.id_movimiento_origen)?.cantidad || '0',3)<escalar(c.cantidad,3))) throw new ErrorHttp(409,'No puedes reducir un consumo confirmado; corrige su movimiento mediante reversa');
     // El formulario envia totales de la hoja; solo la diferencia genera nuevos egresos.
     const materiales=d.materiales.map(m=>({...m,cantidad:decimal(escalar(m.cantidad,3)-escalar(consumidos.find(c=>c.id_movimiento_origen===m.id_movimiento_asignacion)?.cantidad || '0',3),3)})).filter(m=>escalar(m.cantidad,3)>0n);
+    if (obra.sin_materiales && materiales.length) throw new ErrorHttp(409,'La obra está declarada sin materiales. Solicita al supervisor que actualice la obra y descarga los datos antes de registrar consumos');
     d={...d,materiales};
     const origenes = d.materiales.length ? (await client.query(`SELECT m.* FROM movimiento_cardex m JOIN recepcion_material r USING(id_recepcion)
         WHERE m.id_movimiento=ANY($1::int[]) AND m.tipo_movimiento='USO_INTERNO' AND r.id_usuario_receptor=$2`,[d.materiales.map(m => m.id_movimiento_asignacion),usuario])).rows : [];
