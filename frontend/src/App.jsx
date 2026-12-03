@@ -67,15 +67,15 @@ export default function App() {
         <Route path="/beta/presupuestos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><Presupuestos /></RutaProtegida>} />
         <Route path="/beta/presupuestos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorPresupuesto key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/presupuestos/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><EditorPresupuesto /></RutaProtegida>} />
-        <Route path="/beta/tareas-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><TareasServicio /></RutaProtegida>} />
-        <Route path="/beta/tareas-servicio/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorTareaServicio key="nuevo" /></RutaProtegida>} />
-        <Route path="/beta/tareas-servicio/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorTareaServicio /></RutaProtegida>} />
+        <Route path="/beta/tareas-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><TareasServicio /></RutaProtegida>} />
+        <Route path="/beta/tareas-servicio/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorTareaServicio key="nuevo" /></RutaProtegida>} />
+        <Route path="/beta/tareas-servicio/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><EditorTareaServicio /></RutaProtegida>} />
         <Route path="/beta/tecnicos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><Tecnicos /></RutaProtegida>} />
         <Route path="/beta/obras" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><Obras /></RutaProtegida>} />
         <Route path="/beta/obras/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/obras/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra /></RutaProtegida>} />
         <Route path="/beta/obras/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><DetalleObra /></RutaProtegida>} />
-        <Route path="/beta/categorias-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><CategoriasServicio /></RutaProtegida>} />
+        <Route path="/beta/categorias-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><CategoriasServicio /></RutaProtegida>} />
         {/* Los permisos de navegación acompañan las autorizaciones del backend. */}
         <Route path="/alpha/clientes" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><ListadoFichas key="clientes" tipo="clientes" /></RutaProtegida>} />
         <Route path="/alpha/clientes/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorFicha key="clientes-nuevo" tipo="clientes" /></RutaProtegida>} />

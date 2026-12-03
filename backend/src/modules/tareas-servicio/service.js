@@ -29,14 +29,17 @@ async function obtener(idFicha) {
     return { ...r.rows[0], items:items.rows };
 }
 
-async function guardar(datos, idResponsable, idFicha) {
+async function guardar(datos, idResponsable, idFicha, soloChecklist = false) {
     const errores = {};
-    const nombre = texto(datos.nombre_tarea, 'nombre_tarea', 150, errores);
-    const categoria = idPositivo(datos.id_categoria_servicio);
+    const nombre = soloChecklist ? null : texto(datos.nombre_tarea, 'nombre_tarea', 150, errores);
+    const categoria = soloChecklist ? null : idPositivo(datos.id_categoria_servicio);
     const precio = String(datos.precio_neto ?? '').trim();
-    if (!/^\d{1,14}$/.test(precio)) errores.precio_neto = 'Ingresa un precio neto entero en pesos';
+    if (!soloChecklist && !/^\d{1,14}$/.test(precio)) errores.precio_neto = 'Ingresa un precio neto entero en pesos';
     const activo = datos.activo === undefined ? true : datos.activo;
     if (typeof activo !== 'boolean') errores.activo = 'Selecciona un estado válido';
+    if (soloChecklist && (idFicha === undefined || Object.keys(datos).some(k => k !== 'items') || datos.items === undefined)) {
+        throw new ErrorHttp(400, 'Envía únicamente las comprobaciones del checklist');
+    }
     let items;
     if (datos.items !== undefined) {
         if (!Array.isArray(datos.items) || datos.items.length>100) throw new ErrorHttp(400,'Máximo 100 comprobaciones por tarea');
@@ -52,12 +55,15 @@ async function guardar(datos, idResponsable, idFicha) {
         if (id !== null) {
             anterior = (await client.query('SELECT * FROM tarea_servicio WHERE id_tarea = $1 FOR UPDATE', [id])).rows[0];
             if (!anterior) throw new ErrorHttp(404, 'Tarea no encontrada');
-            if (anterior.id_categoria_servicio !== categoria) throw new ErrorHttp(409, 'No puedes cambiar la categoría de servicio de una tarea existente');
+            if (!soloChecklist && anterior.id_categoria_servicio !== categoria) throw new ErrorHttp(409, 'No puedes cambiar la categoría de servicio de una tarea existente');
         }
-        const categoriaExiste = await client.query('SELECT id_categoria_servicio FROM categoria_servicio WHERE id_categoria_servicio = $1 FOR KEY SHARE', [categoria]);
-        if (!categoriaExiste.rows[0]) throw new ErrorHttp(400, 'Categoría de servicio no encontrada');
+        if (!soloChecklist) {
+            const categoriaExiste = await client.query('SELECT id_categoria_servicio FROM categoria_servicio WHERE id_categoria_servicio = $1 FOR KEY SHARE', [categoria]);
+            if (!categoriaExiste.rows[0]) throw new ErrorHttp(400, 'Categoría de servicio no encontrada');
+        }
         const valores = [categoria, nombre, precio, activo];
-        const r = id === null
+        // Guardar el checklist no vuelve a escribir precios, nombre ni estado.
+        const r = soloChecklist ? { rows: [{ ...anterior }] } : id === null
             ? await client.query(`INSERT INTO tarea_servicio (id_categoria_servicio, nombre_tarea, precio_neto, activo)
                 VALUES ($1, $2, $3, $4) RETURNING *`, valores)
             : await client.query(`UPDATE tarea_servicio SET id_categoria_servicio = $1, nombre_tarea = $2,
@@ -76,7 +82,7 @@ async function guardar(datos, idResponsable, idFicha) {
             registro.items=items;
         }
         await registrarAuditoria(client, { id_usuario: idResponsable, tabla_afectada: 'tarea_servicio',
-            id_registro_afectado: registro.id_tarea, accion: id === null ? 'CREAR_TAREA' : 'EDITAR_TAREA',
+            id_registro_afectado: registro.id_tarea, accion: soloChecklist ? 'EDITAR_CHECKLIST' : id === null ? 'CREAR_TAREA' : 'EDITAR_TAREA',
             valores_anteriores: anterior, valores_nuevos: registro });
         await client.query('COMMIT');
         return registro;

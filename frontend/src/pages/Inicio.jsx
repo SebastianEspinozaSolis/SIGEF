@@ -40,7 +40,7 @@ export default function Inicio() {
                 {[ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol) && <>
                     <Link to="/beta/obras">Obras</Link>
                     <Link to="/beta/tecnicos">Técnicos y obras asignadas</Link>
-                    <Link to="/beta/categorias-servicio">Categorías de servicio</Link>
+
                 </>}
                 {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) &&
                     <Link to="/alpha/articulos"><strong>Artículos</strong><span>Catálogo, existencias y Cardex</span></Link>}
@@ -53,6 +53,7 @@ export default function Inicio() {
                     <Link to="/beta/facturas-clientes">Facturas de clientes</Link>
                     <Link to="/alpha/proveedores">Proveedores</Link>
                 </>}
+                {[ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.SUPERVISOR].includes(usuario.rol) && <Link to="/beta/categorias-servicio">{usuario.rol === ROLES.SUPERVISOR ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link>}
             </nav>
             {errorTerreno && <p role="alert">{errorTerreno}</p>}
             <AlertasInicio rol={usuario.rol} />
