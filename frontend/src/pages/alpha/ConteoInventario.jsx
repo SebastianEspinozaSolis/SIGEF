@@ -3,7 +3,7 @@
  * Conserva la referencia de stock del conteo. Cerrarlo registra el resultado; los ajustes de inventario se realizan por su flujo correspondiente.
  */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -13,6 +13,31 @@ export default function ConteoInventario() {
     const { id } = useParams();
     // Cada inventario conserva su propio formulario y descarta solicitudes anteriores al salir.
     return <DetalleConteo key={id} id={id} />;
+}
+
+function EditorConteo({ articulo, cantidad, cambiarCantidad, guardar, cancelar, guardando, error }) {
+    const entrada = useRef(null);
+    useEffect(() => {
+        // Lleva al campo de la fila abierta, tambi?n al editar un conteo existente.
+        entrada.current?.focus({ preventScroll: true });
+        entrada.current?.scrollIntoView({ block: 'nearest' });
+    }, []);
+    return <form className="alpha-editor-conteo" onSubmit={guardar} aria-label={`Contar ${articulo.nombre}`}>
+        <strong>{articulo.nombre}</strong>
+        <fieldset disabled={guardando}>
+            <label>Cantidad contada en bodega ({articulo.unidad_medida})
+                <input ref={entrada} type="number" min="0"
+                    max={articulo.unidad_medida === 'UN' ? '999999999' : '999999999.999'}
+                    step={articulo.unidad_medida === 'UN' ? '1' : '0.001'} required
+                    value={cantidad} onChange={(e) => cambiarCantidad(e.target.value)} />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <div className="alpha-editor-conteo-acciones">
+                <button type="submit">{guardando ? 'Guardando...' : 'Guardar conteo'}</button>
+                <button type="button" onClick={cancelar}>Cancelar</button>
+            </div>
+        </fieldset>
+    </form>;
 }
 
 function DetalleConteo({ id }) {
@@ -62,6 +87,8 @@ function DetalleConteo({ id }) {
         setError(''); setOk(''); setConfirmar(false);
     }
 
+    function cerrarEditor() { setSeleccionado(null); setCantidad(''); setError(''); }
+
     async function guardar(e) {
         e.preventDefault();
         setGuardando(true); setError(''); setOk('');
@@ -93,7 +120,14 @@ function DetalleConteo({ id }) {
         finally { setGuardando(false); }
     }
 
-    return <section className="alpha">
+    const contados = new Set(inventario?.detalles.map((d) => d.id_articulo));
+    // La paginación sigue siendo la del catálogo; se ocultan los ya contados en cada página.
+    const pendientes = articulos.registros.filter((a) => !contados.has(a.id_articulo));
+    const editor = seleccionado && <EditorConteo key={seleccionado.id_articulo} articulo={seleccionado}
+        cantidad={cantidad} cambiarCantidad={setCantidad} guardar={guardar} cancelar={cerrarEditor}
+        guardando={guardando} error={error} />;
+
+    return <section className="alpha alpha-conteo">
         <Link to="/alpha/inventario-fisico">Volver a inventario físico</Link>
         <h1>Conteo #{id}</h1>
         {cargando && <p role="status">Cargando conteo…</p>}
@@ -104,46 +138,37 @@ function DetalleConteo({ id }) {
             <p>Estado: <strong>{inventario.estado}</strong> · Contados: {inventario.total_contados ?? 0} · Con diferencia: {inventario.total_con_diferencia ?? 0}</p>
             <p>Cuenta solo lo que hay en bodega, sin incluir lo asignado a técnicos. Diferencia = contado en bodega − esperado en bodega.</p>
             {enProceso && <>
-                <h2>Seleccionar artículo</h2>
-                <label>Buscar por nombre o código<input type="search" maxLength={150} value={busqueda}
-                    onChange={(e) => { setBusqueda(e.target.value); setPagina(1); setBuscando(true); }} /></label>
+                <h2>Artículos pendientes</h2>
+                <label>Buscar por nombre o código<input type="search" maxLength={150} value={busqueda} disabled={guardando}
+                    onChange={(e) => { cerrarEditor(); setBusqueda(e.target.value); setPagina(1); setBuscando(true); }} /></label>
                 {errorBusqueda && <p role="alert">{errorBusqueda} <button onClick={() => setVersion((v) => v + 1)}>Reintentar</button></p>}
                 {buscando ? <p role="status">Buscando artículos…</p> : !errorBusqueda && <>
                     <div className="alpha-tabla"><table>
                         <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Acción</th></tr></thead>
-                        <tbody>{articulos.registros.map((a) => <tr key={a.id_articulo}>
+                        <tbody>{pendientes.map((a) => <Fragment key={a.id_articulo}><tr>
                             <td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{a.unidad_medida}</td>
-                            <td><button disabled={guardando} onClick={() => seleccionar(a)}>Contar</button></td>
-                        </tr>)}</tbody>
+                            <td><button disabled={guardando} aria-expanded={seleccionado?.id_articulo === a.id_articulo} onClick={() => seleccionar(a)}>Contar</button></td>
+                        </tr>{seleccionado?.id_articulo === a.id_articulo && <tr><td colSpan={4}>{editor}</td></tr>}</Fragment>)}</tbody>
                     </table></div>
-                    {articulos.registros.length === 0 && <p>No hay artículos para esta búsqueda.</p>}
+                    {pendientes.length === 0 && <p>{articulos.registros.length === 0
+                        ? 'No hay artículos para esta búsqueda.'
+                        : 'Los artículos de esta página ya están contados. Revisa otra página o busca otro artículo.'}</p>}
                     <nav aria-label="Paginación de artículos para contar">
-                        <button disabled={pagina <= 1} onClick={() => { setBuscando(true); setPagina((p) => p - 1); }}>Anterior</button>
-                        <span>Página {pagina}</span><button disabled={pagina * articulos.limite >= articulos.total} onClick={() => { setBuscando(true); setPagina((p) => p + 1); }}>Siguiente</button>
+                        <button disabled={guardando || pagina <= 1} onClick={() => { cerrarEditor(); setBuscando(true); setPagina((p) => p - 1); }}>Anterior</button>
+                        <span>Página {pagina}</span><button disabled={guardando || pagina * (articulos.limite ?? 20) >= articulos.total} onClick={() => { cerrarEditor(); setBuscando(true); setPagina((p) => p + 1); }}>Siguiente</button>
                     </nav>
                 </>}
-                {seleccionado && <form onSubmit={guardar}>
-                    <h2>Contar: {seleccionado.nombre}</h2>
-                    <fieldset disabled={guardando} className="alpha-campos">
-                        <label>Cantidad contada en bodega ({seleccionado.unidad_medida})
-                            <input type="number" min="0" max={seleccionado.unidad_medida === 'UN' ? '999999999' : '999999999.999'} step={seleccionado.unidad_medida === 'UN' ? '1' : '0.001'} required
-                                value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
-                        </label>
-                        <div><button type="submit">{guardando ? 'Guardando…' : 'Guardar conteo'}</button>
-                            <button type="button" onClick={() => setSeleccionado(null)}>Cancelar</button></div>
-                    </fieldset>
-                </form>}
             </>}
-            {error && <p role="alert">{error}</p>}{ok && <p role="status">{ok}</p>}
+            {error && !seleccionado && <p role="alert">{error}</p>}{ok && <p role="status">{ok}</p>}
             <h2>Artículos contados y diferencias</h2>
             <p>El esperado en bodega es el stock total menos lo comprometido al guardar el primer conteo de cada artículo. Esa referencia se conserva al corregirlo.</p>
             <div className="alpha-tabla"><table>
                 <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Esperado en bodega</th><th>Contado en bodega</th><th>Diferencia</th>{enProceso && <th>Acción</th>}</tr></thead>
-                <tbody>{inventario.detalles.map((d) => <tr key={d.id_articulo}>
+                <tbody>{inventario.detalles.map((d) => <Fragment key={d.id_articulo}><tr>
                     <td>{d.codigo_interno}</td><td>{d.nombre}</td><td>{d.unidad_medida}</td><td>{Number(d.stock_sistema)}</td><td>{Number(d.stock_fisico)}</td>
                     <td className={Number(d.diferencia) !== 0 ? 'alpha-critico' : undefined}>{Number(d.diferencia)}</td>
-                    {enProceso && <td><button disabled={guardando} onClick={() => seleccionar(d)}>Corregir conteo</button></td>}
-                </tr>)}</tbody>
+                    {enProceso && <td><button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button></td>}
+                </tr>{enProceso && seleccionado?.id_articulo === d.id_articulo && <tr><td colSpan={7}>{editor}</td></tr>}</Fragment>)}</tbody>
             </table></div>
             {inventario.detalles.length === 0 && <p>Aún no hay artículos contados.</p>}
             {enProceso && (confirmar ? <div>

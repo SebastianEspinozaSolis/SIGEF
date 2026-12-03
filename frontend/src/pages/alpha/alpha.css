@@ -40,3 +40,11 @@
 @media (max-width: 600px) {
     .alpha-movimiento .alpha-campos { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
 }
+
+/* El conteo se completa junto al art?culo que se est? revisando. */
+.alpha-editor-conteo { padding: .75rem; border-left: 3px solid #475569; background: #f8fafc; }
+.alpha-editor-conteo fieldset { border: 0; padding: .75rem 0 0; margin: 0; min-width: 0; }
+.alpha-editor-conteo label { display: flex; flex-direction: column; gap: .5rem; white-space: normal; }
+.alpha-editor-conteo input { box-sizing: border-box; width: 100%; max-width: 20rem; min-height: 44px; }
+.alpha-editor-conteo-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.alpha-conteo button { min-height: 44px; }
