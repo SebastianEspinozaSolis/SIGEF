@@ -55,3 +55,26 @@ export function menuPorRol(rol) {
         .map((seccion) => ({ ...seccion, opciones: seccion.opciones.filter((o) => o.roles.includes(rol)) }))
         .filter((seccion) => seccion.opciones.length);
 }
+
+// Atajos del Inicio: llevan directo a las tareas más frecuentes de cada rol.
+// Son solo accesos; cada ruta mantiene su propio control de permisos.
+const NUEVA_FACTURA = { to: '/beta/facturas-clientes/nuevo', titulo: 'Nueva factura de cliente', icono: 'bi-receipt' };
+const NUEVO_PRESUPUESTO = { to: '/beta/presupuestos/nuevo', titulo: 'Nuevo presupuesto', icono: 'bi-file-earmark-plus' };
+const NUEVA_OBRA = { to: '/beta/obras/nuevo', titulo: 'Nueva obra', icono: 'bi-cone-striped' };
+const NUEVO_ARTICULO = { to: '/alpha/articulos/nuevo', titulo: 'Nuevo artículo', icono: 'bi-box-seam' };
+
+export const ACCIONES_RAPIDAS = {
+    [ADMIN]: [NUEVA_FACTURA, NUEVO_PRESUPUESTO, NUEVA_OBRA, NUEVO_ARTICULO],
+    [ADMINISTRACION]: [
+        NUEVA_FACTURA,
+        { to: '/alpha/clientes/nuevo', titulo: 'Nuevo cliente', icono: 'bi-person-plus' },
+        { to: '/alpha/proveedores', titulo: 'Documentos de proveedores', icono: 'bi-truck' },
+        { to: '/beta/resumen', titulo: 'Ver resumen', icono: 'bi-bar-chart-line' },
+    ],
+    [SUPERVISOR]: [NUEVO_PRESUPUESTO, NUEVA_OBRA, { to: '/beta/obras', titulo: 'Ver obras', icono: 'bi-list-check' }],
+    [BODEGA]: [
+        { to: '/alpha/recepciones-compra', titulo: 'Recibir compra', icono: 'bi-box-arrow-in-down' },
+        { to: '/alpha/inventario-fisico', titulo: 'Conteo de inventario', icono: 'bi-clipboard-check' },
+        NUEVO_ARTICULO,
+    ],
+};
