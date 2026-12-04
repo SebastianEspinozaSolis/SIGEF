@@ -243,11 +243,11 @@ async function descargar(idUsuario) {
         obra.tareas = detalles.filter(d=>d.id_presupuesto===obra.id_presupuesto);
     }
     const recepciones = (await pool.query('SELECT id_recepcion,fecha_firma,(firma IS NOT NULL) AS firmada FROM recepcion_material WHERE id_usuario_receptor=$1 ORDER BY id_recepcion',[usuario])).rows;
-    const movimientos = (await pool.query(`SELECT m.*,a.nombre,a.unidad_medida,o.nombre_obra FROM movimiento_cardex m JOIN articulo a USING(id_articulo)
+    const movimientos = (await pool.query(`SELECT m.*,a.codigo_interno,a.nombre,a.unidad_medida,o.nombre_obra FROM movimiento_cardex m JOIN articulo a USING(id_articulo)
         LEFT JOIN obra o ON o.id_obra=m.id_obra
         WHERE m.id_articulo IN (SELECT x.id_articulo FROM movimiento_cardex x JOIN recepcion_material r USING(id_recepcion) WHERE r.id_usuario_receptor=$1)`,[usuario])).rows;
     const resumen = analizar(movimientos), propias = new Set(recepciones.map(r => r.id_recepcion));
-    const entregas = movimientos.filter(m => m.tipo_movimiento === 'USO_INTERNO' && propias.has(m.id_recepcion)).map(m => ({id_movimiento:m.id_movimiento,id_movimiento_asignacion:m.id_movimiento,id_recepcion:m.id_recepcion,id_articulo:m.id_articulo,nombre:m.nombre,unidad_medida:m.unidad_medida,cantidad:m.cantidad,cantidad_disponible:decimal(restante(m,resumen),3),firmada:recepciones.find(r => r.id_recepcion === m.id_recepcion).firmada}));
+    const entregas = movimientos.filter(m => m.tipo_movimiento === 'USO_INTERNO' && propias.has(m.id_recepcion)).map(m => ({id_movimiento:m.id_movimiento,id_movimiento_asignacion:m.id_movimiento,id_recepcion:m.id_recepcion,id_articulo:m.id_articulo,codigo_interno:m.codigo_interno,nombre:m.nombre,unidad_medida:m.unidad_medida,cantidad:m.cantidad,cantidad_disponible:decimal(restante(m,resumen),3),firmada:recepciones.find(r => r.id_recepcion === m.id_recepcion).firmada}));
     const asignaciones = entregas.filter(m => escalar(m.cantidad_disponible,3) > 0n);
     // Los egresos directos se firman, pero nunca se ofrecen para consumir nuevamente.
     const directas=movimientos.filter(m=>m.tipo_movimiento==='EGRESO' && propias.has(m.id_recepcion)).map(m=>({

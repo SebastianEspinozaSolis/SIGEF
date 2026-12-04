@@ -6,7 +6,7 @@ import { cantidadVisible } from '../../utils/movimientos';
 
 import useBorrador from '../../hooks/useBorradorGamma';
 import HojaTarea from './HojaTarea';
-import { hojaActual, unidadesObra } from '../../utils/hojasTerreno';
+import { hojaActual, unidadesObra, misMateriales } from '../../utils/hojasTerreno';
 import { fechaSantiago } from '../../utils/fechas';
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import { useEffect, useState } from 'react';
@@ -129,6 +129,18 @@ function Actividad({ snapshot, operaciones }) {
         vistas.add(r.clave);return true;
     }).slice(0,5);
     return <section className="gamma-panel"><h2>Actividad reciente</h2>{recientes.length ? <ul>{recientes.map(r=><li key={r.clave}>{r.texto}</li>)}</ul> : <p>Todavía no hay actividad descargada o local.</p>}</section>;
+}
+
+function MisMateriales({ snapshot, operaciones }) {
+    const materiales = misMateriales(snapshot,operaciones);
+    return <section><h2>Mis materiales</h2>
+        <p>Material asignado pendiente de usar, según la última descarga y los consumos guardados en este dispositivo.</p>
+        {!materiales.length && <p>No tienes materiales pendientes de usar en los datos descargados.</p>}
+        <div className="gamma-obras">{materiales.map(m => <article className="gamma-panel" key={m.id_articulo}>
+            <h3>{m.nombre}</h3>{m.codigo_interno && <p>Código: {m.codigo_interno}</p>}
+            <p>Cantidad: <strong>{cantidadVisible(m.cantidad)} {m.unidad_medida}</strong></p>
+        </article>)}</div>
+    </section>;
 }
 
 function Obras({ snapshot, operaciones }) {
@@ -288,7 +300,7 @@ export default function PortalGamma() {
                 <section className="gamma-panel" aria-label="Datos del dispositivo"><p>Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
                     <button disabled={ocupado || !online} onClick={ejecutar}>{ocupado ? 'Procesando...' : pendientes ? `Actualizar y sincronizar (${pendientes})` : 'Descargar datos'}</button>
                 </section>
-                <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
+                <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/materiales">Mis materiales</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
             <Route path="pendientes" element={<section><h2>Pendientes y envíos</h2>
@@ -308,6 +320,7 @@ export default function PortalGamma() {
             </section>} />
             <Route path="obras" element={snapshot ? <Obras snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio antes de trabajar sin conexión.</p>} />
             <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
+            <Route path="materiales" element={snapshot ? <MisMateriales snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio para consultar tus materiales.</p>} />
             <Route path="recepciones" element={snapshot ? <FormularioTerreno key="FIRMA_RECEPCION" usuarioId={usuarioId} snapshot={snapshot} tipo="FIRMA_RECEPCION" operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="*" element={<p>Selecciona una opción desde el <Link to="/gamma">inicio de terreno</Link>.</p>} />
         </Routes>}
