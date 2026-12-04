@@ -19,3 +19,11 @@ export function cantidadVisible(valor) {
     const numero = Number(valor);
     return Number.isFinite(numero) ? formatoCantidad.format(numero) : '—';
 }
+
+// Limite orientativo del formulario; el servidor vuelve a validar bajo bloqueo.
+export function limiteCantidadMovimiento(tipo, disponible, saldoOriginal) {
+    const limites = [];
+    if (['EGRESO','MERMA','USO_INTERNO','DEVOLUCION_PROVEEDOR'].includes(tipo) && disponible != null) limites.push(Number(disponible));
+    if (['DEVOLUCION_PROVEEDOR','REVERSA'].includes(tipo) && saldoOriginal != null) limites.push(Number(saldoOriginal));
+    return limites.length ? Math.max(0,Math.min(...limites)) : null;
+}

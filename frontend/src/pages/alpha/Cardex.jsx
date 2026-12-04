@@ -62,7 +62,7 @@ function HistorialArticulo({ id, conteo }) {
                     </select>
                 </label>
                 {/* Cambiar de tipo reinicia los campos específicos para evitar mezclar sus datos. */}
-                <BorradorMovimiento key={tipo} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
+                <BorradorMovimiento disponible={Number(datos.articulo.stock_actual)-Number(datos.articulo.stock_comprometido)} key={tipo} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
                     setMostrarFormulario(false); setPagina(1); recargar();
                 }} />
             </section>}
@@ -87,8 +87,8 @@ function HistorialArticulo({ id, conteo }) {
     </section>;
 }
 
-function BorradorMovimiento({ tipo, unidad, idArticulo, onConfirmado, justificacionInicial }) {
+function BorradorMovimiento({ disponible, tipo, unidad, idArticulo, onConfirmado, justificacionInicial }) {
     return tipo === 'INGRESO'
-        ? <IngresoArticulo idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
-        : <FormularioMovimiento justificacionInicial={justificacionInicial} tipo={tipo} unidad={unidad} idArticulo={idArticulo} onConfirmado={onConfirmado} />;
+        ? <IngresoArticulo disponible={disponible} idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
+        : <FormularioMovimiento disponible={disponible} justificacionInicial={justificacionInicial} tipo={tipo} unidad={unidad} idArticulo={idArticulo} onConfirmado={onConfirmado} />;
 }

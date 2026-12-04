@@ -8,8 +8,8 @@ import { useState } from 'react';
 import SelectorPaginado from '../../components/SelectorPaginado';
 import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
-import { cantidadVisible, nombresMovimiento as nombres } from '../../utils/movimientos';
-export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmado,justificacionInicial=''}) {
+import { cantidadVisible, limiteCantidadMovimiento, nombresMovimiento as nombres } from '../../utils/movimientos';
+export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,onConfirmado,justificacionInicial=''}) {
     const {usuario}=useAuth();
     const almacenamiento=`movimiento-${usuario.id_usuario}-${idArticulo}-${tipo}`;
     const [pendiente,setPendiente]=useState(()=>{try{return JSON.parse(sessionStorage.getItem(almacenamiento))||null;}catch{return null;}});
@@ -27,9 +27,13 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
     const [ok,setOk]=useState('');
     const necesitaOrigen=['REVERSA','DEVOLUCION_PROVEEDOR'].includes(tipo);
     const necesitaReceptor=tipo==='USO_INTERNO';
-    const maximo=original?.cantidad_disponible||(unidad==='UN'?'999999999':'999999999.999');
+    const limite=limiteCantidadMovimiento(tipo,disponible,original?.cantidad_disponible);
+    const maximo=limite ?? (unidad==='UN'?'999999999':'999999999.999');
+    const excedida=limite!==null && cantidad!=='' && Number(cantidad)>limite;
+    const avisoCantidad=excedida ? `La cantidad supera el disponible para esta operacion: ${cantidadVisible(limite)} ${unidad}.` : '';
     async function guardar(e) {
         e.preventDefault();
+        if (!pendiente && excedida) {setError(avisoCantidad);return;}
         const solicitud=pendiente||{
             id_operacion:crypto.randomUUID(),tipo_movimiento:tipo,cantidad,justificacion,
             ...(tipo==='INGRESO'&&{costo_unitario:costo}),
@@ -65,11 +69,14 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
                 alCambiar={(_id,m)=>{setOriginal(m);setCantidad(tipo==='REVERSA'&&m?String(Number(m.cantidad_disponible)):'');}}
                 nombre={m=>`${nombres[m.tipo_movimiento]} #${m.id_movimiento} — ${cantidadVisible(m.cantidad_disponible)} ${unidad} disponibles${m.receptor_nombres?` — ${m.receptor_nombres} ${m.receptor_apellidos}`:''}${m.proveedor?` — ${m.proveedor} · ${m.documento_folio}`:''}`} />}
             {original&&<p>Original: {cantidadVisible(original.cantidad)} {unidad}. Costo unitario: {pesos(original.costo_unitario)} CLP. Disponible para esta operación: {cantidadVisible(original.cantidad_disponible)} {unidad}.</p>}
+            {disponible!=null && <p id="saldo-bodega">Disponible en bodega: <strong>{cantidadVisible(disponible)} {unidad}</strong>.</p>}
             <label>{tipo==='REVERSA'?'Cantidad a revertir':tipo==='AJUSTE'?'Diferencia (positiva o negativa)':'Cantidad'} ({unidad}) *
                 <input type="number" min={tipo==='AJUSTE'?(unidad==='UN'?'-999999999':'-999999999.999'):(unidad==='UN'?'1':'0.001')}
                     max={maximo} step={unidad==='UN'?'1':'0.001'} required value={cantidad} onChange={e=>setCantidad(e.target.value)}
-                    aria-describedby={tipo==='REVERSA'?'ayuda-reversa':undefined} />
+                    aria-invalid={excedida || undefined}
+                    aria-describedby={[disponible!=null?'saldo-bodega':null,tipo==='REVERSA'?'ayuda-reversa':null,excedida?'error-cantidad':null].filter(Boolean).join(' ') || undefined} />
                 {tipo==='REVERSA'&&<span id="ayuda-reversa">Ingresa cuánto quieres revertir. Se aplica el efecto contrario sin borrar el movimiento anterior.</span>}
+                {excedida&&<small id="error-cantidad" role="alert">{avisoCantidad}</small>}
                 {errores.cantidad&&<small>{errores.cantidad}</small>}
             </label>
             {tipo==='INGRESO'&&<label>Costo neto unitario (sin IVA) *<input type="number" min="0" max="9999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={costo} onChange={e=>setCosto(e.target.value)} /></label>}

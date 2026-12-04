@@ -13,12 +13,12 @@ import { Recepcion } from './RecepcionesCompra';
 import FormularioMovimiento from './FormularioMovimiento';
 
 // La entrada desde el artículo reutiliza la misma confirmación y API de recepción.
-export default function IngresoArticulo({ idArticulo, unidad, onConfirmado }) {
+export default function IngresoArticulo({ disponible, idArticulo, unidad, onConfirmado }) {
     const [asociar, setAsociar] = useState(false);
     return <div>
         <label><span><input type="checkbox" checked={asociar} onChange={(e)=>setAsociar(e.target.checked)} /> Asociar a una compra pendiente</span></label>
         {asociar ? <ComprasPendientes idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
-            : <FormularioMovimiento tipo="INGRESO" idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />}
+            : <FormularioMovimiento disponible={disponible} tipo="INGRESO" idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />}
     </div>;
 }
 function ComprasPendientes({ idArticulo, unidad, onConfirmado }) {
