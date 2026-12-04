@@ -873,13 +873,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_movimientos
 COMMENT ON MATERIALIZED VIEW mv_resumen_movimientos IS
   'Movimientos agrupados por mes y artículo; las reversas corrigen cantidades y compras del tipo original.';
 
--- Conserva el saldo de facturas y boletas de proveedores al momento del refresco.
--- Calcula el total con descuentos sucesivos e IVA y resta abonos y notas de crédito.
--- En facturas que agrupan guías toma los importes de esas guías; no duplica recepciones.
--- No incluye facturas de clientes ni cambia los documentos o pagos originales.
+-- Guarda finanzas de proveedores y clientes al refrescar, sin calcularlas al consultar el Resumen.
+-- Incluye facturas de proveedores y facturas/NC de clientes; las boletas no generan deuda aqui.
 CREATE MATERIALIZED VIEW IF NOT EXISTS mv_resumen_documentos AS
-SELECT d.id_documento, d.id_proveedor, d.folio, d.tipo_documento, d.fecha_vencimiento, p.razon_social,
-  ((CASE WHEN d.tipo_documento='nota_credito' AND d.monto_neto_correccion IS NOT NULL
+WITH base AS (
+    SELECT d.id_documento,d.id_proveedor,d.id_obra,p.id_cliente,d.folio,d.tipo_documento,
+        d.fecha_emision,d.fecha_vencimiento,COALESCE(pr.razon_social,c.razon_social) AS razon_social,
+        CASE WHEN d.tipo_documento='nota_credito'
+            THEN ROUND(d.monto_neto_correccion,0)+ROUND(ROUND(d.monto_neto_correccion,0)*d.tasa_iva/100,0)
+            WHEN d.id_proveedor IS NOT NULL THEN (CASE WHEN d.tipo_documento='nota_credito' AND d.monto_neto_correccion IS NOT NULL
     THEN ROUND(d.monto_neto_correccion,0) + ROUND(ROUND(d.monto_neto_correccion,0) * d.tasa_iva / 100,0)
     WHEN EXISTS(SELECT 1 FROM documento_tributario guia WHERE guia.id_factura=d.id_documento)
     THEN (SELECT COALESCE(SUM((SELECT CASE WHEN g.tipo_documento='boleta' THEN importe ELSE importe + ROUND(importe * g.tasa_iva / 100,0) END
@@ -901,14 +903,41 @@ SELECT d.id_documento, d.id_proveedor, d.folio, d.tipo_documento, d.fecha_vencim
                     CROSS JOIN LATERAL (SELECT b.valor-ROUND(b.valor*l.descuento_1/100,0) AS valor) p1
                     CROSS JOIN LATERAL (SELECT p1.valor-ROUND(p1.valor*l.descuento_2/100,0) AS valor) p2
                     CROSS JOIN LATERAL (SELECT p2.valor-ROUND(p2.valor*l.descuento_3/100,0) AS valor) p3
-                    WHERE l.id_documento=d.id_documento) lineas) generales) importes) END) - COALESCE((SELECT SUM(a.monto) FROM pago_documento a WHERE a.id_documento=d.id_documento),0) - COALESCE((SELECT SUM(ROUND(nc.monto_neto_correccion,0) + ROUND(ROUND(nc.monto_neto_correccion,0) * nc.tasa_iva / 100,0))
+                    WHERE l.id_documento=d.id_documento) lineas) generales) importes) END)
+            ELSE (SELECT neto+ROUND(neto*d.tasa_iva/100,0) FROM (
+    SELECT subtotal-ROUND(subtotal*d.descuento_general/100,0) AS neto FROM (
+        SELECT COALESCE(SUM(importe),0) AS subtotal FROM (
+            SELECT ROUND(s.cantidad*s.precio_neto_unitario,0) AS importe FROM detalle_presupuesto s
+                JOIN obra o ON o.id_presupuesto=s.id_presupuesto WHERE o.id_obra=d.id_obra
+            UNION ALL
+            SELECT ROUND(e.cantidad_neta*ROUND(e.precio_lista_vigente*100/119,0),0) FROM (
+                SELECT m.precio_lista_vigente,m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
+                    WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta
+                FROM movimiento_cardex m WHERE m.id_obra=d.id_obra AND m.tipo_movimiento='EGRESO'
+            ) e WHERE e.cantidad_neta>0
+        ) lineas
+    ) subtotales
+) netos) END AS total,
+        COALESCE((SELECT SUM(ROUND(nc.monto_neto_correccion,0) + ROUND(ROUND(nc.monto_neto_correccion,0) * nc.tasa_iva / 100,0))
     FROM documento_tributario nc WHERE nc.id_documento_referencia=d.id_documento
-    AND nc.tipo_documento='nota_credito'),0)) AS saldo
-FROM documento_tributario d JOIN proveedor p USING (id_proveedor)
-WHERE d.tipo_documento IN ('factura', 'boleta');
-CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_documentos ON mv_resumen_documentos (id_documento);
+    AND nc.tipo_documento='nota_credito'),0) AS total_notas_credito,
+        COALESCE((SELECT SUM(a.monto) FROM pago_documento a WHERE a.id_documento=d.id_documento),0) AS pagado,
+        COALESCE((SELECT jsonb_agg(x ORDER BY x.mes) FROM (
+            SELECT date_trunc('month',a.fecha_pago::timestamp)::date AS mes,SUM(a.monto) AS monto
+            FROM pago_documento a WHERE a.id_documento=d.id_documento GROUP BY 1
+        ) x),'[]'::jsonb) AS pagos_por_mes
+    FROM documento_tributario d
+    LEFT JOIN proveedor pr ON pr.id_proveedor=d.id_proveedor
+    LEFT JOIN obra o ON o.id_obra=d.id_obra
+    LEFT JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto
+    LEFT JOIN cliente c ON c.id_cliente=p.id_cliente
+    WHERE (d.id_proveedor IS NOT NULL AND d.tipo_documento='factura')
+        OR (d.id_proveedor IS NULL AND d.id_obra IS NOT NULL AND d.tipo_documento IN ('factura','nota_credito'))
+)
+SELECT *,total-total_notas_credito-pagado AS saldo FROM base;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_documentos ON mv_resumen_documentos(id_documento);
 COMMENT ON MATERIALIZED VIEW mv_resumen_documentos IS
-  'Saldos de proveedores al refrescar: descuentos sucesivos, IVA y abonos. No modifica el saldo operativo.';
+    'Finanzas guardadas de proveedores y clientes: facturacion, NC, abonos por mes y saldos. Solo cambian al refrescar.';
 
 -- Lista artículos activos cuyo disponible está en el mínimo o por debajo.
 -- Disponible = stock_actual - stock_comprometido; diferencia = disponible - stock_minimo.
@@ -931,15 +960,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_presupuestos ON mv_resumen_presu
 COMMENT ON MATERIALIZED VIEW mv_resumen_presupuestos IS
   'Cantidad de presupuestos agrupados por mes de emisión y estado al refrescar. No conserva el historial de cambios de estado ni suma importes.';
 
--- Cuenta obras por estado y mes de cierre para mostrar obras en proceso y servicios finalizados.
--- La fecha técnica 0001-01-01 agrupa las obras sin fecha_cierre; no es una fecha real del trabajo.
+-- Clasifica las obras por estado, mes de cierre y existencia de factura de cliente.
+-- 0001-01-01 representa ausencia de cierre; facturada no significa pagada.
 CREATE MATERIALIZED VIEW IF NOT EXISTS mv_resumen_obras AS
-SELECT estado, COALESCE(date_trunc('month', fecha_cierre AT TIME ZONE 'America/Santiago')::date, DATE '0001-01-01') AS mes_cierre,
-  COUNT(*)::int AS cantidad
-FROM obra GROUP BY estado, COALESCE(date_trunc('month', fecha_cierre AT TIME ZONE 'America/Santiago')::date, DATE '0001-01-01');
-CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_obras ON mv_resumen_obras (estado, mes_cierre);
+SELECT o.estado,COALESCE(date_trunc('month',o.fecha_cierre AT TIME ZONE 'America/Santiago')::date,DATE '0001-01-01') AS mes_cierre,
+    EXISTS(SELECT 1 FROM documento_tributario d WHERE d.id_obra=o.id_obra AND d.id_proveedor IS NULL AND d.tipo_documento='factura') AS facturada,
+    COUNT(*)::int AS cantidad
+FROM obra o GROUP BY o.estado,COALESCE(date_trunc('month',o.fecha_cierre AT TIME ZONE 'America/Santiago')::date,DATE '0001-01-01'),
+    EXISTS(SELECT 1 FROM documento_tributario d WHERE d.id_obra=o.id_obra AND d.id_proveedor IS NULL AND d.tipo_documento='factura');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_obras ON mv_resumen_obras(estado,mes_cierre,facturada);
 COMMENT ON MATERIALIZED VIEW mv_resumen_obras IS
-  'Obras por estado y mes de cierre; 0001-01-01 representa ausencia de cierre.';
+    'Obras por estado, mes de cierre y factura de cliente al refrescar. La factura puede tener pagos pendientes.';
 
 -- Guarda una sola fila con la fecha y hora del refresco del conjunto.
 -- El backend la consulta para informar la última actualización y habilitar otra tras cinco minutos.

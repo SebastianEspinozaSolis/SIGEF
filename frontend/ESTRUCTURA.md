@@ -413,3 +413,6 @@ El inicio de Gamma ofrece un único botón: Descargar datos sin envíos pendient
 Las obras suspendidas se muestran sin acceso a iniciar o continuar tareas. Sus hojas ya guardadas pueden sincronizarse. Los presupuestos pendientes se envían independientemente del estado de ejecución de la obra y no bloquean su entrega; siguen siendo propuestas pendientes de decisión administrativa. Solo se envían operaciones pendientes; los rechazos no se reactivan automáticamente.
 
 `pages/alpha/FacturasPorPagar.jsx` centraliza las facturas pendientes de proveedores para Administracion y Administrador General en `/alpha/facturas-por-pagar`. Reutiliza busqueda y paginacion; enlaza al registro de pagos existente con regreso a esta bandeja. Boletas y documentos sin saldo no aparecen.
+
+
+Resumen usa una unica copia materializada para actividad, finanzas, stock y estados. Consultar filtra el mes y pagina sin recalcular saldos; Actualizar refresca todo junto respetando cinco minutos. Facturado, NC y cobros usan el mes seleccionado; deudas y obras facturadas/sin factura usan todos los meses. Por vencer identifica facturas de proveedores con saldo que vencen hoy o en siete dias desde la fecha del refresco. PDF y Excel indican la misma fecha de actualizacion.

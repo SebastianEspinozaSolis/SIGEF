@@ -69,7 +69,7 @@ export default function Resumen() {
     return <section className="alpha resumen">
         <Link to="/">Volver al inicio</Link><h1>Resumen de gestión</h1>
         <form className="alpha-filtros" onSubmit={e => { e.preventDefault(); setMes(entrada); setPagina(1); if (entrada === mes) recargar(); }}>
-            <label>Mes del informe<input type="month" required value={entrada} onChange={e => setEntrada(e.target.value)} /></label>
+            <label>Mes de actividad<input type="month" required value={entrada} onChange={e => setEntrada(e.target.value)} /></label>
             <button type="submit">Consultar</button>
             <BotonActualizar key={`${datos?.actualizado_en}-${datos?.espera_segundos}`} datos={datos}
                 cargando={cargando} actualizando={actualizando} actualizar={actualizar} />
@@ -84,25 +84,38 @@ export default function Resumen() {
         {cargando && <p role="status">Cargando resumen…</p>}
         {datos && <>
             <p>Mes consultado: <strong>{datos.mes}</strong> · Actualizado: {new Date(datos.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>
+            <p>Todos los indicadores y tablas usan la copia guardada. Consultar cambia el mes o vuelve a leer esa copia; Actualizar refresca las seis vistas juntas, con cinco minutos entre actualizaciones.</p>
             <h2>Actividad del mes</h2>
             <div className="resumen-tarjetas">
                 <Indicador titulo="Compras recibidas" valor={clp(i.compras_mes)} detalle="Costo neto de ingresos con documento de proveedor, corregido por reversas. Sin IVA." />
                 <Indicador titulo="Presupuestos aprobados" valor={i.presupuestos_aprobados} detalle="Presupuestos emitidos en el mes que actualmente están aprobados." />
                 <Indicador titulo="Presupuestos pendientes" valor={i.presupuestos_pendientes} detalle="Presupuestos emitidos en el mes que actualmente siguen pendientes." />
                 <Indicador titulo="Servicios realizados" valor={i.servicios_realizados} detalle="Obras finalizadas con fecha de cierre en el mes." />
-                <Indicador titulo="Ventas del mes" valor="Pendiente" detalle="Requiere implementar documentos de clientes." />
+                <Indicador titulo="Facturado a clientes" valor={clp(i.ventas_mes)} detalle="Facturas emitidas en el mes, con IVA. No descuenta notas de crédito ni representa dinero cobrado. Al actualizar." />
+                <Indicador titulo="NC de clientes del mes" valor={clp(i.notas_credito_clientes_mes)} detalle="Rebajas con IVA emitidas en el mes, aunque correspondan a facturas de otro mes. Al actualizar." />
+                <Indicador titulo="Cobros recibidos" valor={clp(i.cobros_mes)} detalle="Abonos de clientes con fecha de pago en el mes, aunque la factura sea anterior. Al actualizar." />
             </div>
             <h2>Situación actual</h2>
-            <p>Estos saldos y alertas corresponden a la última actualización del resumen, independientemente del mes seleccionado.</p>
+            <p>Saldos, vencimientos y estados corresponden a la última actualización guardada y no se limitan al mes seleccionado.</p>
             <div className="resumen-tarjetas">
-                <Indicador titulo="Cuentas por pagar" valor={clp(i.cuentas_por_pagar)} detalle="Saldo de facturas y boletas de proveedores, descontando abonos. Notas de crédito pendientes de aplicación." />
-                <Indicador titulo="Cuentas por cobrar" valor="Pendiente" detalle="Requiere documentos y cobros de clientes." />
-                <Indicador titulo="Facturas próximas a vencer" valor={i.facturas_por_vencer} alerta={i.facturas_por_vencer > 0} detalle="Con saldo pendiente; vencen hoy o en los próximos 7 días." />
-                <Indicador titulo="Facturas vencidas" valor={i.facturas_vencidas} alerta={i.facturas_vencidas > 0} detalle="Con saldo pendiente y fecha de vencimiento anterior a hoy." />
+                <Indicador titulo="Cuentas por pagar" valor={clp(i.cuentas_por_pagar)} detalle="Saldo de facturas de proveedores menos abonos y notas de crédito; excluye boletas. Al actualizar." />
+                <Indicador titulo="Cuentas por cobrar" valor={clp(i.cuentas_por_cobrar)} detalle="Saldo positivo de facturas de clientes, descontando abonos y NC. Al actualizar." />
+                <Indicador titulo="Facturas de clientes vencidas" valor={i.facturas_clientes_vencidas} alerta={i.facturas_clientes_vencidas > 0} detalle="Facturas por cobrar con vencimiento anterior a hoy; al actualizar." />
+                <Indicador titulo="Obras finalizadas facturadas" valor={i.obras_facturadas} detalle="Obras finalizadas que ya tienen factura de cliente; todos los meses, al actualizar." />
+                <Indicador titulo="Obras finalizadas sin facturar" valor={i.obras_sin_facturar} alerta={i.obras_sin_facturar > 0} detalle="Obras finalizadas sin factura de cliente; todos los meses, al actualizar." />
+                <Indicador titulo="Proveedores: por vencer" valor={i.facturas_por_vencer} alerta={i.facturas_por_vencer > 0} detalle="Facturas de proveedores con deuda que vencen hoy o en los próximos siete días. Al actualizar." />
+                <Indicador titulo="Proveedores: vencidas" valor={i.facturas_vencidas} alerta={i.facturas_vencidas > 0} detalle="Facturas de proveedores por pagar: vencimiento anterior a hoy. Al actualizar." />
                 <Indicador titulo="Stock crítico" valor={i.stock_critico} alerta={i.stock_critico > 0} detalle="Artículos activos con disponible igual o inferior al mínimo." />
                 <Indicador titulo="Obras en proceso" valor={i.obras_en_proceso} detalle="Obras que actualmente están En proceso." />
             </div>
-            <h2>Gráficos</h2>
+
+            <nav aria-label="Gestión financiera"><Link to="/alpha/facturas-por-pagar">Facturas por pagar</Link>{' ? '}<Link to="/beta/facturas-clientes">Facturas de clientes</Link>{' ? '}<Link to="/beta/obras">Revisar obras</Link></nav>
+            <h2>Facturas de clientes por cobrar</h2><p>Hasta 10 facturas con saldo positivo, ordenadas por vencimiento. Datos al actualizar.</p>
+            <div className="alpha-tabla"><table><thead><tr><th>Cliente</th><th>Folio</th><th>Vencimiento</th><th>Saldo (CLP)</th><th>Acciones</th></tr></thead>
+                <tbody>{(datos.cobros_pendientes || []).map(d=><tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0,10)}</td><td>{clp(d.saldo)}</td>
+                    <td><Link to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' ? '}<Link to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
+            {!datos.cobros_pendientes?.length && <p>No hay facturas de clientes con saldo pendiente.</p>}
+            <h2>Gráficos de la copia guardada</h2>
             <div className="resumen-graficos">
                 <GraficoBarras titulo="Compras recibidas: últimos seis meses del período" datos={datos.compras_por_mes} etiqueta={d => d.mes} valor={d => d.total} formato={clp} formatoEje={pesos} />
                 <GraficoBarras titulo="Presupuestos emitidos en el mes, por estado actual" datos={datos.presupuestos} etiqueta={d => d.estado} valor={d => d.cantidad} />
@@ -112,10 +125,10 @@ export default function Resumen() {
             <h2>Artículos en stock crítico</h2>
             <p>Hasta 10 artículos con mayor diferencia bajo el mínimo.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Código</th><th>Artículo</th><th>Disponible</th><th>Mínimo</th><th>Unidad</th></tr></thead>
-                <tbody>{datos.stock_critico.map(a => <tr key={a.id_articulo}><td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{a.disponible}</td><td>{a.minimo}</td><td>{a.unidad_medida}</td></tr>)}</tbody></table></div>
+                <tbody>{datos.stock_critico.map(a => <tr key={a.id_articulo}><td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{cantidadVisible(a.disponible)}</td><td>{cantidadVisible(a.minimo)}</td><td>{a.unidad_medida}</td></tr>)}</tbody></table></div>
             {!datos.stock_critico.length && <p>No hay artículos en stock crítico.</p>}
-            <h2>Próximos vencimientos</h2>
-            <p>Hasta 10 facturas pendientes que vencen dentro de los próximos 7 días.</p>
+            <h2>Proveedores: próximos vencimientos por pagar</h2>
+            <p>Hasta 10 facturas de proveedores por pagar que vencen hoy o en los próximos siete días. La lista completa incluye también las vencidas.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Proveedor</th><th>Folio</th><th>Vencimiento</th><th>Saldo</th><th>Acciones</th></tr></thead>
                 <tbody>{datos.vencimientos.map(d => <tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0, 10)}</td><td>{clp(d.saldo)}</td>
                     <td><Link to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Ver pagos</Link></td></tr>)}</tbody></table></div>

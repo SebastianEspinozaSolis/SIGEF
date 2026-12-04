@@ -86,11 +86,17 @@ function seccionesResumen(r) {
         { nombre: 'Indicadores', columnas: ['Indicador', 'Valor', 'Alcance'], numericas: [1], filas: [
             ['Compras recibidas (CLP)', i.compras_mes, 'Mes seleccionado · Sin IVA · Corregidas por reversas'],
             ['Presupuestos aprobados', i.presupuestos_aprobados, 'Emitidos en el mes; estado actual'], ['Presupuestos pendientes', i.presupuestos_pendientes, 'Emitidos en el mes; estado actual'],
-            ['Servicios realizados', i.servicios_realizados, 'Obras finalizadas con cierre en el mes; flujo de cierre pendiente'],
-            ['Cuentas por pagar (CLP)', i.cuentas_por_pagar, 'Saldo actual menos abonos y notas de crédito aplicadas'],
-            ['Stock crítico', i.stock_critico, 'Situación actual'], ['Facturas próximas a vencer', i.facturas_por_vencer, 'Situación actual · próximos 7 días'],
-            ['Facturas vencidas', i.facturas_vencidas, 'Situación actual'], ['Obras en proceso', i.obras_en_proceso, 'Situación actual'],
-            ['Ventas del mes', null, 'Pendiente de documentos de clientes'], ['Cuentas por cobrar', null, 'Pendiente de documentos y cobros de clientes'],
+            ['Servicios realizados', i.servicios_realizados, 'Obras finalizadas con cierre en el mes; copia guardada'],
+            ['Cuentas por pagar (CLP)', i.cuentas_por_pagar, 'Facturas de proveedores menos abonos y NC; al refrescar'],
+            ['Stock crítico', i.stock_critico, 'Copia guardada'], ['Proveedores: por vencer', i.facturas_por_vencer, 'Con deuda; hoy y proximos siete dias; al refrescar'],
+            ['Proveedores: vencidas', i.facturas_vencidas, 'Situación actual'], ['Obras en proceso', i.obras_en_proceso, 'Situación actual'],
+            ['Facturado a clientes (CLP)', i.ventas_mes, 'Facturas emitidas en el mes con IVA, sin restar NC; al refrescar'],
+            ['NC de clientes del mes (CLP)', i.notas_credito_clientes_mes, 'Notas de credito emitidas en el mes con IVA; al refrescar'],
+            ['Cobros recibidos (CLP)', i.cobros_mes, 'Abonos de clientes con fecha de pago en el mes; al refrescar'],
+            ['Cuentas por cobrar (CLP)', i.cuentas_por_cobrar, 'Saldo positivo menos abonos y NC; al refrescar'],
+            ['Facturas de clientes vencidas', i.facturas_clientes_vencidas, 'Facturas por cobrar anteriores a hoy; al refrescar'],
+            ['Obras finalizadas facturadas', i.obras_facturadas, 'Todos los meses; al refrescar'],
+            ['Obras finalizadas sin facturar', i.obras_sin_facturar, 'Todos los meses; al refrescar'],
         ] },
         { nombre: 'Compras', columnas: ['Mes', 'Costo neto recibido (CLP)'], numericas: [1], monetarias: [1], filas: r.compras_por_mes.map(x => [x.mes, x.total]) },
         { nombre: 'Presupuestos', columnas: ['Estado actual', 'Cantidad emitida en el mes'], numericas: [1], filas: r.presupuestos.map(x => [x.estado, x.cantidad]) },
@@ -98,6 +104,7 @@ function seccionesResumen(r) {
         { nombre: 'Movimientos', columnas: ['Tipo', 'Registros del mes'], numericas: [1], filas: r.movimientos.map(x => [movimientos[x.tipo] || x.tipo, x.cantidad]) },
         { nombre: 'Stock critico', columnas: ['Código', 'Artículo', 'Unidad', 'Disponible', 'Mínimo'], numericas: [3, 4], filas: r.stock_critico.map(x => [x.codigo_interno, x.nombre, x.unidad_medida, x.disponible, x.minimo]) },
         { nombre: 'Vencimientos', columnas: ['Proveedor', 'Folio', 'Vencimiento', 'Saldo (CLP)'], numericas: [3], monetarias: [3], filas: r.vencimientos.map(x => [x.razon_social, x.folio, fecha(x.fecha_vencimiento), x.saldo]) },
+        { nombre: 'Por cobrar', columnas: ['Cliente','Folio','Vencimiento','Saldo (CLP)'], numericas: [3], monetarias: [3], filas: (r.cobros_pendientes || []).map(x=>[x.razon_social,x.folio,fecha(x.fecha_vencimiento),x.saldo]) },
         { nombre: 'Materiales', columnas: ['Código', 'Artículo', 'Tipo', 'Cantidad neta', 'Unidad', 'Registros incluidos'], numericas: [3, 5], filas: r.materiales.registros.map(x => [x.codigo_interno, x.nombre, movimientos[x.tipo] || x.tipo, x.cantidad, x.unidad_medida, x.registros]) },
     ];
 }
@@ -111,7 +118,7 @@ function grafico(titulo, filas, moneda = false) {
 function htmlResumen(r) {
     const secciones = seccionesResumen(r);
     return pagina('Resumen de gestión', `Período ${r.mes} · Consulta ${fechaHora(r.actualizado_en)}`, `
-        <p class="aviso">Actividad del mes seleccionado y situación actual de saldos, stock y obras. Los datos pendientes no se presentan como cero.</p>
+        <p class="aviso">Actividad, stock y estados de obras: copia guardada. Finanzas guardadas; facturado incluye IVA y no descuenta NC. Por vencer: facturas de proveedores con deuda que vencen hoy o en los proximos siete dias.</p>
         ${tabla(secciones[0].nombre, secciones[0].columnas, secciones[0].filas.map(f => [f[0], f[1] == null ? 'Pendiente' : f[0].includes('(CLP)') ? pesos(f[1]) : decimal(f[1]), f[2]]))}
         ${grafico('Compras recibidas · últimos seis meses · CLP sin IVA', r.compras_por_mes.map(x => [x.mes, x.total]), true)}
         ${grafico('Presupuestos por estado', r.presupuestos.map(x => [x.estado, x.cantidad]))}
@@ -131,8 +138,8 @@ function numeroExcel(valor) {
 function crearExcel(r) {
     const XLSX = require('xlsx');
     const libro = XLSX.utils.book_new();
-    const metadatos = [['Informe', 'Resumen de gestión SIGEF'], ['Mes', r.mes], ['Consulta', fechaHora(r.actualizado_en)],
-        ['Regla', 'Actividad mensual; saldos y stock actuales. Importes en CLP. Notas de crédito aún no aplicadas.']];
+    const metadatos = [['Informe', 'Resumen de gestión SIGEF'], ['Mes', r.mes], ['Copia guardada', fechaHora(r.actualizado_en)],
+        ['Regla', 'Actividad y stock: copia guardada. Finanzas guardadas; abonos y NC aplicados.'], ['Finanzas guardadas', fechaHora(r.actualizado_en)]];
     XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(metadatos), 'Informe');
     for (const s of seccionesResumen(r)) {
         const filas = s.filas.map(f => Object.fromEntries(s.columnas.map((c, n) => [c, s.numericas.includes(n) ? numeroExcel(f[n]) : String(f[n] ?? '—')])));
