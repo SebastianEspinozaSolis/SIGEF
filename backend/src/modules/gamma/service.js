@@ -80,16 +80,17 @@ function canonical(valor) {
     if (objeto(valor)) return Object.fromEntries(Object.keys(valor).sort().map(k => [k,canonical(valor[k])]));
     return valor;
 }
-async function obraPropia(client, id, usuario) {
+async function obraPropia(client, id, usuario, tipo = 'CIERRE') {
     const obra = (await client.query(`SELECT o.*, p.id_cliente FROM obra o JOIN presupuesto p USING(id_presupuesto)
         WHERE o.id_obra=$1 AND o.id_tecnico=$2 FOR UPDATE OF o`,[id,usuario])).rows[0];
     if (!obra) throw new ErrorHttp(403,'La obra no está asignada a tu usuario');
-    if (obra.estado !== 'En proceso') throw new ErrorHttp(409,'La obra debe estar En proceso para registrar esta operación');
-    if (obra.firma_conformidad) throw new ErrorHttp(409,'El trabajo ya fue enviado para revisión y finalización en el ERP');
+    // Las propuestas no dependen del estado de ejecución; las hojas pendientes admiten suspensión.
+    if (tipo !== 'PRESUPUESTO' && !(obra.estado === 'En proceso' || (tipo === 'HOJA' && obra.estado === 'Suspendida'))) throw new ErrorHttp(409,'La obra debe estar En proceso para registrar esta operación');
+    if (tipo !== 'PRESUPUESTO' && obra.firma_conformidad) throw new ErrorHttp(409,'El trabajo ya fue enviado para revisión y finalización en el ERP');
     return obra;
 }
 async function guardarHoja(client, entrada, usuario, uuid) {
-    const obra = await obraPropia(client,entrada.id_obra,usuario);
+    const obra = await obraPropia(client,entrada.id_obra,usuario,'HOJA');
     let d=entrada;
     const detalles=(await client.query(entrada.id_detalle_presupuesto
         ? 'SELECT * FROM detalle_presupuesto WHERE id_detalle_presupuesto=$1 FOR SHARE'
@@ -193,7 +194,7 @@ async function sincronizar(entrada, idUsuario) {
                 await registrarAuditoria(client,{id_usuario:usuario,tabla_afectada:'obra',id_registro_afectado:d.id_obra,
                     accion:'ENVIAR_REVISION',valores_anteriores:{estado:obra.estado},valores_nuevos:{estado:obra.estado,revision_pendiente:true}});
         } else if (op.tipo === 'PRESUPUESTO') {
-            const obra = await obraPropia(client,d.id_obra,usuario);
+            const obra = await obraPropia(client,d.id_obra,usuario,'PRESUPUESTO');
             if (d.detalles) {
                 const categoria = await client.query('SELECT id_categoria_servicio FROM categoria_servicio WHERE id_categoria_servicio=$1 FOR KEY SHARE',[d.id_categoria_servicio]);
                 if (!categoria.rows.length) invalido('La categoria ya no existe');

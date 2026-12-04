@@ -136,13 +136,13 @@ async function enviarPendientes(usuarioId, descarga) {
         try {
             const { id_operacion_offline, tipo, datos } = operacion;
             const obraActual = (descarga.obras || []).find(o => Number(o.id_obra) === Number(datos.id_obra));
-            if (datos.id_obra && obraActual?.estado === 'Cancelada') {
+            if (tipo !== 'PRESUPUESTO' && datos.id_obra && obraActual?.estado === 'Cancelada') {
                 // Se conserva la operación local, pero no se envía trabajo a una obra cancelada.
                 await escribir({ ...operacion, estado: 'rechazada', error: 'La obra fue cancelada. Este registro se conserva en el dispositivo y no se envió.' });
                 rechazadas++;
                 continue;
             }
-            if (tipo === 'CIERRE' && (await listarOperaciones(usuarioId)).some(x => x.id_operacion_offline !== id_operacion_offline && Number(x.datos?.id_obra) === Number(datos.id_obra) && !['enviada','sustituida'].includes(x.estado))) {
+            if (tipo === 'CIERRE' && (await listarOperaciones(usuarioId)).some(x => x.tipo !== 'PRESUPUESTO' && x.id_operacion_offline !== id_operacion_offline && Number(x.datos?.id_obra) === Number(datos.id_obra) && !['enviada','sustituida'].includes(x.estado))) {
                 await escribir({ ...operacion, error: 'Resuelve los registros pendientes o rechazados de esta obra antes de finalizar.' });
                 continue;
             }

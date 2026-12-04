@@ -198,6 +198,7 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
     const hojas=(snapshot.hojas || []).filter(h=>String(h.id_obra)===idObra);
     const locales=operaciones.filter(o=>o.tipo==='HOJA' && String(o.datos.id_obra)===idObra && !['rechazada','sustituida'].includes(o.estado));
     const cierre=operaciones.some(o=>o.tipo==='CIERRE' && String(o.datos.id_obra)===idObra && o.estado!=='rechazada');
+    const suspendida = obra.estado === 'Suspendida';
     const puedeTrabajar=obra.estado==='En proceso' && !cierre;
     const unidades=unidadesObra(obra);
     const puedeCerrar=puedeTrabajar && !!unidades.length && unidades.every(t=>hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado==='Completada');
@@ -206,17 +207,18 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
             <Route path="tareas/:idDetalle" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
             <Route path="tareas/:idDetalle/unidades/:unidad" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
             <Route path="presupuesto" element={puedeTrabajar ? <PresupuestoTerreno key={idObra} usuarioId={usuarioId} snapshot={snapshot} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
-            <Route path="cierre" element={puedeCerrar ? <FormularioTerreno key={`CIERRE:${idObra}`} usuarioId={usuarioId} snapshot={snapshot} tipo="CIERRE" operaciones={operaciones} alGuardar={alGuardar} idObra={idObra} /> : cierre ? <p role="status">Trabajo guardado. Sincroniza desde Pendientes para enviarlo a revisión.</p> : <p>Completa las hojas de todas las tareas antes de enviar el trabajo.</p>} />
+            <Route path="cierre" element={puedeCerrar ? <FormularioTerreno key={`CIERRE:${idObra}`} usuarioId={usuarioId} snapshot={snapshot} tipo="CIERRE" operaciones={operaciones} alGuardar={alGuardar} idObra={idObra} /> : cierre ? <p role="status">Trabajo guardado. Sincroniza para enviarlo a revisión.</p> : <p>Completa las hojas de todas las tareas antes de enviar el trabajo.</p>} />
             <Route path="*" element={<>
+                {suspendida && <p role="status">Obra suspendida: se pueden enviar registros ya guardados, pero no iniciar ni continuar tareas.</p>}
                 <section className="gamma-panel"><h3>Tareas contratadas</h3>
-                    {unidades.length ? <div className="gamma-obras">{unidades.map(t=>{
+                    {!suspendida && unidades.length ? <div className="gamma-obras">{unidades.map(t=>{
                         const hoja=hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad);
                         return <Link className="gamma-tarjeta" key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`} to={`tareas/${t.id_detalle_presupuesto}/unidades/${t.numero_unidad}`}><strong>{t.descripcion}</strong><span>Unidad {t.numero_unidad} de {Number(t.cantidad)} · {hoja?.estado || 'Sin iniciar'}</span><span>{!hoja?'Iniciar tarea':hoja.estado==='Completada'?'Ver hoja':'Continuar hoja'}</span></Link>;
-                    })}</div> : <p>El presupuesto no contiene tareas detalladas. Revisa su definicion en el ERP.</p>}
+                    })}</div> : suspendida ? <ul>{unidades.map(t => <li key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`}>{t.descripcion} · Unidad {t.numero_unidad} · {hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado || 'Sin iniciar'}</li>)}</ul> : <p>El presupuesto no contiene tareas detalladas. Revisa su definicion en el ERP.</p>}
                     <p>Hojas sincronizadas: {hojas.length}. Actualizaciones locales: {locales.filter(o=>o.estado!=='enviada').length}.</p>
                 </section>
                 {puedeTrabajar && <section className="gamma-panel"><h3>Otra necesidad de esta empresa</h3><Link className="gamma-tarjeta" to="presupuesto">Crear presupuesto</Link></section>}
-                <section className="gamma-panel"><h3>Entregar trabajo</h3>{puedeCerrar ? <Link className="gamma-tarjeta" to="cierre">Enviar trabajo y firmar conformidad</Link> : <p>{cierre?'Trabajo guardado para revisión. Revisa Pendientes.':'Completa las hojas de todas las tareas antes de enviar el trabajo.'}</p>}</section>
+                <section className="gamma-panel"><h3>Entregar trabajo</h3>{puedeCerrar ? <Link className="gamma-tarjeta" to="cierre">Enviar trabajo y firmar conformidad</Link> : <p>{cierre?'Trabajo guardado. Sincroniza para enviarlo a revisión.':'Completa las hojas de todas las tareas antes de enviar el trabajo.'}</p>}</section>
             </>} />
         </Routes>
     </section>;
