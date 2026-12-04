@@ -5,7 +5,7 @@
  */
 
 import { Suspense, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { menuPorRol } from '../menu';
 import { prepararSesionTerreno } from '../utils/sesion';
@@ -42,9 +42,9 @@ export default function Layout() {
     return (
         <div className={`erp${menuAbierto ? ' erp-menu-abierto' : ''}`}>
             <aside className="erp-lateral" id="erp-menu" aria-label="Menú de navegación">
-                <Link to="/" className="erp-marca" aria-label="Ir al inicio">
+                <div className="erp-marca">
                     <img src={logo} alt="Frío y Agroindustria" />
-                </Link>
+                </div>
                 <nav className="erp-nav">
                     <NavLink to="/" end className="erp-nav-enlace">
                         <i className="bi bi-house-door" aria-hidden="true" /> Inicio
@@ -77,9 +77,7 @@ export default function Layout() {
                         onClick={() => setMenuAbierto((abierto) => !abierto)}>
                         <i className={`bi ${menuAbierto ? 'bi-x-lg' : 'bi-list'}`} aria-hidden="true" /> Menú
                     </button>
-                    <Link to="/" className="erp-marca-movil" aria-label="Ir al inicio">
-                        <img src={logo} alt="Frío y Agroindustria" />
-                    </Link>
+                    <img src={logo} alt="Frío y Agroindustria" className="erp-marca-movil" />
                     <div className="erp-usuario">
                         <span className="erp-avatar" aria-hidden="true">{iniciales(usuario)}</span>
                         <span className="erp-usuario-datos">
