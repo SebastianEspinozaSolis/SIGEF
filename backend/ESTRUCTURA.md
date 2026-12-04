@@ -552,3 +552,5 @@ En tareas-servicio, POST y PUT de datos comerciales corresponden a Administraci�
 `modules/entregas-tecnicos/routes.js` y `service.js` consultan recepciones de materiales para Bodega y Administrador General. GET `/api/entregas-tecnicos` filtra por texto y estado; GET `/:id` muestra la entrega original; GET `/:id/firma` recupera su firma con `Cache-Control: no-store`. No registran movimientos ni modifican stock.
 
 Una obra declarada `sin_materiales` rechaza nuevos egresos directos y consumos Gamma. La edición no permite activar esa declaración mientras haya egresos netos de reversas. Las verificaciones comparten el bloqueo de la obra con los movimientos y sincronizaciones; desmarcar la declaración permite nuevos materiales.
+
+Las facturas de cliente redondean el neto unitario de materiales al peso antes de multiplicar por la cantidad. Sus respuestas agrupan materiales por articulo, unidad y precio de lista historico, sumando cantidades y subtotales de cada egreso. Los movimientos de obra y Cardex permanecen separados. Alertas replica el mismo redondeo en SQL.

@@ -3,7 +3,7 @@ const ErrorHttp=require('../../utils/ErrorHttp');
 const {idPositivo,texto,comprobarErrores,filtrosListado}=require('../../utils/catalogos');
 const {fechaValida,uuidValido,folioValido}=require('../../utils/validaciones');
 const {escalar,decimal}=require('../../utils/decimales');
-const {calcular,convertirCostoBruto}=require('../../utils/importesDocumento');
+const {calcular}=require('../../utils/importesDocumento');
 const {registrarAuditoria}=require('../auditoria/service');
 const {isDeepStrictEqual}=require('node:util');
 
@@ -53,13 +53,33 @@ async function fuentes(conexion,id,bloquear=false) {
         FROM movimiento_cardex m JOIN articulo a ON a.id_articulo=m.id_articulo
         WHERE m.id_obra=$1 AND m.tipo_movimiento='EGRESO' ORDER BY m.id_movimiento`,[id])).rows;
     if(egresos.some(m=>Number(m.cantidad_neta)<0||m.precio_lista_vigente==null))throw new ErrorHttp(409,'Revisa cantidades y precios de los egresos antes de facturar');
+    // El neto unitario del material cierra al peso antes de multiplicarlo por la cantidad.
     const detalles=[...servicios.map(s=>({...s,tipo:'Servicio',unidad_medida:'servicio'})),
-        ...egresos.filter(m=>Number(m.cantidad_neta)>0).map(m=>({...m,tipo:'Material',descripcion:m.nombre,cantidad:m.cantidad_neta,precio_neto_unitario:convertirCostoBruto(m.precio_lista_vigente)}))];
+        ...egresos.filter(m=>Number(m.cantidad_neta)>0).map(m=>({...m,tipo:'Material',descripcion:m.nombre,cantidad:m.cantidad_neta,precio_neto_unitario:decimal(((escalar(m.precio_lista_vigente,0)*100n+119n/2n)/119n)*10000n,4)}))];
     return {...obra,detalles:detalles.map(l=>({...l,subtotal:importes({detalles:[l]}).subtotal}))};
 }
 function importes(d) {
     return calcular({...d,tipo_documento:'factura',tasa_iva:d.tasa_iva ?? '19',descuento_pronto_pago:'0',descuento_general:d.descuento_general || '0'},
         d.detalles.map(l=>({...l,costo_neto:l.precio_neto_unitario,descuento_1:'0',descuento_2:'0',descuento_3:'0'})));
+}
+// Agrupa solo la presentacion; conserva los subtotales redondeados de cada egreso.
+function agruparMateriales(detalles) {
+    const grupos = new Map(), salida = [];
+    for (const linea of detalles) {
+        if (linea.tipo !== 'Material') {salida.push(linea);continue;}
+        const clave = `${linea.id_articulo}:${linea.unidad_medida}:${escalar(linea.precio_lista_vigente,0)}`;
+        const grupo = grupos.get(clave);
+        if (grupo) {
+            grupo.cantidad = decimal(escalar(grupo.cantidad,3)+escalar(linea.cantidad,3),3);
+            grupo.subtotal = decimal(escalar(grupo.subtotal,2)+escalar(linea.subtotal,2),2);
+            grupo.movimientos_origen.push(linea.id_movimiento);
+        } else {
+            const {id_movimiento,...datos} = linea;
+            const nuevo = {...datos,movimientos_origen:[id_movimiento]};
+            grupos.set(clave,nuevo);salida.push(nuevo);
+        }
+    }
+    return salida;
 }
 async function obrasDisponibles(filtros={}) {
     const {pagina,limite,patron,offset}=filtrosListado(filtros);
@@ -72,7 +92,7 @@ async function obrasDisponibles(filtros={}) {
 async function previsualizar(id,descuento) {
     const fuente=await fuentes(pool,idPositivo(id));
     const d={...fuente,descuento_general:porcentaje(descuento)};
-    return {...d,...importes(d)};
+    return {...d,...importes(d),detalles:agruparMateriales(d.detalles)};
 }
 async function listar(filtros={}) {
     const {pagina,limite,patron,offset}=filtrosListado(filtros);
@@ -98,7 +118,7 @@ async function obtenerCon(conexion,id) {
     const credito=notas.reduce((s,n)=>s+escalar(calcular({...n,tipo_documento:'nota_credito'},[]).total,2),0n);
     const pagado=(await conexion.query('SELECT COALESCE(SUM(monto),0) AS total FROM pago_documento WHERE id_documento=$1',[id])).rows[0]?.total || '0';
     const saldo=escalar(totales.total,2)-credito-escalar(pagado,2);
-    return {...d,...totales,detalles:fuente.detalles,notas,total_notas_credito:decimal(credito,2),total_pagado:pagado,saldo_pendiente:decimal(saldo,2)};
+    return {...d,...totales,detalles:agruparMateriales(fuente.detalles),notas,total_notas_credito:decimal(credito,2),total_pagado:pagado,saldo_pendiente:decimal(saldo,2)};
 }
 async function obtener(id) {return obtenerCon(pool,idPositivo(id));}
 async function confirmar(entrada,usuario) {
@@ -121,7 +141,7 @@ async function confirmar(entrada,usuario) {
             VALUES ('factura',$1,$2,$3,$4,$5,0,19,$6) RETURNING *`,[d.folio,d.fecha_emision,d.fecha_vencimiento,d.observaciones,d.descuento_general,d.id_obra])).rows[0];
         await registrarAuditoria(client,{id_usuario:usuario,tabla_afectada:'documento_tributario',id_registro_afectado:documento.id_documento,accion:'FACTURAR_CLIENTE',
             valores_nuevos:{id_operacion:entrada.id_operacion.toLowerCase(),solicitud:d,id_documento:documento.id_documento,total:totales.total}});
-        await client.query('COMMIT');return {...documento,...totales,detalles:fuente.detalles};
+        await client.query('COMMIT');return {...documento,...totales,detalles:agruparMateriales(fuente.detalles)};
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
 async function notaCredito(idFactura,entrada,usuario) {

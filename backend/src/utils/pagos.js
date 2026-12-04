@@ -48,7 +48,7 @@ const totalFacturaClienteSql=`(SELECT neto+ROUND(neto*d.tasa_iva/100,0) FROM (
             SELECT ROUND(s.cantidad*s.precio_neto_unitario,0) AS importe FROM detalle_presupuesto s
                 JOIN obra o ON o.id_presupuesto=s.id_presupuesto WHERE o.id_obra=d.id_obra
             UNION ALL
-            SELECT ROUND(e.cantidad_neta*ROUND(e.precio_lista_vigente*100/119,4),0) FROM (
+            SELECT ROUND(e.cantidad_neta*ROUND(e.precio_lista_vigente*100/119,0),0) FROM (
                 SELECT m.precio_lista_vigente,m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
                     WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta
                 FROM movimiento_cardex m WHERE m.id_obra=d.id_obra AND m.tipo_movimiento='EGRESO'
