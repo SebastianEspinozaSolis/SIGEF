@@ -293,19 +293,42 @@ body {
 /* ============================================================
    Inicio
    ============================================================ */
+/* Saludo compacto con las acciones rápidas a la derecha (abajo en pantallas angostas) */
 .inicio-bienvenida {
-    padding: 1.75rem 2rem; margin-bottom: 1.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem;
+    padding: 1.25rem 1.75rem; margin-bottom: 1.5rem;
     background: linear-gradient(120deg, var(--sigef-primario) 0%, #1580a8 100%);
     color: #fff; border-radius: 1rem; box-shadow: var(--sigef-sombra);
 }
-.erp-contenido .inicio-bienvenida h1 { color: #fff; margin: 0 0 .35rem; }
-.inicio-bienvenida p { margin: 0; opacity: .92; }
-.erp-contenido .inicio-fecha { text-transform: capitalize; font-size: .9rem; margin-bottom: .25rem; opacity: .8; }
-.inicio-seccion h2 { font-size: .85rem !important; text-transform: uppercase; letter-spacing: .08em; color: var(--sigef-secundario) !important; margin: 1.5rem 0 .6rem !important; }
-.inicio-icono {
-    display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: .35rem;
-    border-radius: .75rem; background: var(--sigef-primario-suave); color: var(--sigef-primario); font-size: 1.4rem;
+.erp-contenido .inicio-bienvenida h1 { color: #fff; margin: 0; font-size: 1.5rem; }
+.inicio-bienvenida p { margin: 0; opacity: .85; }
+.erp-contenido .inicio-fecha { font-size: .9rem; margin-bottom: .15rem; }
+.inicio-fecha::first-letter { text-transform: uppercase; }
+
+.erp-contenido .alpha nav.inicio-acciones { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0; }
+.erp-contenido .inicio-acciones a {
+    display: inline-flex; align-items: center; gap: .5rem;
+    min-height: 44px; padding: .55rem 1rem;
+    background: #fff; color: var(--sigef-primario-oscuro); border-radius: .6rem;
+    font-weight: 600; font-size: .95rem; text-decoration: none;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+    transition: transform .15s, box-shadow .15s;
 }
+.erp-contenido .inicio-acciones a:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgb(0 0 0 / 18%); color: var(--sigef-primario-oscuro); text-decoration: none; }
+.inicio-acciones i { font-size: 1.1rem; }
+
+/* Acceso grande al portal de terreno (rol Técnico) */
+.erp-contenido a.inicio-terreno {
+    display: flex; align-items: center; gap: 1.25rem; max-width: 640px; padding: 1.5rem 1.75rem;
+    background: var(--sigef-superficie); border: 2px solid var(--sigef-primario); border-radius: 1rem;
+    color: var(--sigef-texto); text-decoration: none; box-shadow: var(--sigef-sombra);
+}
+.erp-contenido a.inicio-terreno:hover { background: var(--sigef-primario-suave); color: var(--sigef-texto); text-decoration: none; }
+.inicio-terreno > i { font-size: 2rem; color: var(--sigef-primario); }
+.inicio-terreno > i:last-child { margin-left: auto; font-size: 1.5rem; }
+.inicio-terreno > span { display: flex; flex-direction: column; gap: .2rem; }
+.inicio-terreno strong { font-size: 1.2rem; }
+.inicio-terreno span span { color: var(--sigef-secundario); }
 
 /* ============================================================
    Login

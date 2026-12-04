@@ -1,6 +1,7 @@
 /*
- * Menú principal del ERP: reúne los accesos y las alertas disponibles para el usuario.
- * Las opciones dependen del perfil (ver menu.js); el acceso a terreno prepara la sesión del técnico antes de abrir Gamma.
+ * Pantalla de inicio del ERP: saludo, acciones rápidas del rol y alertas que requieren atención.
+ * La navegación completa está en el menú lateral (Layout); aquí solo van los atajos más usados (ver menu.js).
+ * El técnico ve un acceso grande al portal de terreno, que prepara su sesión antes de abrir Gamma.
  */
 
 import { useState } from 'react';
@@ -8,7 +9,7 @@ import { prepararSesionTerreno } from '../utils/sesion';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../roles';
-import { menuPorRol } from '../menu';
+import { ACCIONES_RAPIDAS } from '../menu';
 import AlertasInicio from '../components/AlertasInicio';
 import './alpha/alpha.css';
 
@@ -19,10 +20,10 @@ function saludo(ahora) {
     return 'Buenas noches';
 }
 
-// Página de inicio que se muestra después de iniciar sesión
 export default function Inicio() {
     const { usuario } = useAuth();
     const [errorTerreno, setErrorTerreno] = useState('');
+    const [ahora] = useState(() => new Date());
     function abrirTerreno(evento) {
         try {
             if (prepararSesionTerreno(usuario)) return;
@@ -33,43 +34,39 @@ export default function Inicio() {
         evento.preventDefault();
     }
 
-    const [ahora] = useState(() => new Date());
-    const secciones = menuPorRol(usuario.rol);
+    const acciones = ACCIONES_RAPIDAS[usuario.rol] ?? [];
     const fecha = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Santiago' }).format(ahora);
 
-    // Cada rol ve únicamente las entradas que puede utilizar.
     return (
         <section className="alpha inicio">
             <header className="inicio-bienvenida">
                 <div>
                     <p className="inicio-fecha">{fecha}</p>
                     <h1>{saludo(ahora)}, {usuario.nombres}</h1>
-                    <p>¿Qué necesitas hacer hoy? Elige una opción para comenzar.</p>
                 </div>
+                {acciones.length > 0 && (
+                    <nav className="inicio-acciones" aria-label="Acciones rápidas">
+                        {acciones.map((a) => (
+                            <Link key={a.to} to={a.to}>
+                                <i className={`bi ${a.icono}`} aria-hidden="true" /> {a.titulo}
+                            </Link>
+                        ))}
+                    </nav>
+                )}
             </header>
 
             {errorTerreno && <p role="alert">{errorTerreno}</p>}
 
-            {secciones.map((seccion) => (
-                <section key={seccion.titulo} className="inicio-seccion" aria-labelledby={`menu-${seccion.titulo}`}>
-                    <h2 id={`menu-${seccion.titulo}`}>{seccion.titulo}</h2>
-                    <nav className="alpha-menu" aria-label={seccion.titulo}>
-                        {seccion.opciones.map((o) => (
-                            <Link key={o.to} to={o.to} onClick={o.terreno ? abrirTerreno : undefined}>
-                                <span className="inicio-icono"><i className={`bi ${o.icono}`} aria-hidden="true" /></span>
-                                <strong>{o.titulo}</strong>
-                                <span>{o.descripcion}</span>
-                            </Link>
-                        ))}
-                        {seccion.titulo === 'Finanzas' && usuario.rol === ROLES.ADMINISTRACION && (
-                            <div className="alpha-menu-pendiente">
-                                <span className="inicio-icono"><i className="bi bi-hourglass-split" aria-hidden="true" /></span>
-                                <strong>Presupuestos</strong><span>Pendiente de implementación</span>
-                            </div>
-                        )}
-                    </nav>
-                </section>
-            ))}
+            {usuario.rol === ROLES.TECNICO && (
+                <Link to="/gamma/" onClick={abrirTerreno} className="inicio-terreno">
+                    <i className="bi bi-phone" aria-hidden="true" />
+                    <span>
+                        <strong>Ir al portal de terreno</strong>
+                        <span>Revisa tus obras, completa las hojas de tarea y registra las firmas.</span>
+                    </span>
+                    <i className="bi bi-arrow-right" aria-hidden="true" />
+                </Link>
+            )}
 
             <AlertasInicio rol={usuario.rol} />
         </section>
