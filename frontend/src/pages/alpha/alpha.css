@@ -42,11 +42,17 @@
     background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio);
     box-shadow: var(--sigef-sombra);
 }
-.alpha-alerta:has(.alpha-critico) { border-top: 4px solid var(--sigef-error); }
-.alpha-alerta:not(:has(.alpha-critico)):has(ul) { border-top: 4px solid var(--sigef-exito); }
-.alpha-alerta h3 { margin: 0 0 .25rem; }
+.alpha-alerta:has(.alpha-alerta-pendiente) { border-top: 4px solid var(--sigef-error); }
+.alpha-alerta-encabezado { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .25rem; }
+.alpha-alerta h3 { margin: 0; }
 .alpha-alerta > p:first-of-type { color: var(--sigef-secundario); font-size: .9rem; }
-.alpha-alerta .alpha-critico strong, .alpha-alerta p > strong:only-child { font-size: 1.6rem; }
+/* Etiqueta con el total: verde si no hay pendientes, roja si los hay */
+.alpha-alerta-contador {
+    flex-shrink: 0; padding: .25rem .7rem; border-radius: 999px;
+    background: var(--sigef-exito-suave); color: var(--sigef-exito);
+    font-size: .85rem; font-weight: 700; white-space: nowrap;
+}
+.alpha-alerta-contador.alpha-alerta-pendiente { background: var(--sigef-error-suave); color: var(--sigef-error); }
 .alpha-alerta ul { padding-left: 0; list-style: none; overflow-wrap: anywhere; max-height: 340px; overflow-y: auto; }
 .alpha-alerta li { padding: .6rem .75rem; margin-bottom: .5rem; background: var(--sigef-fondo); border-radius: .5rem; }
 .alpha-alerta li p { margin: .2rem 0 0; font-size: .88rem; color: var(--sigef-secundario); }

@@ -19,6 +19,8 @@ const alertas = [
     { tipo: 'presupuestos-pendientes', titulo: 'Presupuestos pendientes de aprobación', descripcion: 'Presupuestos pendientes de revisión y decisión.' },
 ];
 
+// Nombre de lo que cuenta cada alerta (singular, plural); las demás cuentan facturas.
+const UNIDADES = { stock: ['artículo', 'artículos'], 'obras-por-cerrar': ['obra', 'obras'], 'presupuestos-pendientes': ['presupuesto', 'presupuestos'] };
 const MENSAJE_ERROR = 'No se pudo cargar esta información. Intenta de nuevo en un momento.';
 
 export default function AlertasInicio({ rol }) {
@@ -46,12 +48,18 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
         return () => { vigente = false; };
     }, [tipo, pagina, version, clave]);
     const vigente = resultado?.clave === clave;
+    const total = vigente && !resultado.error ? resultado.datos.total : null;
     return <article className="alpha-alerta">
-        <h3>{titulo}</h3><p>{descripcion}</p>
+        <header className="alpha-alerta-encabezado">
+            <h3>{titulo}</h3>
+            {total !== null && <span className={`alpha-alerta-contador${total ? ' alpha-alerta-pendiente' : ''}`}>
+                {total} {UNIDADES[tipo]?.[total === 1 ? 0 : 1] ?? (total === 1 ? 'factura' : 'facturas')}
+            </span>}
+        </header>
+        <p>{descripcion}</p>
         {!vigente ? <p role="status">Cargando alertas…</p> : resultado.error
             ? <p role="alert">{resultado.error}<button onClick={() => setVersion(v => v + 1)}>Reintentar</button></p>
             : <>
-                <p className={resultado.datos.total ? 'alpha-critico' : undefined}><strong>{resultado.datos.total}</strong> {tipo === 'stock' ? 'artículos' : tipo === 'obras-por-cerrar' ? 'obras' : tipo === 'presupuestos-pendientes' ? 'presupuestos' : 'facturas'}</p>
                 {!resultado.datos.total && <p>No hay alertas de este tipo.</p>}
                 <ul>{resultado.datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
