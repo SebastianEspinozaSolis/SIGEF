@@ -49,18 +49,19 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
     }, [tipo, pagina, version, clave]);
     const vigente = resultado?.clave === clave;
     const total = vigente && !resultado.error ? resultado.datos.total : null;
-    return <article className="alpha-alerta">
+    // Sin pendientes la tarjeta se reduce a su título y la etiqueta verde, y pasa al final de la lista.
+    return <article className={`alpha-alerta${total === 0 ? ' alpha-alerta-vacia' : ''}`}>
         <header className="alpha-alerta-encabezado">
             <h3>{titulo}</h3>
             {total !== null && <span className={`alpha-alerta-contador${total ? ' alpha-alerta-pendiente' : ''}`}>
                 {total} {UNIDADES[tipo]?.[total === 1 ? 0 : 1] ?? (total === 1 ? 'factura' : 'facturas')}
             </span>}
         </header>
-        <p>{descripcion}</p>
+        {total !== 0 && <p>{descripcion}</p>}
         {!vigente ? <p role="status">Cargando alertas…</p> : resultado.error
             ? <p role="alert">{resultado.error}<button onClick={() => setVersion(v => v + 1)}>Reintentar</button></p>
+            : total === 0 ? <p className="alpha-alerta-ok"><i className="bi bi-check-circle-fill" aria-hidden="true" /> Todo al día</p>
             : <>
-                {!resultado.datos.total && <p>No hay alertas de este tipo.</p>}
                 <ul>{resultado.datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
                         <Link to={`/beta/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
