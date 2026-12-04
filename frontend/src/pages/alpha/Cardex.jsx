@@ -62,7 +62,7 @@ function HistorialArticulo({ id, conteo }) {
                     </select>
                 </label>
                 {/* Cambiar de tipo reinicia los campos específicos para evitar mezclar sus datos. */}
-                <BorradorMovimiento disponible={Number(datos.articulo.stock_actual)-Number(datos.articulo.stock_comprometido)} key={tipo} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
+                <BorradorMovimiento disponible={datos.articulo.stock_disponible} key={tipo} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
                     setMostrarFormulario(false); setPagina(1); recargar();
                 }} />
             </section>}

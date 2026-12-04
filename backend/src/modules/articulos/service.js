@@ -144,6 +144,7 @@ async function listarCardex(idArticulo, filtros = {}) {
     const { pagina, limite, offset } = filtrosListado(filtros);
     const ficha = await pool.query(
         `SELECT id_articulo, codigo_interno, nombre, unidad_medida, activo,
+            stock_actual, stock_comprometido, (stock_actual - stock_comprometido) AS stock_disponible,
             (SELECT json_build_object('fecha_hora', m.fecha_hora, 'cantidad', m.cantidad)
              FROM movimiento_cardex m WHERE m.id_articulo = articulo.id_articulo AND m.tipo_movimiento = 'AJUSTE'
              ORDER BY m.fecha_hora DESC, m.id_movimiento DESC LIMIT 1) AS ultimo_ajuste
