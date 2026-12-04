@@ -1,36 +1,72 @@
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+/*
+ * Inicio de sesión del ERP mediante las credenciales del usuario.
+ * Muestra los errores de acceso y, al entrar, permite continuar hacia las pantallas autorizadas.
+ */
+
+import { useRef, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import logo from '../assets/logo-fyag.png';
 
 // Página de login que permite a los usuarios autenticarse en la aplicación
-export default function Login() {
+export default function Login({ terreno = false }) {
     const { usuario, login, mensajeSesion } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [ingresando, setIngresando] = useState(false);
+    const [verPassword, setVerPassword] = useState(false);
+    const envioEnCurso = useRef(false);
 
     // Si ya hay sesión, no tiene sentido ver el login
-    if (usuario) return <Navigate to="/" replace />;
+    if (usuario) return <Navigate to={terreno ? '/gamma/' : '/'} replace />;
 
     async function enviar(e) {
         e.preventDefault();
+        if (envioEnCurso.current) return;
+        envioEnCurso.current = true;
+        setIngresando(true);
         setError('');
         try {
             await login(email, password);   // al guardar el usuario, la línea de arriba redirige sola
         } catch (err) {
             setError(err.message);
+        } finally {
+            envioEnCurso.current = false;
+            setIngresando(false);
         }
     }
 
     // Renderiza el formulario de login con campos para correo y contraseña, y un botón para enviar
     return (
-        <form onSubmit={enviar}>
-            <h1>SIGEF</h1>
-            {mensajeSesion && <p role="status">{mensajeSesion}</p>}
-            <input type="email" maxLength={120} placeholder="Correo" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input type="password" maxLength={72} placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button type="submit">Entrar</button>
-            {error && <p>{error}</p>}
-        </form>
+        <div className="login">
+            <form onSubmit={enviar} className="login-tarjeta">
+                <img src={logo} alt="Frío y Agroindustria" className="login-logo" />
+                <h1>{terreno ? 'Acceso de técnicos' : 'Bienvenido a SIGEF'}</h1>
+                <p className="login-ayuda">{terreno ? 'Ingresa para ver tus obras y hojas de tarea.' : 'Ingresa con tu correo y contraseña.'}</p>
+                {mensajeSesion && <p role="status">{mensajeSesion}</p>}
+                <label>Correo electrónico
+                    <input type="email" maxLength={120} autoComplete="username" placeholder="nombre@empresa.cl" required
+                        value={email} onChange={(e) => setEmail(e.target.value)} />
+                </label>
+                <label>Contraseña
+                    <span className="login-password">
+                        <input type={verPassword ? 'text' : 'password'} maxLength={72} autoComplete="current-password" required
+                            value={password} onChange={(e) => setPassword(e.target.value)} />
+                        <button type="button" onClick={() => setVerPassword((v) => !v)} aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                            <i className={`bi ${verPassword ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true" />
+                        </button>
+                    </span>
+                </label>
+                {error && <p role="alert">{error}</p>}
+                <button type="submit" className="login-entrar" disabled={ingresando}>{ingresando ? 'Ingresando…' : 'Entrar'}</button>
+                <p className="login-alternativa">
+                    <Link to={terreno ? '/login' : '/gamma/login'}>
+                        <i className={`bi ${terreno ? 'bi-building' : 'bi-phone'}`} aria-hidden="true" /> {terreno ? 'Ir al acceso de oficina' : 'Soy técnico: ir al acceso de terreno'}
+                    </Link>
+                </p>
+            </form>
+            <p className="login-pie">Frío y Agroindustria SpA · SIGEF</p>
+        </div>
     );
 }

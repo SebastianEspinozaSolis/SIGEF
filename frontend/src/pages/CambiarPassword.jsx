@@ -1,3 +1,8 @@
+/*
+ * Cambio de contraseña personal: solicita la contraseña actual, la nueva y su confirmación.
+ * Envía la solicitud al backend y muestra su resultado; no permite cambiar contraseñas de otras personas.
+ */
+
 import { useState } from 'react';
 import { api } from '../api/cliente';
 
@@ -34,7 +39,7 @@ export default function CambiarPassword() {
     return (
         <section>
             <h2>Cambiar mi contraseña</h2>
-            <p>La nueva contraseña debe tener al menos 8 caracteres, una letra y un número, y no superar 72 bytes.</p>
+            <p>La nueva contraseña debe tener al menos 8 caracteres, una letra y un número.</p>
             <form onSubmit={enviar}>
                 <label>Contraseña actual
                     <input type="password" autoComplete="current-password" required maxLength={72}

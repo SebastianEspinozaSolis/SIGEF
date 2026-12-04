@@ -1,0 +1,71 @@
+/*
+ * Distribución de las pantallas del ERP (Alpha y Beta).
+ * La apariencia general (botones, tablas, campos, avisos) viene de src/Theme.css;
+ * aquí solo se ordenan los bloques propios de estas pantallas.
+ */
+
+.alpha { width: 100%; }
+.alpha label { display: flex; flex-direction: column; gap: .35rem; }
+.alpha small, .alpha .alpha-error { color: var(--sigef-error); }
+.alpha nav { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; margin: .75rem 0; }
+
+/* Encabezado de una pantalla: título a la izquierda y botón de acción principal a la derecha */
+.encabezado-pagina { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: 1rem; }
+.alpha .encabezado-pagina h1 { margin: 0; }
+.alpha .encabezado-pagina .boton-principal { margin: 0; }
+/* Un enlace con aspecto de botón principal mantiene el texto blanco (si no, toma el azul de los enlaces). */
+.alpha a.boton-principal, .alpha a.boton-principal:hover { color: #fff; text-decoration: none; }
+
+/* Grupo de campos de un formulario: tarjeta blanca con cuadrícula adaptable */
+.alpha-campos {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .25rem 1.25rem;
+    padding: 1.25rem 1.5rem; margin: 1rem 0;
+    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde);
+    border-radius: var(--sigef-radio); box-shadow: var(--sigef-sombra);
+}
+.alpha-campos .alpha-campos { padding: 0; margin: 0; border: 0; box-shadow: none; background: transparent; }
+.alpha-campos > legend { float: left; width: 100%; grid-column: 1 / -1; margin-bottom: .5rem; }
+.alpha-ejecutivos { grid-column: 1 / -1; }
+
+/* Barra de búsqueda y filtros */
+.alpha-filtros {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem 1rem;
+    padding: 1rem 1.25rem; margin: 1rem 0;
+    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio);
+}
+.alpha-filtros label { flex: 1 1 200px; margin-bottom: 0; }
+.alpha-filtros label:has(input[type="search"]) { flex-grow: 2; }
+
+/* Tablas con desplazamiento horizontal en pantallas pequeñas */
+.alpha-tabla { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.alpha-tabla table { min-width: 640px; }
+
+.alpha-critico { color: var(--sigef-error); font-weight: 700; }
+
+/* Alertas del inicio */
+.alpha-alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.alpha-alerta {
+    display: flex; flex-direction: column; min-width: 0; padding: 1.1rem 1.25rem;
+    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio);
+    box-shadow: var(--sigef-sombra);
+}
+.alpha-alerta:has(.alpha-alerta-pendiente) { border-top: 4px solid var(--sigef-error); }
+.alpha-alerta-encabezado { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .25rem; }
+.alpha-alerta h3 { margin: 0; }
+.alpha-alerta > p:first-of-type { color: var(--sigef-secundario); font-size: .9rem; }
+/* Etiqueta con el total: verde si no hay pendientes, roja si los hay */
+.alpha-alerta-contador {
+    flex-shrink: 0; padding: .25rem .7rem; border-radius: 999px;
+    background: var(--sigef-exito-suave); color: var(--sigef-exito);
+    font-size: .85rem; font-weight: 700; white-space: nowrap;
+}
+.alpha-alerta-contador.alpha-alerta-pendiente { background: var(--sigef-error-suave); color: var(--sigef-error); }
+.alpha-alerta ul { padding-left: 0; list-style: none; overflow-wrap: anywhere; max-height: 340px; overflow-y: auto; }
+.alpha-alerta li { padding: .6rem .75rem; margin-bottom: .5rem; background: var(--sigef-fondo); border-radius: .5rem; }
+.alpha-alerta li p { margin: .2rem 0 0; font-size: .88rem; color: var(--sigef-secundario); }
+/* Alerta sin pendientes: compacta y al final, para que destaquen las que requieren atención */
+.alpha-alerta-vacia { order: 1; padding-block: .9rem; box-shadow: none; }
+.alpha-alerta-ok { margin: .35rem 0 0; color: var(--sigef-exito); font-weight: 600; font-size: .92rem; }
+/* Título "Alertas" con el botón Actualizar a la derecha */
+.alpha-alertas-titulo { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin: 1.75rem 0 .85rem; }
+.alpha .alpha-alertas-titulo h2 { margin: 0; }

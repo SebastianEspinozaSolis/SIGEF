@@ -1,0 +1,18 @@
+/* Indicadores y gráficos de la pantalla Resumen. Usa los colores de src/Theme.css. */
+.resumen-tarjetas, .resumen-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; }
+.resumen-graficos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-top: 1rem; }
+.resumen-indicador, .resumen-grafico { min-width: 0; padding: 1.1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); box-shadow: var(--sigef-sombra); }
+.resumen-indicador { border-top: 4px solid var(--sigef-primario); }
+.resumen-indicador h3 { margin: 0; font-size: .85rem !important; text-transform: uppercase; letter-spacing: .05em; color: var(--sigef-secundario); }
+.resumen-indicador p:last-child { margin: 0; color: var(--sigef-secundario); font-size: .9rem; }
+.resumen-valor { font-size: 1.75rem; font-weight: 700; margin: .4rem 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; color: var(--sigef-texto); }
+.resumen-aviso { border-top-color: var(--sigef-error); background: #fffafa; }
+.resumen-aviso .resumen-valor { color: var(--sigef-error); }
+.resumen-grafico { margin: 0; }
+.resumen-grafico figcaption { font-weight: 700; margin-bottom: 1rem; color: var(--sigef-texto); line-height: 1.5; }
+.resumen-grafico-lienzo { width: 100%; min-width: 0; }
+.resumen-grafico-vacio { padding: 2rem 1rem; text-align: center; color: var(--sigef-secundario); background: var(--sigef-fondo); border-radius: .5rem; }
+.resumen-grafico-datos { margin-top: .75rem; border: 0 !important; border-top: 1px solid var(--sigef-borde) !important; border-radius: 0 !important; padding: .75rem 0 0 !important; }
+.resumen-grafico-datos table { box-shadow: none; font-size: .875rem; }
+.resumen-grafico-datos th[scope="row"] { font-weight: normal; }
+.resumen .alpha-filtros { align-items: end; }
