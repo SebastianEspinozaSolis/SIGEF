@@ -153,7 +153,7 @@ async function guardar(datos, idResponsable, idFicha) {
     } finally { client.release(); }
 }
 
-// El cierre usa los respaldos de terreno; no confunde entrega con consumo.
+// El cierre admite egresos directos de bodega y consumos Gamma con saldo vigente.
 async function comprobarCierre(client, obra) {
     if (!obra.id_tecnico) throw new ErrorHttp(409, 'La obra necesita un técnico asignado para finalizar');
     const r = await client.query(`WITH egresos AS (
@@ -186,7 +186,7 @@ async function comprobarCierre(client, obra) {
     if (respaldo.datos_invalidos) throw new ErrorHttp(409, 'Revisa las horas y los egresos que respaldan los materiales utilizados antes de finalizar');
     if (obra.sin_materiales) {
         if (respaldo.materiales_entregados > 0 || respaldo.consumos_registrados > 0) throw new ErrorHttp(409, 'La obra está marcada sin materiales, pero tiene egresos vigentes. Revisa esa declaración antes de finalizar');
-    } else if (!respaldo.consumos_registrados) {
+    } else if (!respaldo.materiales_entregados && !respaldo.consumos_registrados) {
         throw new ErrorHttp(409, 'Registra los materiales utilizados con su egreso valorizado, o confirma que la obra no utilizó materiales');
     }
 }
