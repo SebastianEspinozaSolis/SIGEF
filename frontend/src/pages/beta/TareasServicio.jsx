@@ -21,11 +21,15 @@ export default function TareasServicio() {
     const [activo, setActivo] = useState('');
     if (activo) filtros.set('activo',activo);
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/tareas-servicio?${filtros}`);
-    return <section className="alpha"><h1>Tareas de servicio{categoria && nombre ? `: ${nombre}` : ''}</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/presupuestos">Presupuestos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+    return <section className="alpha">
+        {/* Se llega desde una categoría, por eso se ofrece volver a ella. */}
+        <Link to="/beta/categorias-servicio"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a categorías de servicio</Link>
+        <header className="encabezado-pagina">
+            <h1>Tareas de servicio{categoria && nombre ? `: ${nombre}` : ''}</h1>
+            <Link to={`/beta/tareas-servicio/nuevo${contexto}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva tarea</Link>
+        </header>
         <h2>Registros</h2><div className="alpha-filtros">
             <label>Buscar tarea <input type="search" maxLength={150} value={q} onChange={e => buscar(e.target.value)} /></label>
-            <button type="button" style={{ alignSelf: 'flex-end' }} onClick={() => navigate(`/beta/tareas-servicio/nuevo${contexto}`)}>Nueva tarea</button>
             <label>Estado <select value={activo} onChange={e => { setActivo(e.target.value); setPagina(1); }}><option value="">Todos</option><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
         </div>
         {error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
