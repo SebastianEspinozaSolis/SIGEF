@@ -224,6 +224,8 @@ export default function PortalGamma() {
     const { usuario, logout } = useAuth();
     const ubicacion = useLocation();
     const inicio = ['/gamma','/gamma/'].includes(ubicacion.pathname);
+    // El presupuesto nace de una obra; el regreso conserva ese contexto incluso al recargar.
+    const obraPresupuesto = ubicacion.pathname.match(/^\/gamma\/obras\/(\d+)\/presupuesto\/?$/)?.[1];
     const usuarioId = usuario.id_usuario;
     const [snapshot, setSnapshot] = useState(null);
     const [operaciones, setOperaciones] = useState([]);
@@ -274,7 +276,7 @@ export default function PortalGamma() {
     const pendientes = envios.filter(item => item.versiones.some(v=>v.estado==='pendiente')).length;
     return <main className="gamma">
         <header><Link to="/gamma" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
-        {!inicio && <Link className="gamma-volver" to="/gamma">Volver al inicio</Link>}
+        {!inicio && <Link className="gamma-volver" to={obraPresupuesto ? `/gamma/obras/${obraPresupuesto}` : '/gamma'}>{obraPresupuesto ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
         {error && <p role="alert">{error}</p>}{mensaje && rutaMensaje === ubicacion.pathname && <p role="status">{mensaje}</p>}
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
