@@ -15,9 +15,10 @@ export default function Presupuestos() {
     const [estado, setEstado] = useState('');
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(estado)}`);
     return <section className="alpha">
-        <h1>Presupuestos</h1>
-        <p><Link to="/beta/categorias-servicio">Categorías de servicio y tareas</Link></p>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/presupuestos/nuevo">Nuevo presupuesto</Link> · <Link to="/beta/obras">Obras</Link></p>
+        <header className="encabezado-pagina">
+            <h1>Presupuestos</h1>
+            <Link to="/beta/presupuestos/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nuevo presupuesto</Link>
+        </header>
         <h2>Registros</h2>
         <div className="alpha-filtros"><label>Buscar cliente o presupuesto <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
         <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}>
