@@ -19,6 +19,8 @@ const alertas = [
     { tipo: 'presupuestos-pendientes', titulo: 'Presupuestos pendientes de aprobación', descripcion: 'Presupuestos pendientes de revisión y decisión.' },
 ];
 
+const MENSAJE_ERROR = 'No se pudo cargar esta información. Intenta de nuevo en un momento.';
+
 export default function AlertasInicio({ rol }) {
     if (![ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.BODEGA, ROLES.SUPERVISOR].includes(rol)) return null;
     const visibles = alertas.filter(a => ['obras-por-cerrar', 'presupuestos-pendientes'].includes(a.tipo)
@@ -39,7 +41,8 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
         let vigente = true;
         api(`/api/alertas/${tipo}?${new URLSearchParams({ pagina })}`)
             .then(datos => { if (vigente) setResultado({ clave, datos }); })
-            .catch(error => { if (vigente) setResultado({ clave, error: error.message }); });
+            // Un fallo del servidor o de la red se explica en palabras simples; el detalle queda en la consola del backend.
+            .catch(error => { if (vigente) setResultado({ clave, error: !error.status || error.status >= 500 ? MENSAJE_ERROR : error.message }); });
         return () => { vigente = false; };
     }, [tipo, pagina, version, clave]);
     const vigente = resultado?.clave === clave;
