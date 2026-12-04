@@ -35,19 +35,6 @@
 
 .alpha-critico { color: var(--sigef-error); font-weight: 700; }
 
-/* Tarjetas del menú principal */
-.alpha nav.alpha-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1rem; margin: 0; }
-.alpha-menu a, .alpha-menu-pendiente {
-    display: flex; flex-direction: column; gap: .3rem; padding: 1.25rem;
-    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: .9rem;
-    box-shadow: var(--sigef-sombra); color: var(--sigef-texto) !important; text-decoration: none !important;
-    transition: transform .15s, box-shadow .15s, border-color .15s;
-}
-.alpha-menu a strong { font-size: 1.05rem; }
-.alpha-menu a span:last-child, .alpha-menu-pendiente span:last-child { color: var(--sigef-secundario); font-size: .9rem; font-weight: 400; }
-.alpha-menu a:hover, .alpha-menu a:focus-visible { transform: translateY(-2px); border-color: var(--sigef-primario); box-shadow: 0 8px 24px rgb(16 40 70 / 12%); }
-.alpha-menu-pendiente { border-style: dashed; box-shadow: none; opacity: .75; }
-
 /* Alertas del inicio */
 .alpha-alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
 .alpha-alerta {
