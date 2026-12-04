@@ -54,7 +54,8 @@ export default function FormularioMovimiento({tipo,unidad,idArticulo,onConfirmad
         {pendiente&&<p role="status">Hay una confirmación pendiente de respuesta. Reinténtala antes de registrar otra.</p>}
         <fieldset disabled={guardando||Boolean(pendiente)} className="alpha-campos">
             {tipo==='MERMA'&&<label><span><input type="checkbox" checked={asociarObra} onChange={e=>{setAsociarObra(e.target.checked);setObra(null);}} /> Asociar a una obra (opcional)</span></label>}
-            {(tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&<SelectorPaginado ruta="/api/articulos/obras" campoId="id_obra" etiqueta="Obra asociada" valor={obra?.id_obra ?? ''} opcionActual={obra} alCambiar={(_id, registro) => setObra(registro)}
+            {(tipo==='EGRESO'||(tipo==='MERMA'&&asociarObra))&&<SelectorPaginado ruta={tipo==='EGRESO'?'/api/articulos/obras?para_egreso=true':'/api/articulos/obras'} campoId="id_obra" etiqueta="Obra asociada" valor={obra?.id_obra ?? ''} opcionActual={obra} alCambiar={(_id, registro) => setObra(registro)}
+                vacio={tipo==='EGRESO'?'No hay obras en proceso que permitan materiales.':'No hay coincidencias.'}
                 nombre={o=>`${o.nombre_obra} — ${o.cliente}`} />}
             {tipo==='EGRESO' && obra?.sin_materiales && <p role="alert">La obra está declarada sin materiales. El supervisor debe modificar esa declaración antes de registrar un egreso.</p>}
             {necesitaReceptor&&<SelectorPaginado ruta="/api/movimientos/receptores?tecnico=true" campoId="id_usuario" etiqueta="Técnico responsable"

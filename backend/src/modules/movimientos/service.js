@@ -198,8 +198,8 @@ async function registrar(idArticulo, datos, responsable) {
             if (solicitud.tipo_movimiento==='EGRESO' && obra.rows[0].sin_materiales) throw new ErrorHttp(409,'La obra está declarada sin materiales. Solicita al supervisor que actualice esa declaración antes de registrar un egreso');
             tecnicoObra=obra.rows[0].id_tecnico;
             await comprobarObraNoFacturada(client,obraAfectada);
-            if (solicitud.tipo_movimiento==='EGRESO' && ['Cancelada','Finalizada'].includes(obra.rows[0].estado)) {
-                throw new ErrorHttp(409,'No se pueden registrar egresos ni consumos nuevos en una obra cancelada o finalizada');
+            if (solicitud.tipo_movimiento==='EGRESO' && obra.rows[0].estado !== 'En proceso') {
+                throw new ErrorHttp(409,'La obra debe estar En proceso para registrar un egreso');
             }
         }
         const r=await client.query('SELECT * FROM articulo WHERE id_articulo=$1 FOR UPDATE',[id]);
