@@ -109,11 +109,11 @@ export default function Resumen() {
                 <Indicador titulo="Obras en proceso" valor={i.obras_en_proceso} detalle="Obras que actualmente están En proceso." />
             </div>
 
-            <nav aria-label="Gestión financiera"><Link to="/alpha/facturas-por-pagar">Facturas por pagar</Link>{' ? '}<Link to="/beta/facturas-clientes">Facturas de clientes</Link>{' ? '}<Link to="/beta/obras">Revisar obras</Link></nav>
+            <nav aria-label="Gestión financiera"><Link to="/alpha/facturas-por-pagar">Facturas por pagar</Link>{' \u00b7 '}<Link to="/beta/facturas-clientes">Facturas de clientes</Link>{' \u00b7 '}<Link to="/beta/obras">Revisar obras</Link></nav>
             <h2>Facturas de clientes por cobrar</h2><p>Hasta 10 facturas con saldo positivo, ordenadas por vencimiento. Datos al actualizar.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Cliente</th><th>Folio</th><th>Vencimiento</th><th>Saldo (CLP)</th><th>Acciones</th></tr></thead>
                 <tbody>{(datos.cobros_pendientes || []).map(d=><tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0,10)}</td><td>{clp(d.saldo)}</td>
-                    <td><Link to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' ? '}<Link to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
+                    <td><Link to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' \u00b7 '}<Link to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
             {!datos.cobros_pendientes?.length && <p>No hay facturas de clientes con saldo pendiente.</p>}
             <h2>Gráficos de la copia guardada</h2>
             <div className="resumen-graficos">
