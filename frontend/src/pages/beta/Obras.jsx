@@ -13,8 +13,11 @@ export default function Obras() {
     const navigate = useNavigate();
     const [estado, setEstado] = useState('');
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}`);
-    return <section className="alpha"><h1>Obras</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/obras/nuevo">Nueva obra</Link> · <Link to="/beta/presupuestos">Presupuestos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+    return <section className="alpha">
+        <header className="encabezado-pagina">
+            <h1>Obras</h1>
+            <Link to="/beta/obras/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva obra</Link>
+        </header>
         <h2>Registros</h2>
         <div className="alpha-filtros"><label>Buscar obra o cliente <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
         <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}><option value="">Todos</option>
