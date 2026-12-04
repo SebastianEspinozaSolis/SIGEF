@@ -16,6 +16,7 @@ import NoEncontrada from './pages/NoEncontrada';
 // Se descargan al visitar una ruta permitida, sin cargar todos los módulos al iniciar.
 const EntregasTecnicos = lazy(() => import('./pages/alpha/EntregasTecnicos'));
 const RecepcionesCompra = lazy(() => import('./pages/alpha/RecepcionesCompra'));
+const FacturasPorPagar = lazy(() => import('./pages/alpha/FacturasPorPagar'));
 const DocumentosProveedor = lazy(() => import('./pages/alpha/DocumentosProveedor'));
 const PagosDocumento = lazy(() => import('./pages/alpha/PagosDocumento'));
 const EditorDocumentoProveedor = lazy(() => import('./pages/alpha/EditorDocumentoProveedor'));
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="/alpha/clientes/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorFicha key="clientes-nuevo" tipo="clientes" /></RutaProtegida>} />
         <Route path="/alpha/clientes/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorFicha key="clientes-:id/editar" tipo="clientes" /></RutaProtegida>} />
         <Route path="/alpha/proveedores" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><ListadoFichas key="proveedores" tipo="proveedores" /></RutaProtegida>} />
+        <Route path="/alpha/facturas-por-pagar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><FacturasPorPagar /></RutaProtegida>} />
         <Route path="/alpha/proveedores/:proveedor/documentos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><DocumentosProveedor /></RutaProtegida>} />
         <Route path="/alpha/proveedores/:proveedor/documentos/:id/pagos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><PagosDocumento /></RutaProtegida>} />
         <Route path="/alpha/proveedores/:proveedor/documentos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><EditorDocumentoProveedor /></RutaProtegida>} />

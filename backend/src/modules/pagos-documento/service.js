@@ -3,10 +3,35 @@ const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { idPositivo, texto, comprobarErrores, filtrosListado } = require('../../utils/catalogos');
 const { escalar, decimal } = require('../../utils/decimales');
-const { resumirPago, documentosGuiasSql, totalNotasCreditoSql } = require('../../utils/pagos');
+const { resumirPago, documentosGuiasSql, totalNotasCreditoSql, totalDocumentoSql } = require('../../utils/pagos');
 const { calcular } = require('../../utils/importesDocumento');
 const { registrarAuditoria } = require('../auditoria/service');
 const { obtenerCon: obtenerFacturaCliente } = require('../facturas-cliente/service');
+
+// Una sola bandeja de deuda de proveedores, con los mismos importes que el registro de pagos.
+async function listarPorPagar(filtros = {}) {
+    const {pagina,limite,patron,offset} = filtrosListado(filtros);
+    const estado = filtros.estado || 'todas';
+    if (!['todas','vencidas','por_vencer','parciales'].includes(estado)) throw new ErrorHttp(400,'Estado de pago invalido');
+    const base = `WITH importes AS (
+        SELECT d.id_documento,d.id_proveedor,d.folio,d.fecha_vencimiento,p.razon_social,
+            ${totalDocumentoSql} AS total,${totalNotasCreditoSql} AS total_notas_credito,
+            COALESCE((SELECT SUM(a.monto) FROM pago_documento a WHERE a.id_documento=d.id_documento),0) AS total_pagado
+        FROM documento_tributario d JOIN proveedor p USING(id_proveedor)
+        WHERE d.tipo_documento='factura' AND d.id_proveedor IS NOT NULL
+            AND (p.razon_social ILIKE $1 OR d.folio ILIKE $1)
+    ), saldos AS (
+        SELECT *,total-total_notas_credito-total_pagado AS saldo_pendiente,
+            fecha_vencimiento < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Santiago')::date AS vencida
+        FROM importes
+    )`;
+    const where = `WHERE saldo_pendiente>0 AND ($2='todas' OR ($2='vencidas' AND vencida)
+        OR ($2='por_vencer' AND NOT vencida) OR ($2='parciales' AND (total_pagado>0 OR total_notas_credito>0)))`;
+    const total = await pool.query(`${base} SELECT COUNT(*) AS total FROM saldos ${where}`,[patron,estado]);
+    const r = await pool.query(`${base} SELECT * FROM saldos ${where}
+        ORDER BY vencida DESC,fecha_vencimiento ASC,id_documento ASC LIMIT $3 OFFSET $4`,[patron,estado,limite,offset]);
+    return {registros:r.rows,total:Number(total.rows[0].total),pagina,limite};
+}
 
 async function obtenerCon(conexion, id) {
     const r = await conexion.query(`SELECT d.*, ${totalNotasCreditoSql} AS total_notas_credito, ${documentosGuiasSql} AS documentos_guias,
@@ -86,4 +111,4 @@ async function registrar(idDocumento, datos, responsable) {
     } finally { client.release(); }
 }
 
-module.exports = { listar, registrar };
+module.exports = { listarPorPagar, listar, registrar };

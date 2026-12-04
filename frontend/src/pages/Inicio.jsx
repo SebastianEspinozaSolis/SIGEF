@@ -53,6 +53,7 @@ export default function Inicio() {
                     <Link to="/alpha/clientes">Clientes</Link>
                     <Link to="/beta/facturas-clientes">Facturas de clientes</Link>
                     <Link to="/alpha/proveedores">Proveedores</Link>
+                    <Link to="/alpha/facturas-por-pagar">Facturas por pagar</Link>
                 </>}
                 {[ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.SUPERVISOR].includes(usuario.rol) && <Link to="/beta/categorias-servicio">{usuario.rol === ROLES.SUPERVISOR ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link>}
             </nav>

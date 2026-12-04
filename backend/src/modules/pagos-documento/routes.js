@@ -5,6 +5,11 @@ const servicio = require('./service');
 
 router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.ADMINISTRACION));
 
+// GET /api/pagos-documento/por-pagar: facturas de proveedores con deuda vigente.
+router.get('/por-pagar', async (req, res) => {
+    res.json(await servicio.listarPorPagar(req.query));
+});
+
 // GET /api/pagos-documento/:id: historial y saldo calculado del documento.
 router.get('/:id', async (req, res) => {
     res.json(await servicio.listar(req.params.id, req.query));

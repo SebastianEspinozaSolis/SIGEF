@@ -6,7 +6,7 @@
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import Paginacion from '../../components/Paginacion';
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useLocation } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import useListado from '../../hooks/useListado';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -14,6 +14,7 @@ import './alpha.css';
 
 export default function PagosDocumento({ cliente = false }) {
     const { proveedor, id } = useParams();
+    const desdeFacturasPorPagar = useLocation().state?.desdeFacturasPorPagar === true;
     const { datos, error, cargando, recargar, pagina, setPagina } = useListado(`/api/pagos-documento/${id}`);
     const [monto, setMonto] = useState('');
     const [fecha, setFecha] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date()));
@@ -22,7 +23,7 @@ export default function PagosDocumento({ cliente = false }) {
     const [fallo, setFallo] = useState(null);
     const [mensaje, setMensaje] = useState('');
     const confirmacion = useRef(null);
-    const volver = cliente ? `/beta/facturas-clientes/${id}` : `/alpha/proveedores/${proveedor}/documentos`;
+    const volver = desdeFacturasPorPagar && !cliente ? '/alpha/facturas-por-pagar' : cliente ? `/beta/facturas-clientes/${id}` : `/alpha/proveedores/${proveedor}/documentos`;
     async function guardar(e) {
         e.preventDefault();
         if (!window.confirm(`¿Registrar un pago de ${pesos(monto)} CLP? Comprueba el monto antes de confirmar.`)) return;
@@ -37,7 +38,7 @@ export default function PagosDocumento({ cliente = false }) {
         finally { setGuardando(false); }
     }
     if (error) return <section className="alpha"><ErrorCarga error={error} noEncontrado="Documento no encontrado" volver={volver} reintentar={recargar} /></section>;
-    return <section className="alpha"><Link to={volver}>Volver al documento</Link><h1>{cliente?'Pagos recibidos del cliente':'Pagos del documento'}</h1>
+    return <section className="alpha"><Link to={volver}>{desdeFacturasPorPagar && !cliente ? 'Volver a facturas por pagar' : 'Volver al documento'}</Link><h1>{cliente?'Pagos recibidos del cliente':'Pagos del documento'}</h1>
         {cargando ? <p role="status">Cargando…</p> : datos && <>
             <h2>{datos.documento.folio}</h2>
             <p>Total: {pesos(datos.documento.total)} CLP · Pagado: {pesos(datos.documento.total_pagado)} CLP · Saldo pendiente: {datos.documento.saldo_pendiente == null ? 'No aplica' : pesos(datos.documento.saldo_pendiente)} CLP</p>
