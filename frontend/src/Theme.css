@@ -1,0 +1,364 @@
+/*
+ * Tema visual del ERP (SIGEF).
+ * Da estilo a los elementos HTML que ya usan las pantallas (botones, tablas, formularios, avisos),
+ * por eso no es necesario agregar clases en cada página.
+ * Las pantallas de terreno (Gamma) mantienen su propia hoja: gamma.css.
+ *
+ * Para cambiar colores basta con modificar las variables de :root.
+ */
+
+:root {
+    --sigef-primario: #1d5f97;
+    --sigef-primario-oscuro: #134670;
+    --sigef-primario-suave: #e6f0f9;
+    --sigef-acento: #11a3c4;
+    --sigef-fondo: #f3f6fa;
+    --sigef-superficie: #ffffff;
+    --sigef-texto: #1b2a3a;
+    --sigef-secundario: #5b6b7d;
+    --sigef-borde: #d9e1ea;
+    --sigef-borde-fuerte: #b6c3d1;
+    --sigef-exito: #18794e;
+    --sigef-exito-suave: #e7f6ee;
+    --sigef-error: #b42318;
+    --sigef-error-suave: #fdecea;
+    --sigef-aviso: #b54708;
+    --sigef-radio: .65rem;
+    --sigef-sombra: 0 1px 2px rgb(16 40 70 / 6%), 0 4px 14px rgb(16 40 70 / 6%);
+    --sigef-lateral: 260px;
+}
+
+body {
+    background: var(--sigef-fondo);
+    color: var(--sigef-texto);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 1rem;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   Estructura: menú lateral + cabecera + contenido
+   ============================================================ */
+
+.erp { min-height: 100vh; }
+
+.erp-lateral {
+    position: fixed; inset: 0 auto 0 0; z-index: 1040;
+    width: var(--sigef-lateral);
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #123f66 0%, #0f3354 100%);
+    color: #dbe7f3;
+    overflow-y: auto;
+    transition: transform .2s ease;
+}
+.erp-marca { display: block; margin: 1rem; padding: .6rem; background: #fff; border-radius: var(--sigef-radio); text-align: center; }
+.erp-marca img { height: 52px; max-width: 100%; object-fit: contain; }
+
+.erp-nav { flex: 1; padding: 0 .75rem; }
+.erp-nav-grupo { margin-top: 1rem; }
+.erp-nav-titulo {
+    margin: 0 0 .3rem; padding: 0 .75rem;
+    font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #8fb0cf;
+}
+.erp-nav-enlace {
+    display: flex; align-items: center; gap: .75rem; width: 100%;
+    padding: .62rem .75rem; margin-bottom: 2px;
+    border: 0; border-radius: .5rem; background: transparent;
+    color: #dbe7f3; font: inherit; font-size: .95rem; text-align: left; text-decoration: none;
+    cursor: pointer;
+}
+.erp-nav-enlace i { font-size: 1.1rem; width: 1.25rem; text-align: center; opacity: .9; }
+.erp-nav-enlace:hover { background: rgb(255 255 255 / 9%); color: #fff; }
+.erp-nav-enlace.active { background: #fff; color: var(--sigef-primario-oscuro); font-weight: 600; }
+.erp-nav-enlace:focus-visible { outline: 3px solid var(--sigef-acento); outline-offset: 1px; }
+.erp-lateral-pie { padding: .75rem; border-top: 1px solid rgb(255 255 255 / 12%); }
+.erp-salir:hover { background: rgb(255 120 120 / 18%); }
+
+.erp-velo { display: none; }
+
+.erp-cuerpo { margin-left: var(--sigef-lateral); min-height: 100vh; display: flex; flex-direction: column; }
+
+.erp-encabezado {
+    position: sticky; top: 0; z-index: 1020;
+    display: flex; align-items: center; gap: 1rem;
+    min-height: 64px; padding: .5rem 1.5rem;
+    background: rgb(255 255 255 / 92%); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--sigef-borde);
+}
+.erp-boton-menu, .erp-marca-movil { display: none; }
+.erp-usuario { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
+.erp-avatar {
+    display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0;
+    border-radius: 50%; background: var(--sigef-primario-suave); color: var(--sigef-primario);
+    font-weight: 700; font-size: .95rem;
+}
+.erp-usuario-datos { display: flex; flex-direction: column; line-height: 1.2; }
+.erp-usuario-datos small { color: var(--sigef-secundario); }
+.erp-salir-cabecera {
+    margin-left: .5rem; padding: .45rem .8rem;
+    border: 1px solid var(--sigef-borde); border-radius: .5rem; background: #fff;
+    color: var(--sigef-secundario); font: inherit; cursor: pointer;
+}
+.erp-salir-cabecera:hover { color: var(--sigef-error); border-color: var(--sigef-error); background: var(--sigef-error-suave); }
+
+.erp-contenido { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 1.75rem 2rem 3rem; }
+.erp-cargando { margin: 2rem 0; }
+
+@media (max-width: 991px) {
+    .erp-lateral { transform: translateX(-100%); box-shadow: none; }
+    .erp-menu-abierto .erp-lateral { transform: none; box-shadow: 0 0 40px rgb(0 0 0 / 30%); }
+    .erp-menu-abierto .erp-velo {
+        display: block; position: fixed; inset: 0; z-index: 1030;
+        border: 0; padding: 0; background: rgb(10 25 40 / 45%);
+    }
+    .erp-cuerpo { margin-left: 0; }
+    .erp-encabezado { padding: .5rem 1rem; }
+    .erp-boton-menu {
+        display: inline-flex; align-items: center; gap: .4rem;
+        padding: .5rem .8rem; border: 1px solid var(--sigef-borde); border-radius: .5rem;
+        background: #fff; color: var(--sigef-texto); font: inherit; font-weight: 600;
+    }
+    .erp-boton-menu i { font-size: 1.25rem; }
+    .erp-marca-movil { display: block; }
+    .erp-marca-movil img { height: 38px; max-width: 120px; object-fit: contain; }
+    .erp-contenido { padding: 1.25rem 1rem 2.5rem; }
+}
+@media (max-width: 600px) {
+    .erp-usuario-datos, .erp-salir-cabecera span { display: none; }
+}
+
+/* ============================================================
+   Contenido de las pantallas (todo lo que aparece dentro de <main>)
+   ============================================================ */
+
+.erp-contenido h1 { font-size: 1.75rem; font-weight: 700; margin: .25rem 0 1rem; color: var(--sigef-texto); letter-spacing: -.01em; }
+.erp-contenido h2 { font-size: 1.3rem; font-weight: 650; margin: 1.75rem 0 .85rem; color: var(--sigef-texto); }
+.erp-contenido h3 { font-size: 1.08rem; font-weight: 650; }
+.erp-contenido p { line-height: 1.55; }
+
+.erp-contenido a { color: var(--sigef-primario); font-weight: 500; text-decoration: none; }
+.erp-contenido a:hover { color: var(--sigef-primario-oscuro); text-decoration: underline; text-underline-offset: .2em; }
+.erp-contenido :focus-visible { outline: 3px solid rgb(17 163 196 / 55%); outline-offset: 2px; }
+
+/* ---------- Botones ----------
+   Por defecto: botón secundario (blanco con borde).
+   Los botones que envían un formulario (type="submit" o sin type) son el botón principal (azul). */
+.erp-contenido button,
+.erp-contenido .boton,
+.boton-principal {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    min-height: 40px; padding: .5rem 1rem; margin: .2rem .3rem .2rem 0;
+    border: 1px solid var(--sigef-borde-fuerte); border-radius: .5rem;
+    background: var(--sigef-superficie); color: var(--sigef-texto);
+    font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.2;
+    cursor: pointer; vertical-align: middle;
+    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.erp-contenido button:hover:enabled { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); color: var(--sigef-primario-oscuro); }
+.erp-contenido button:active:enabled { transform: translateY(1px); }
+.erp-contenido button:disabled { opacity: .55; cursor: not-allowed; }
+
+.erp-contenido form button:not([type="button"]):not([type="reset"]),
+.erp-contenido button[type="submit"],
+.boton-principal {
+    background: var(--sigef-primario); border-color: var(--sigef-primario); color: #fff;
+    box-shadow: 0 1px 2px rgb(29 95 151 / 25%);
+}
+.erp-contenido form button:not([type="button"]):not([type="reset"]):hover:enabled,
+.erp-contenido button[type="submit"]:hover:enabled,
+.boton-principal:hover { background: var(--sigef-primario-oscuro); border-color: var(--sigef-primario-oscuro); color: #fff; text-decoration: none; }
+
+/* Botones dentro de tablas: más compactos */
+.erp-contenido td button { min-height: 34px; padding: .3rem .7rem; font-size: .875rem; }
+
+/* Barras de opciones de una pantalla: los enlaces se ven como botones */
+.erp-contenido section > nav:not(.alpha-menu) a,
+.erp-contenido .alpha > nav:not(.alpha-menu) a {
+    display: inline-flex; align-items: center; min-height: 40px; padding: .5rem 1rem; margin: .2rem .3rem .2rem 0;
+    border: 1px solid var(--sigef-borde-fuerte); border-radius: .5rem; background: var(--sigef-superficie);
+    font-weight: 600; font-size: .95rem;
+}
+.erp-contenido section > nav:not(.alpha-menu) a:hover,
+.erp-contenido .alpha > nav:not(.alpha-menu) a:hover { background: var(--sigef-primario-suave); text-decoration: none; }
+
+/* ---------- Formularios ---------- */
+.erp-contenido form { max-width: 100%; }
+.erp-contenido label {
+    display: flex; flex-direction: column; gap: .35rem;
+    margin-bottom: .9rem; font-weight: 600; font-size: .92rem; color: var(--sigef-texto);
+}
+.erp-contenido input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.erp-contenido select,
+.erp-contenido textarea {
+    width: 100%; min-height: 42px; padding: .5rem .75rem;
+    border: 1px solid var(--sigef-borde-fuerte); border-radius: .5rem;
+    background: var(--sigef-superficie); color: var(--sigef-texto);
+    font: inherit; font-weight: 400; font-size: .97rem;
+    transition: border-color .15s, box-shadow .15s;
+}
+.erp-contenido textarea { min-height: 90px; resize: vertical; }
+.erp-contenido input:focus, .erp-contenido select:focus, .erp-contenido textarea:focus {
+    outline: none; border-color: var(--sigef-primario); box-shadow: 0 0 0 3px rgb(29 95 151 / 18%);
+}
+.erp-contenido input:disabled, .erp-contenido select:disabled, .erp-contenido textarea:disabled {
+    background: #eef2f6; color: var(--sigef-secundario); cursor: not-allowed;
+}
+.erp-contenido input[type="checkbox"], .erp-contenido input[type="radio"] {
+    width: 1.15rem; height: 1.15rem; accent-color: var(--sigef-primario); cursor: pointer;
+}
+.erp-contenido label:has(> input[type="checkbox"]), .erp-contenido label:has(> input[type="radio"]) {
+    flex-direction: row; align-items: center; gap: .55rem; font-weight: 500; cursor: pointer;
+}
+.erp-contenido input[type="number"] { font-variant-numeric: tabular-nums; }
+
+.erp-contenido fieldset { min-width: 0; }
+.erp-contenido legend { font-size: 1.05rem; font-weight: 650; padding: 0 .3rem; }
+
+/* Mensajes de error de un campo */
+.erp-contenido label small, .erp-contenido small[id] { color: var(--sigef-error); font-weight: 500; }
+
+/* Formularios sueltos (sin cuadrícula) dentro de una sección: aspecto de tarjeta */
+.erp-contenido section > form:not(:has(.alpha-campos)):not(:has(table)) {
+    max-width: 560px; padding: 1.5rem;
+    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde);
+    border-radius: var(--sigef-radio); box-shadow: var(--sigef-sombra);
+}
+
+/* ---------- Tablas ---------- */
+.erp-contenido table {
+    width: 100%; margin: 1rem 0; border-collapse: separate; border-spacing: 0;
+    background: var(--sigef-superficie);
+    border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio);
+    box-shadow: var(--sigef-sombra); overflow: hidden;
+    font-size: .94rem;
+}
+.erp-contenido caption {
+    caption-side: top; padding: 0 0 .5rem; color: var(--sigef-secundario);
+    font-size: .85rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+}
+.erp-contenido th, .erp-contenido td { padding: .75rem .9rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--sigef-borde); }
+.erp-contenido thead th {
+    background: #f6f8fb; color: var(--sigef-secundario);
+    font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+}
+.erp-contenido tbody tr:last-child > * { border-bottom: 0; }
+.erp-contenido tbody tr:hover > td { background: #f8fbfe; }
+.erp-contenido tfoot td, .erp-contenido tfoot th { background: #f6f8fb; font-weight: 700; }
+.erp-contenido td p { margin: .25rem 0 0; }
+.erp-contenido table table { box-shadow: none; margin: .5rem 0; }
+
+/* ---------- Avisos de estado ----------
+   role="alert": error · role="status": información o confirmación */
+.erp-contenido [role="alert"]:not(:empty) {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
+    padding: .8rem 1rem; margin: 1rem 0;
+    background: var(--sigef-error-suave); color: var(--sigef-error);
+    border: 1px solid #f5c2bd; border-left: 4px solid var(--sigef-error); border-radius: .5rem;
+    font-weight: 500;
+}
+.erp-contenido [role="alert"]:not(:empty)::before { content: "\F332"; font-family: "bootstrap-icons"; font-size: 1.1rem; }
+.erp-contenido [role="alert"] button { margin-left: auto; }
+
+.erp-contenido p[role="status"]:not(:empty) {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .8rem 1rem; margin: 1rem 0;
+    background: var(--sigef-primario-suave); color: var(--sigef-primario-oscuro);
+    border-left: 4px solid var(--sigef-primario); border-radius: .5rem;
+    font-weight: 500;
+}
+.erp-contenido p[role="status"]:not(:empty)::before { content: "\F430"; font-family: "bootstrap-icons"; }
+
+/* ---------- Paginación y barras con botones ---------- */
+.erp-contenido nav[aria-label*="aginación"], .erp-contenido nav[aria-label^="Páginas"] {
+    display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 1rem 0;
+}
+.erp-contenido nav[aria-label*="aginación"] span, .erp-contenido nav[aria-label^="Páginas"] span { color: var(--sigef-secundario); font-weight: 600; padding: 0 .5rem; }
+
+/* ---------- Otros elementos ---------- */
+.erp-contenido details {
+    margin: 1rem 0; padding: .75rem 1rem;
+    background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio);
+}
+.erp-contenido summary { cursor: pointer; font-weight: 600; color: var(--sigef-primario); }
+.erp-contenido dl dt { color: var(--sigef-secundario); font-size: .85rem; font-weight: 600; }
+.erp-contenido dl dd { font-weight: 500; }
+.erp-contenido hr { border-color: var(--sigef-borde); opacity: 1; }
+
+/* Página no encontrada */
+.no-encontrada { max-width: 520px; margin: 4rem auto; padding: 2.5rem 2rem; text-align: center; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: 1rem; box-shadow: var(--sigef-sombra); }
+.no-encontrada > i { font-size: 3rem; color: var(--sigef-primario); }
+.no-encontrada .boton-principal { margin-top: 1rem; text-decoration: none; }
+
+/* ============================================================
+   Inicio
+   ============================================================ */
+.inicio-bienvenida {
+    padding: 1.75rem 2rem; margin-bottom: 1.5rem;
+    background: linear-gradient(120deg, var(--sigef-primario) 0%, #1580a8 100%);
+    color: #fff; border-radius: 1rem; box-shadow: var(--sigef-sombra);
+}
+.erp-contenido .inicio-bienvenida h1 { color: #fff; margin: 0 0 .35rem; }
+.inicio-bienvenida p { margin: 0; opacity: .92; }
+.erp-contenido .inicio-fecha { text-transform: capitalize; font-size: .9rem; margin-bottom: .25rem; opacity: .8; }
+.inicio-seccion h2 { font-size: .85rem !important; text-transform: uppercase; letter-spacing: .08em; color: var(--sigef-secundario) !important; margin: 1.5rem 0 .6rem !important; }
+.inicio-icono {
+    display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: .35rem;
+    border-radius: .75rem; background: var(--sigef-primario-suave); color: var(--sigef-primario); font-size: 1.4rem;
+}
+
+/* ============================================================
+   Login
+   ============================================================ */
+.login {
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.5rem;
+    background: radial-gradient(circle at 20% 10%, #2a7bbf 0%, transparent 45%),
+                radial-gradient(circle at 85% 90%, #13a3c4 0%, transparent 40%),
+                #0f3354;
+}
+.login-tarjeta {
+    width: 100%; max-width: 420px; padding: 2.25rem 2rem;
+    background: #fff; border-radius: 1.1rem; box-shadow: 0 20px 50px rgb(0 0 0 / 30%);
+}
+.login-logo { display: block; height: 70px; max-width: 100%; margin: 0 auto 1.25rem; object-fit: contain; }
+.login-tarjeta h1 { font-size: 1.5rem; font-weight: 700; text-align: center; margin: 0 0 .25rem; }
+.login-ayuda { text-align: center; color: var(--sigef-secundario); margin-bottom: 1.5rem; }
+.login-tarjeta label { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1rem; font-weight: 600; font-size: .92rem; }
+.login-tarjeta input {
+    width: 100%; min-height: 48px; padding: .6rem .85rem;
+    border: 1px solid var(--sigef-borde-fuerte); border-radius: .55rem; font: inherit; font-weight: 400;
+}
+.login-tarjeta input:focus { outline: none; border-color: var(--sigef-primario); box-shadow: 0 0 0 3px rgb(29 95 151 / 18%); }
+.login-password { position: relative; display: block; }
+.login-password input { padding-right: 3rem; }
+.login-password button {
+    position: absolute; top: 50%; right: .35rem; transform: translateY(-50%);
+    width: 40px; height: 40px; border: 0; border-radius: .4rem; background: transparent;
+    color: var(--sigef-secundario); font-size: 1.15rem; cursor: pointer;
+}
+.login-password button:hover { background: var(--sigef-primario-suave); color: var(--sigef-primario); }
+.login-entrar {
+    width: 100%; min-height: 50px; margin-top: .5rem;
+    border: 0; border-radius: .6rem; background: var(--sigef-primario); color: #fff;
+    font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+}
+.login-entrar:hover:enabled { background: var(--sigef-primario-oscuro); }
+.login-entrar:disabled { opacity: .7; cursor: wait; }
+.login-tarjeta [role="alert"] { padding: .7rem .9rem; margin: 0 0 .5rem; background: var(--sigef-error-suave); color: var(--sigef-error); border-left: 4px solid var(--sigef-error); border-radius: .45rem; font-weight: 500; }
+.login-tarjeta [role="status"] { padding: .7rem .9rem; margin-bottom: 1rem; background: #fff6e5; color: var(--sigef-aviso); border-left: 4px solid var(--sigef-aviso); border-radius: .45rem; }
+.login-alternativa { margin: 1.25rem 0 0; text-align: center; }
+.login-alternativa a { color: var(--sigef-primario); font-weight: 600; text-decoration: none; }
+.login-alternativa a:hover { text-decoration: underline; }
+.login-pie { margin: 1.25rem 0 0; color: rgb(255 255 255 / 70%); font-size: .85rem; }
+
+/* ============================================================
+   Impresión: solo el contenido de la pantalla
+   ============================================================ */
+@media print {
+    body { background: #fff; }
+    .erp-lateral, .erp-encabezado, .erp-velo { display: none !important; }
+    .erp-cuerpo { margin: 0; }
+    .erp-contenido { max-width: none; padding: 0; }
+    .erp-contenido table { box-shadow: none; }
+}
