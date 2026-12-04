@@ -9,6 +9,13 @@
 .alpha small, .alpha .alpha-error { color: var(--sigef-error); }
 .alpha nav { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; margin: .75rem 0; }
 
+/* Encabezado de una pantalla: título a la izquierda y botón de acción principal a la derecha */
+.encabezado-pagina { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: 1rem; }
+.alpha .encabezado-pagina h1 { margin: 0; }
+.alpha .encabezado-pagina .boton-principal { margin: 0; }
+/* Un enlace con aspecto de botón principal mantiene el texto blanco (si no, toma el azul de los enlaces). */
+.alpha a.boton-principal, .alpha a.boton-principal:hover { color: #fff; text-decoration: none; }
+
 /* Grupo de campos de un formulario: tarjeta blanca con cuadrícula adaptable */
 .alpha-campos {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .25rem 1.25rem;

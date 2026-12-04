@@ -10,8 +10,11 @@ import '../alpha/alpha.css';
 
 export default function FacturasCliente(){
     const {datos,error,cargando,recargar,q,buscar,pagina,setPagina}=useListado('/api/facturas-cliente');
-    return <section className="alpha"><h1>Facturas de clientes</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/facturas-clientes/nuevo">Nueva factura</Link></p>
+    return <section className="alpha">
+        <header className="encabezado-pagina">
+            <h1>Facturas de clientes</h1>
+            <Link to="/beta/facturas-clientes/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva factura</Link>
+        </header>
         <h2>Registros</h2><label>Buscar folio, cliente u obra<input type="search" value={q} onChange={e=>buscar(e.target.value)} /></label>
         {cargando && <p role="status">Cargando…</p>}{error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Facturas y notas de crédito registradas</caption>
