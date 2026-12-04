@@ -6,7 +6,6 @@
 import { hojaActual } from '../../utils/hojasTerreno';
 import { fechaSantiago } from '../../utils/fechas';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import useBorrador from '../../hooks/useBorradorGamma';
 import { guardarOperacion, corregirHojaRechazada } from '../../utils/gammaOffline';
 
@@ -74,7 +73,6 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
         } catch(err) {setFallo(err.message);} finally {envio.current=false;setOcupado(false);}
     }
     return <form className="gamma-panel" onSubmit={guardar}>
-        <Link className="gamma-volver" to={`/gamma/obras/${obra.id_obra}`}>Volver a la obra</Link>
         <h3>{tarea.descripcion} · Unidad {numeroUnidad} de {Number(tarea.cantidad)}</h3><p>Hoja de servicio · {completada?'Completada':'Borrador'}</p>
         {!Array.isArray(snapshot.items) && <p role="alert">Vuelve al inicio y descarga los datos para disponer del checklist por tarea.</p>}
         {error && <p role="alert">{error}</p>}{fallo && <p role="alert">{fallo}</p>}{mensaje && <p role="status">{mensaje}</p>}
