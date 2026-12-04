@@ -132,7 +132,7 @@ function Actividad({ snapshot, operaciones }) {
 }
 
 function Obras({ snapshot, operaciones }) {
-    const obras = [...snapshot.obras].sort((a,b)=>Number(b.nombre_servicio === 'Emergencia')-Number(a.nombre_servicio === 'Emergencia') || a.id_obra-b.id_obra);
+    const obras = snapshot.obras.filter(o => o.estado !== 'Cancelada').sort((a,b)=>Number(b.nombre_servicio === 'Emergencia')-Number(a.nombre_servicio === 'Emergencia') || a.id_obra-b.id_obra);
     return <section><h2>Mis obras</h2>
         {!obras.length && <p>No hay obras asignadas en la descarga.</p>}
         <div className="gamma-obras">{obras.map(obra=><Link className="gamma-panel gamma-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
@@ -244,19 +244,19 @@ export default function PortalGamma() {
         return () => { activo = false; window.removeEventListener('online', conectado); window.removeEventListener('offline', conectado); };
     }, [usuarioId]);
     const actualizarCola = async () => setOperaciones(await listarOperaciones(usuarioId));
-    async function ejecutar(accion) {
+    async function ejecutar() {
         if (ocupado) return;
         setOcupado(true); setError(''); setMensaje('');
         setRutaMensaje(ubicacion.pathname);
         try {
-            if (accion === 'descargar') {
+            if (!operaciones.some(o => o.estado === 'pendiente')) {
                 setSnapshot(await descargarDatos(usuarioId));
                 setMensaje('Datos descargados. Ya puedes preparar registros sin conexión.');
             } else {
                 const resultado = await sincronizarPendientes(usuarioId);
                 setSnapshot(await leerDescarga(usuarioId));
-                try { setSnapshot(await descargarDatos(usuarioId)); } catch { setError('Los envíos fueron procesados, pero no se pudo actualizar la descarga. Inténtalo desde el inicio.'); }
-                setMensaje(`Sincronización: ${resultado.enviadas} enviadas, ${resultado.rechazadas} rechazadas, ${resultado.pendientes} pendientes. Descarga nuevamente para actualizar saldos e historial.`);
+                if (resultado.errorDescarga) setError(resultado.errorDescarga);
+                setMensaje(`Sincronización: ${resultado.enviadas} enviadas, ${resultado.rechazadas} rechazadas, ${resultado.pendientes} pendientes. Los cambios de las obras se consultaron antes del envío.`);
             }
         } catch (err) { setError(errorTexto(err)); }
         finally { try { await actualizarCola(); } catch (err) { setError(errorTexto(err)); } setOcupado(false); }
@@ -280,16 +280,13 @@ export default function PortalGamma() {
             <Route index element={<>
                 <InstalarGamma />
                 <section className="gamma-panel" aria-label="Datos del dispositivo"><p>Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
-                    <button disabled={ocupado || !online} onClick={()=>ejecutar('descargar')}>{ocupado?'Procesando...':'Descargar datos'}</button>
+                    <button disabled={ocupado || !online} onClick={ejecutar}>{ocupado ? 'Procesando...' : pendientes ? `Actualizar y sincronizar (${pendientes})` : 'Descargar datos'}</button>
                 </section>
                 <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
-                <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={() => ejecutar('sincronizar')}>
-                    {ocupado ? 'Procesando...' : `Sincronizar pendientes (${pendientes})`}
-                </button>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
             <Route path="pendientes" element={<section><h2>Pendientes y envíos</h2>
-                <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={()=>ejecutar('sincronizar')}>{ocupado?'Sincronizando...':'Sincronizar pendientes'}</button>
+                <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={ejecutar}>{ocupado ? 'Procesando...' : 'Actualizar y sincronizar'}</button>
                 <p>Los registros sin confirmar se conservan. Revisa los motivos de rechazo antes de registrar una corrección.</p>
                 {!operaciones.length && <p>No hay operaciones guardadas.</p>}
                 {envios.map(item=>{

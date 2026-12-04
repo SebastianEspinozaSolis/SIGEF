@@ -126,7 +126,7 @@ async function retirarObraLocal(usuarioId, idObra) {
 }
 
 // La misma operación conserva su UUID incluso si se corta la respuesta del servidor.
-async function enviarPendientes(usuarioId) {
+async function enviarPendientes(usuarioId, descarga) {
     comprobarSesion(usuarioId);
     let enviadas = 0;
     let rechazadas = 0;
@@ -135,6 +135,13 @@ async function enviarPendientes(usuarioId) {
         comprobarSesion(usuarioId);
         try {
             const { id_operacion_offline, tipo, datos } = operacion;
+            const obraActual = (descarga.obras || []).find(o => Number(o.id_obra) === Number(datos.id_obra));
+            if (datos.id_obra && obraActual?.estado === 'Cancelada') {
+                // Se conserva la operación local, pero no se envía trabajo a una obra cancelada.
+                await escribir({ ...operacion, estado: 'rechazada', error: 'La obra fue cancelada. Este registro se conserva en el dispositivo y no se envió.' });
+                rechazadas++;
+                continue;
+            }
             if (tipo === 'CIERRE' && (await listarOperaciones(usuarioId)).some(x => x.id_operacion_offline !== id_operacion_offline && Number(x.datos?.id_obra) === Number(datos.id_obra) && !['enviada','sustituida'].includes(x.estado))) {
                 await escribir({ ...operacion, error: 'Resuelve los registros pendientes o rechazados de esta obra antes de finalizar.' });
                 continue;
@@ -157,7 +164,14 @@ async function enviarPendientes(usuarioId) {
 }
 export async function sincronizarPendientes(usuarioId) {
     if (sincronizacion) throw new Error('Ya hay una sincronización en curso en esta pestaña.');
-    const ejecutar = () => enviarPendientes(usuarioId);
+    const ejecutar = async () => {
+        // Si no se pueden consultar los cambios, no se inicia el envío de avances.
+        const descarga = await descargarDatos(usuarioId);
+        const resultado = await enviarPendientes(usuarioId, descarga);
+        try { await descargarDatos(usuarioId); }
+        catch { return { ...resultado, errorDescarga: 'Los envíos fueron procesados, pero no se pudo actualizar la descarga. Vuelve a descargar los datos.' }; }
+        return resultado;
+    };
     sincronizacion = navigator.locks
         ? navigator.locks.request('sigef-gamma-sincronizacion', ejecutar)
         : ejecutar();
