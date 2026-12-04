@@ -56,7 +56,9 @@
 .alpha-alerta ul { padding-left: 0; list-style: none; overflow-wrap: anywhere; max-height: 340px; overflow-y: auto; }
 .alpha-alerta li { padding: .6rem .75rem; margin-bottom: .5rem; background: var(--sigef-fondo); border-radius: .5rem; }
 .alpha-alerta li p { margin: .2rem 0 0; font-size: .88rem; color: var(--sigef-secundario); }
-.alpha-alerta > button:last-child { align-self: flex-start; margin-top: auto; }
 /* Alerta sin pendientes: compacta y al final, para que destaquen las que requieren atención */
 .alpha-alerta-vacia { order: 1; padding-block: .9rem; box-shadow: none; }
 .alpha-alerta-ok { margin: .35rem 0 0; color: var(--sigef-exito); font-weight: 600; font-size: .92rem; }
+/* Título "Alertas" con el botón Actualizar a la derecha */
+.alpha-alertas-titulo { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin: 1.75rem 0 .85rem; }
+.alpha .alpha-alertas-titulo h2 { margin: 0; }

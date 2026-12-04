@@ -24,13 +24,19 @@ const UNIDADES = { stock: ['artículo', 'artículos'], 'obras-por-cerrar': ['obr
 const MENSAJE_ERROR = 'No se pudo cargar esta información. Intenta de nuevo en un momento.';
 
 export default function AlertasInicio({ rol }) {
+    // Al cambiar, las tarjetas se vuelven a crear: consultan de nuevo y vuelven a la página 1.
+    const [recarga, setRecarga] = useState(0);
     if (![ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.BODEGA, ROLES.SUPERVISOR].includes(rol)) return null;
     const visibles = alertas.filter(a => ['obras-por-cerrar', 'presupuestos-pendientes'].includes(a.tipo)
         ? [ROLES.ADMIN, ROLES.SUPERVISOR].includes(rol)
         : rol === ROLES.ADMIN || rol === ROLES.ADMINISTRACION || (rol === ROLES.BODEGA && a.tipo === 'stock'));
-    return <section aria-labelledby="titulo-alertas"><h2 id="titulo-alertas">Alertas</h2>
+    return <section aria-labelledby="titulo-alertas">
+        <div className="alpha-alertas-titulo">
+            <h2 id="titulo-alertas">Alertas</h2>
+            <button type="button" onClick={() => setRecarga(r => r + 1)}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Actualizar</button>
+        </div>
         <div className="alpha-alertas">{visibles
-            .map(a => <TarjetaAlerta key={`${rol}-${a.tipo}`} {...a} rol={rol} />)}</div>
+            .map(a => <TarjetaAlerta key={`${rol}-${a.tipo}-${recarga}`} {...a} rol={rol} />)}</div>
     </section>;
 }
 
@@ -86,7 +92,6 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
                     <span>Página {pagina}</span>
                     <button disabled={pagina * resultado.datos.limite >= resultado.datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
                 </nav>}
-                <button type="button" onClick={() => { setPagina(1); setVersion(v => v + 1); }}>Actualizar</button>
             </>}
     </article>;
 }
