@@ -12,6 +12,11 @@
 .alpha nav { display: flex; align-items: center; gap: .5rem; }
 .alpha-critico { color: #a01818; font-weight: bold; }
 .alpha-ejecutivos { grid-column: 1 / -1; }
+/* El alcance del presupuesto ocupa una fila antes de nombrar la obra. */
+.alpha-tareas-presupuesto { grid-column: 1 / -1; min-width: 0; padding: .75rem; background: #f8fafc; border-left: 3px solid #475569; overflow-wrap: anywhere; }
+.alpha-tareas-presupuesto h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.alpha-tareas-presupuesto ul { margin: 0; padding-left: 1.25rem; }
+.alpha-tareas-presupuesto li + li { margin-top: .35rem; }
 .alpha nav.alpha-menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
 .alpha-menu a { display: flex; flex-direction: column; gap: .5rem; padding: 1.5rem; border: 1px solid #ccc; border-radius: .4rem; }
 .alpha-menu a:hover, .alpha-menu a:focus-visible { background: #f1f5f9; }

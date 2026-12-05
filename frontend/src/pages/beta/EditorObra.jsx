@@ -32,7 +32,6 @@ function Formulario({ registro, presupuestoInicial }) {
     }
     return <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || Boolean(registro && !['En proceso', 'Suspendida'].includes(registro.estado))}>
         <legend>Datos de la obra</legend>
-        <label>Nombre * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
         <SelectorPaginado etiqueta="Presupuesto aprobado" ruta={`/api/presupuestos?estado=Aprobado${registro ? '' : '&sin_obra=true'}`} disabled={Boolean(registro)}
             valor={ficha.id_presupuesto} seleccionado={presupuesto.datos ? `#${presupuesto.datos.id_presupuesto} — ${presupuesto.datos.razon_social}` : undefined}
             alCambiar={v => cambiar('id_presupuesto', v)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}`} />
@@ -40,6 +39,14 @@ function Formulario({ registro, presupuestoInicial }) {
         {presupuesto.error && <p role="alert">{presupuesto.error.message} <button type="button" onClick={presupuesto.recargar}>Reintentar</button></p>}
         {presupuesto.datos && <p>Cliente: {presupuesto.datos.razon_social} — {presupuesto.datos.rut_cliente} · Monto acordado: {pesos(presupuesto.datos.monto_total)} CLP{categoriaPresupuesto && <> · Categoría: {presupuesto.datos.nombre_servicio}</>}</p>}
         {presupuesto.datos && !categoriaPresupuesto && <p role="alert">Asigna una categoría al presupuesto antes de crear o editar su obra.</p>}
+        {/* Las descripciones acordadas orientan el nombre sin mostrar precios de las tareas. */}
+        {presupuesto.datos && <section className="alpha-tareas-presupuesto" aria-label="Tareas del presupuesto">
+            <h2>Tareas del presupuesto</h2>
+            {presupuesto.datos.detalles?.length ? <ul>{presupuesto.datos.detalles.map(tarea =>
+                <li key={tarea.id_detalle_presupuesto}>{tarea.descripcion} — {Number(tarea.cantidad)} {Number(tarea.cantidad) === 1 ? 'unidad' : 'unidades'}</li>
+            )}</ul> : <p>Este presupuesto no tiene tareas registradas.</p>}
+        </section>}
+        <label>Nombre de la obra * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
         <SelectorPaginado etiqueta="Técnico responsable" ruta="/api/obras/tecnicos" valor={ficha.id_tecnico} seleccionado={registro?.tecnico}
             alCambiar={v => cambiar('id_tecnico', v)} campoId="id_usuario" nombre={t => `${t.nombres} ${t.apellidos}`} />
         <label><input type="checkbox" checked={ficha.sin_materiales} onChange={e => cambiar('sin_materiales', e.target.checked)} /> Obra sin materiales</label>
