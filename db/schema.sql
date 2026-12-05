@@ -1,7 +1,7 @@
 -- =====================================================
 -- SIGEF - schema.sql (PostgreSQL)
 -- Fuente de verdad del modelo de datos.
--- OJO: las dos primeras lineas BORRAN todo y recrean la base vacia.
+-- OJO: DROP SCHEMA elimina todo el esquema public antes de recrearlo vacío.
 -- Sirve en desarrollo para re-ejecutar el archivo sin errores.
 -- NO usar en produccion con datos reales.
 -- =====================================================

@@ -1,4 +1,4 @@
-// Reglas de validación reutilizables (usuarios ahora; clientes y proveedores después)
+// Reglas de validación compartidas por usuarios, fichas y operaciones del sistema.
 
 // Quita espacios sobrantes: "  Juan   Pérez " -> "Juan Pérez"
 // evita errores de null o undefined, y reemplaza múltiples espacios por uno solo

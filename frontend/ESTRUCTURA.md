@@ -1,5 +1,7 @@
 # Guía rápida del frontend
 
+Esta guía describe el funcionamiento actual. Los apartados de verificación y las métricas de compilación conservan resultados de entregas anteriores: no representan una nueva ejecución ni garantizan los conteos o advertencias actuales.
+
 ## Lectura de Auditoría
 
 `pages/admin/Auditoria.jsx` conserva la consulta y los filtros existentes, pero presenta acciones y apartados con etiquetas legibles. «Ver cambios» abre una comparación de los campos modificados, incluidos los anidados; las altas y los eventos sin snapshots se explican por separado. Los códigos y JSON originales están en un desplegable técnico y se renderizan como texto. `pages/admin/auditoria.css` limita los estilos a esta pantalla y adapta cada registro a tarjeta en móvil. Esta presentación no altera ni descarta datos del historial.
@@ -42,7 +44,7 @@ Pruebas específicas: `node --test tests/firmas.test.js` y `tests/gamma-firma-na
 
 `utils/sesion.js` distingue las áreas y centraliza `cerrarSesiones`, que elimina las credenciales locales del ERP y Gamma al pulsar Cerrar sesión. `AuthContext.jsx` conserva el cierre ERP por 40 minutos de inactividad; Gamma usa `gamma-token` y el vencimiento semanal del JWT. Los tokens y usuarios locales se almacenan por área; el cierre voluntario afecta a ambas en el mismo navegador y origen, y se propaga a otras pestañas mediante eventos de almacenamiento. Los vencimientos y la inactividad siguen siendo independientes. El backend sigue verificando token, usuario activo y permisos. Sin conexión solo se recupera una identidad de terreno previamente verificada, con token vigente. Cerrar sesión o vencer el token no borra borradores ni operaciones locales.
 
-`utils/gammaOffline.js` guarda descargas, borradores y una cola en IndexedDB (`sigef-gamma`), separados por usuario. Guardar prepara la operación con UUID estable; el botón Sincronizar envía los pendientes en orden. Una respuesta confirmada queda enviada; errores de validación quedan rechazados y preservados; problemas de conexión o 401 conservan pendientes. No se puede enviar la cola de un técnico con el token de otro. Los errores rechazados se consultan, pero su corrección guiada aún está pendiente. Los datos permanecen únicamente en ese navegador/dispositivo: borrar sus datos elimina lo no sincronizado.
+`utils/gammaOffline.js` guarda descargas, borradores y una cola en IndexedDB (`sigef-gamma`), separados por usuario. Guardar prepara la operación con UUID estable; el botón Sincronizar envía los pendientes en orden. Una respuesta confirmada queda enviada; errores de validación quedan rechazados y preservados; problemas de conexión o 401 conservan pendientes. No se puede enviar la cola de un técnico con el token de otro. Pendientes muestra los rechazos y permite abrir «Revisar y corregir hoja» para HOJA; no reactiva los rechazos automáticamente. Los datos permanecen únicamente en ese navegador/dispositivo: borrar sus datos elimina lo no sincronizado.
 
 `gammaPwa.js` (raíz frontend) genera `gamma-sw.js` al compilar y precarga la entrada y los recursos de Gamma, sin las páginas diferidas de Alpha/Beta. `utils/gammaPwa.js` registra el service worker solo en producción al entrar a Gamma. `public/gamma.webmanifest` y `gamma-icon.svg` permiten la instalación en navegadores compatibles. Se guardan recursos estáticos; las respuestas de API y tokens no se guardan en CacheStorage. La aplicación requiere una primera apertura y descarga con conexión. Nuevas versiones del service worker esperan el cierre de las pestañas anteriores.
 
@@ -89,17 +91,17 @@ La entrega firmada desde Gamma conserva la obra En proceso: el técnico no la fi
 
 `pages/beta/Resumen.jsx` presenta la ruta `/beta/resumen`, con carga diferida y acceso de Administrador General/Administración. La entrada Resumen del menú reemplaza el aviso de Estadísticas pendiente de Administración. Usa `useRegistro`, el cliente API y los estilos compartidos de Alpha, junto con `pages/beta/resumen.css` para las tarjetas y gráficos adaptables.
 
-`components/GraficoBarras.jsx` es un componente compartido de presentación: dibuja barras CSS con etiquetas y valores visibles. Admite importes negativos y no necesita una dependencia de gráficos. Solo convierte a Number para determinar anchos; los textos conservan los valores proporcionados por la API. Se utiliza para compras de seis meses, presupuestos, movimientos y obras por estado.
+`components/GraficoBarras.jsx` comparte los gráficos del resumen mediante Recharts. El tooltip y la tabla desplegable conservan los valores originales de la API; Number solo se utiliza para dibujar. La sección «Gráficos del resumen con Recharts» detalla accesibilidad y presentación.
 
-La pantalla permite consultar un mes, actualizar datos y paginar la tabla de materiales. Distingue actividad mensual de saldos/alertas actuales. Ventas y cobros muestran Pendiente. Los datos de las barras también aparecen como etiquetas numéricas; las alertas incluyen texto y no dependen solo del color. El significado de cada indicador y los límites del endpoint están documentados en `backend/ESTRUCTURA.md`.
+La pantalla permite consultar un mes, actualizar datos y paginar materiales. Incluye facturación, notas de crédito, cobros y saldos. Distingue actividad mensual de saldos actuales, con el alcance temporal descrito al final de esta guía. Las alertas incluyen texto y no dependen solo del color.
 
 ### Pagos de proveedores
 
 `pages/alpha/PagosDocumento.jsx`, cargada con lazy en `/alpha/proveedores/:proveedor/documentos/:id/pagos`, permite registrar monto, fecha efectiva y observaciones de un abono y consultar su historial paginado. El listado de documentos muestra pagado, saldo pendiente y estado calculado, con un enlace Pagos para facturas y boletas. El editor se bloquea si existen abonos. Las alertas muestran el saldo pendiente y excluyen documentos completamente pagados. Roles permitidos: Administrador General y Administración.
 
-### Pantallas temporales de Beta
+### Pantallas de Beta
 
-`pages/beta/` contiene controles HTML sencillos dentro de React para probar el flujo antes del diseño definitivo. Conserva la autenticación, los hooks de consultas y la carga diferida existentes.
+`pages/beta/` reúne presupuestos, catálogo de servicios, obras, técnicos, facturas de clientes y resumen. Conserva autenticación, hooks de consultas y carga diferida.
 
 | Archivo | Responsabilidad |
 |---|---|
@@ -113,13 +115,13 @@ La pantalla permite consultar un mes, actualizar datos y paginar la tabla de mat
 | `pages/beta/CategoriasServicio.jsx` | Crear y editar nombres de categorías de servicio. |
 | `components/SelectorPaginado.jsx` | Selector general con búsqueda y paginación, compartido por Alpha y Beta. |
 
-Las rutas `/beta/...` se definen en `App.jsx`, con `lazy` y autorización para Supervisor y Administrador General. El menú se encuentra en `pages/Inicio.jsx`. El contrato del backend y las limitaciones están en [BETA.md](../backend/BETA.md).
+Las rutas `/beta/...` se definen en `App.jsx` con `lazy` y permisos por pantalla. Administración y Administrador General gestionan presupuestos, catálogo comercial, facturación, cobranza y resumen. Supervisor consulta presupuestos aprobados, gestiona obras y modifica checklists; no decide presupuestos ni modifica precios. Administración consulta el detalle de obra sin editarla ni cambiar su estado. El menú está en `pages/Inicio.jsx`; el contrato está en [BETA.md](../backend/BETA.md).
 
 ### Presupuestos con tareas
 
 `/beta/tareas-servicio` mantiene las tareas y sus precios netos sugeridos mediante `/api/tareas-servicio`. Crear y editar tienen pantallas propias; desactivar conserva el registro. El selector de categoría reutiliza `SelectorPaginado` y el listado utiliza `useListado` y `Paginacion`.
 
-`EditorPresupuesto.jsx` selecciona cliente y categoría; consulta tareas activas de esa categoría y permite añadirlas una sola vez. Cada línea conserva una descripción editable, cantidad con hasta tres decimales y precio neto en pesos enteros. Cambiar categoría solicita confirmación antes de quitar las líneas. La vista previa redondea cada subtotal a pesos y agrega IVA fijo de 19 %; el backend verifica y calcula los importes definitivos. Los cambios deben guardarse antes de aprobar o rechazar.
+`EditorPresupuesto.jsx` selecciona cliente y categoría; consulta tareas activas de esa categoría y permite añadirlas una sola vez. Cada línea conserva una descripción editable, cantidad entera y precio neto en pesos enteros. Cambiar categoría solicita confirmación antes de quitar las líneas. La vista previa redondea cada subtotal a pesos y agrega IVA fijo de 19 %; el backend verifica y calcula los importes definitivos. Los cambios deben guardarse antes de aprobar o rechazar.
 
 Los presupuestos requieren una categoría de servicio y al menos una tarea, tanto al crear como al editar. Se retiró el formulario antiguo de monto manual sin categoría. Cambiar el catálogo no cambia los detalles guardados del presupuesto. El checklist por tarea se documenta en la seccion de Gamma.
 
@@ -159,7 +161,7 @@ Los presupuestos requieren una categoría de servicio y al menos una tarea, tant
 | `alpha/Articulos.jsx` | Alta/edición del catálogo, búsqueda con sugerencias, filtros y consulta de existencias/PMP. |
 | `alpha/InventarioFisico.jsx` | Lista de conteos por estado y creación de un nuevo conteo. |
 | `alpha/ConteoInventario.jsx` | Selección de artículos, guardado/corrección del conteo, diferencias y finalización. |
-| `alpha/Cardex.jsx` | Historial paginado de movimientos de un artículo, solo consulta. |
+| `alpha/Cardex.jsx` | Historial paginado, exportación y registro de movimientos de un artículo. |
 | `alpha/alpha.css` | Estilos limitados a las pantallas de Alpha, con tablas desplazables en pantallas pequeñas. |
 
 ## Cómo se conectan
@@ -174,17 +176,17 @@ El login tiene su propia ruta y no utiliza el layout de las páginas protegidas.
 Página o AuthContext → api/cliente.js → API del backend → datos o error
 ```
 
-**Sesión:** el login guarda el token en `localStorage` y el usuario en `AuthContext`. El cliente envía ese token al backend. Si una petición protegida recibe `401`, elimina el token y emite `sesion-invalida`; el contexto borra el usuario y la ruta protegida redirige al login.
+**Sesión:** el login guarda `token` (ERP) o `gamma-token` (Gamma) en `localStorage` y el usuario en `AuthContext`. El cliente envía ese token al backend. Si una petición protegida recibe `401`, elimina el token y emite `sesion-invalida`; el contexto borra el usuario y la ruta protegida redirige al login.
 
 **Permisos:** ocultar opciones o proteger páginas ayuda a controlar la interfaz. El backend también verifica los permisos: es quien autoriza realmente cada operación.
 
 ## Alpha: fichas y catálogo
 
-Rutas: `/alpha/clientes`, `/alpha/proveedores`, `/alpha/categorias` y `/alpha/articulos`. Comparten Layout. Clientes/proveedores: Administrador General y Administración. Categorías: Administrador General y Bodega. Artículos y su Cardex: solo Bodega, conforme al backend. Administración no accede a Artículos, Cardex, Categorías ni Inventario físico. Su menú contiene Clientes y Proveedores y muestra Estadísticas y Presupuestos como pendientes, sin enlaces ni rutas ficticias. Los permisos de Administrador General se conservan.
+Rutas: `/alpha/clientes`, `/alpha/proveedores`, `/alpha/categorias` y `/alpha/articulos`. Comparten Layout. Clientes y proveedores: Administrador General y Administración. Categorías, artículos, Cardex e inventario físico: Administrador General y Bodega. Administración consulta alertas mínimas de stock sin acceso al catálogo ni movimientos; dispone de presupuestos, catálogo comercial, facturación, cobranza y resumen.
 
-El inicio de Bodega presenta dos entradas: Artículos e Inventario físico. Dentro de Artículos se abre el formulario con Crear artículo o Editar en una fila; el menú Categorías permite su mantenimiento y volver a Artículos. Cada fila enlaza a `/alpha/articulos/:id/cardex`, historial real paginado sin creación ni reversas. Administrador General conserva Categorías desde Inicio porque no tiene acceso a Artículos según los permisos definidos.
+El inicio de Bodega ofrece Artículos, Entregas a técnicos, Recepción de compras e Inventario físico. Administrador General también dispone de esos accesos. Desde Artículos se crean o editan artículos, se mantienen categorías y se consultan movimientos en `/alpha/articulos/:id/movimientos`; `/alpha/articulos/:id/cardex` abre la misma pantalla.
 
-Inventario físico está disponible para Bodega y Administrador General en `/alpha/inventario-fisico`. Permite filtrar conteos, crear uno y abrir `/alpha/inventario-fisico/:id`. Allí se buscan artículos por nombre/código mediante `/api/inventario-fisico/articulos`, se cuenta cada artículo y se ven referencia, cantidad física y diferencia. Se puede corregir mientras está en proceso y finalizar con confirmación. Un conteo cerrado es de consulta. Ninguna de estas acciones cambia stock, Cardex ni PMP. No se incorpora todavía el ajuste manual de diferencias.
+Inventario físico está disponible para Bodega y Administrador General en `/alpha/inventario-fisico`. Permite filtrar conteos, crear uno y abrir `/alpha/inventario-fisico/:id`. Allí se buscan artículos por nombre/código mediante `/api/inventario-fisico/articulos`, se cuenta cada artículo y se ven referencia, cantidad física y diferencia. Se puede corregir mientras está en proceso y finalizar con confirmación. Un conteo cerrado es de consulta. Ninguna de estas acciones cambia stock, Cardex ni PMP. Registrar ajuste abre Movimientos desde un conteo finalizado; requiere revisión y confirmación separadas.
 
 Las fichas permiten crear y editar sin borrar el proveedor/cliente. Los campos obligatorios se marcan con asterisco; giro del cliente es opcional. `Fichas` recibe un tipo fijo y una key diferente por ruta para no mezclar formularios al navegar.
 
@@ -196,11 +198,11 @@ Proveedores incluye dirección, región, comuna y ciudad como campos separados. 
 
 La sección Ejecutivos comerciales permite agregar, editar y quitar contactos con nombre, RUT, cargo, correo y teléfono. Puede quedar vacía; cada ejecutivo añadido debe estar completo. Quitar uno ya guardado solicita confirmación y se aplica solo al guardar la ficha. Los ejecutivos conservan sus IDs al editar y usan claves estables en React. El listado muestra los datos de ubicación, bancarios y los ejecutivos asociados. No cambia los permisos existentes.
 
-La versión de múltiples cuentas necesita la nueva definición de `datos_bancarios_proveedor` en la base instalada; modificar `schema.sql` no la actualiza por sí solo. El código no es compatible con la tabla anterior de una sola cuenta hasta adaptar la base. No se generaron migraciones ni se ejecutó SQL en este cambio. Los pagos y la conservación de los datos bancarios usados en cada pago quedan pendientes para su módulo; inactivar no significa pagar ni se produce automáticamente por un pago.
+La versión de múltiples cuentas necesita la nueva definición de `datos_bancarios_proveedor` en la base instalada; modificar `schema.sql` no la actualiza por sí solo. El código no es compatible con la tabla anterior de una sola cuenta hasta adaptar la base. No se generaron migraciones ni se ejecutó SQL en este cambio. Los pagos se registran desde el documento, sin seleccionar cuentas bancarias; inactivar no significa pagar ni se produce automáticamente por un pago.
 
 Los listados consultan la API con paginación de 20 y búsqueda tras una espera de 250 ms; descartan respuestas de solicitudes anteriores al cambiar los filtros o salir de la pantalla. Los formularios bloquean envíos mientras guardan y muestran errores generales y por campo. Una falla al recargar el listado se muestra aparte del resultado del guardado.
 
-Artículos muestra actual, comprometido, disponible, mínimo, costo PMP y alerta visual. No permite editar saldos o PMP; el registro de compras y movimientos pertenece a otra entrega. Los filtros son texto, categoría, estado y stock crítico. Las sugerencias usan los códigos de los resultados de la búsqueda actual. El selector carga todas las páginas de categorías; si faltan, Bodega o Administrador General deben crearlas desde su pantalla. La unidad se escribe como texto libre hasta acordar sus opciones.
+Artículos muestra actual, comprometido, disponible, mínimo, costo PMP y alerta visual. No permite editar saldos o PMP; las compras y movimientos tienen pantallas específicas. Los filtros son texto, categoría, estado y stock crítico. Las sugerencias usan los códigos de los resultados de la búsqueda actual. El selector carga todas las páginas de categorías; si faltan, Bodega o Administrador General deben crearlas desde su pantalla. La unidad se escribe como texto libre hasta acordar sus opciones.
 
 Comprobar con `npm run build` y `npm run lint`. La compilación no sustituye probar formularios y API en navegador con PostgreSQL de pruebas. No se han incorporado dependencias nuevas.
 
@@ -222,45 +224,45 @@ Rutas protegidas con los mismos roles existentes: `/alpha/clientes`, `/alpha/cli
 
 `articulo` incorpora `bodega_sector` obligatorio, `descripcion` opcional (hasta 5000 caracteres en la API), `precio_lista` obligatorio en CLP enteros no negativos y `fecha_actualizacion_precio` automática. Código de barras, ubicación y categoría son obligatorios también en el esquema. El formulario y listado de `Articulos.jsx` incluyen estos datos. La fecha corresponde al precio de lista: se establece al crear y cambia al editar solo si cambia el valor numérico del precio. Stock y PMP permanecen protegidos y la operación se audita en su transacción.
 
-`ultimo_costo_compra` se consulta, no se almacena: toma `costo_unitario` del último INGRESO con `id_documento` y sin REVERSA que lo referencie, ordenando por fecha e identificador. Sin coincidencias se muestra «Sin compras registradas». Esta asociación documental es provisional: falta concretar la clasificación de compras y el tratamiento de devoluciones parciales cuando se implemente el registro de movimientos. El stock disponible mantiene la resta actual menos comprometido; la gestión del compromiso sigue pendiente. No se implementan movimientos nuevos en este cambio.
+`ultimo_costo_compra` se consulta, no se almacena: toma `costo_unitario` del último INGRESO con `id_documento` y sin REVERSA que lo referencie, ordenando por fecha e identificador. Sin coincidencias se muestra «Sin compras registradas». El disponible es actual menos comprometido; las asignaciones y consumos utilizan los flujos de movimientos y Gamma descritos más adelante.
 
 Unidad de medida del artículo: selector de Unidad (UN), Metro (M), Metro cuadrado (M2), Metro cúbico (M3), Kilogramo (KG) y Litro (L). Se conserva la columna de texto existente y el backend rechaza otros valores. No se convierten cantidades ni se modifican registros existentes automáticamente.
 
 ### Acceso a movimientos por artículo
 
-El botón Movimientos en `Articulos.jsx` abre `/alpha/articulos/:id/movimientos`, con el mismo permiso Bodega. Se conserva la URL anterior `/alpha/articulos/:id/cardex`. `Cardex.jsx` presenta el historial y un formulario preliminar con los siete tipos existentes y nombres legibles. El formulario no envía datos: registrar queda deshabilitado hasta concretar las reglas de movimientos. No modifica stock, PMP ni el modelo de datos.
+El botón Movimientos en `Articulos.jsx` abre `/alpha/articulos/:id/movimientos`, para Bodega y Administrador General. Se conserva `/alpha/articulos/:id/cardex`. `Cardex.jsx` muestra historial, filtros de fechas, exportación y Generar movimiento; `IngresoArticulo.jsx` y `FormularioMovimiento.jsx` registran los tipos habilitados. Las correcciones se hacen mediante reversas.
 
-Las cantidades de artículos UN deben ser enteras (se acepta 2.000 como 2, sin redondear fracciones). Stock mínimo y conteos lo validan en backend; en conteos se consulta la unidad del artículo bajo bloqueo. Los campos del frontend usan paso 1 para UN y 0.001 para las demás unidades, incluido el borrador de movimientos. El registro real de movimientos continúa pendiente. No cambia el tipo NUMERIC ni se modifican datos existentes.
+Las cantidades de artículos UN deben ser enteras (se acepta 2.000 como 2, sin redondear fracciones). Stock mínimo y conteos lo validan en backend; en conteos se consulta la unidad del artículo bajo bloqueo. Los campos del frontend usan paso 1 para UN y 0.001 para las demás unidades, incluidos los formularios de movimientos. No cambia el tipo NUMERIC ni se modifican datos existentes.
 
-El borrador de EGRESO selecciona la obra por nombre y cliente, con búsqueda y paginación, manteniendo el ID interno. GET `/api/articulos/obras` permite esa consulta de lectura bajo el permiso Bodega del módulo; devuelve solo ID, nombre y razón social, con filtros parametrizados. Incluye carga, lista vacía y reintento. No registra aún movimientos ni altera el esquema.
+El formulario de EGRESO selecciona la obra por nombre y cliente, con búsqueda y paginación, conservando el ID interno. GET `/api/articulos/obras` devuelve los datos necesarios bajo los permisos del módulo, con carga, lista vacía y reintento. El backend valida las condiciones de la obra al registrar.
 
-Crear y editar artículos usa pantallas separadas: `/alpha/articulos/nuevo` y `/alpha/articulos/:id/editar`, ambas para Bodega. `src/pages/alpha/EditorArticulo.jsx` carga la ficha de edición por ID y reutiliza el formulario de `Articulos.jsx` sin mostrar el listado. Guardar o cancelar vuelve al catálogo conservando filtros y página mediante el estado de navegación; la creación y edición muestran confirmación al volver. La recarga directa de edición consulta la API, con errores y reintento.
+Crear y editar artículos usa pantallas separadas: `/alpha/articulos/nuevo` y `/alpha/articulos/:id/editar`, ambas para Bodega y Administrador General. `src/pages/alpha/EditorArticulo.jsx` carga la ficha de edición por ID y reutiliza el formulario de `Articulos.jsx` sin mostrar el listado. Guardar o cancelar vuelve al catálogo conservando filtros y página mediante el estado de navegación; la creación y edición muestran confirmación al volver. La recarga directa de edición consulta la API, con errores y reintento.
 
 ### Documentos desde el proveedor
 
 `src/pages/alpha/ListadoFichas.jsx` añade Crear documento y Documentos en cada proveedor. `DocumentosProveedor.jsx` lista sus documentos paginados y permite editar borradores. `EditorDocumentoProveedor.jsx` carga proveedor/documento, muestra RUT y razón social sin reescribirlos y permite capturar cabecera y materiales, con búsqueda paginada de artículos activos, unidad autocompletada, cantidades según unidad, costo neto, precio de lista con IVA incluido, tres descuentos sucesivos y observaciones. `configuracionFichas.js` comparte los cuatro tipos documentales.
 
-Rutas para Administrador General y Administración: `/alpha/proveedores/:proveedor/documentos`, `/alpha/proveedores/:proveedor/documentos/nuevo`, `/alpha/proveedores/:proveedor/documentos/:id/editar`. Guardar vuelve al listado y no modifica inventario. Los errores mantienen el formulario para corregirlos. La referencia de nota de crédito se ingresa provisionalmente por ID del documento original; falta el selector por tipo y folio. Los totales exactos se calculan al guardar y se muestran en listado/edición como último cálculo guardado; faltan vista previa exacta, ajustes manuales de totales, confirmación, impresión y eliminación. Clientes queda fuera de esta entrega.
+Rutas para Administrador General y Administración: `/alpha/proveedores/:proveedor/documentos`, `/alpha/proveedores/:proveedor/documentos/nuevo` y `/alpha/proveedores/:proveedor/documentos/:id/editar`. Los errores conservan el formulario. Guardar abre el comprobante y no recibe materiales automáticamente. Las notas de crédito seleccionan el documento original; el backend valida importes y límites. El comprobante permite descargar PDF. Las restricciones de edición se describen más adelante.
 
 ### Registrar documento y recepcionar materiales
 
-La pantalla de documentos usa ahora Registrar documento y guarda `Registrado`; los documentos registrados se abren en consulta con controles deshabilitados. Los borradores antiguos se completan y registran, sin edición posterior de importes. Enlaces y permisos de Administración se conservan. Precio de lista de líneas nuevas procede del catálogo al guardar y las existentes conservan su copia, en solo lectura.
+El registro de documentos no utiliza estado documental. El editor aplica bloqueos por recepciones, abonos, notas de crédito y relaciones entre guías y facturas. Las líneas conservan su copia del precio de lista; las nuevas toman el catálogo. «Documentos sin estado documental» describe la edición posterior a una recepción.
 
-`src/pages/alpha/RecepcionesCompra.jsx` añade `/alpha/recepciones-compra` y `/alpha/recepciones-compra/:id`, protegidas para Bodega y accesibles desde Recepción de compras del menú principal. Permite buscar documentos y marcar líneas para recibir parcial o totalmente. Muestra comprado, recibido y pendiente y adapta cantidades a la unidad. Confirmar llama al backend, muestra éxito y refresca pendientes sin alterar el precio de lista.
+`src/pages/alpha/RecepcionesCompra.jsx` añade `/alpha/recepciones-compra` y `/alpha/recepciones-compra/:id`, protegidas para Bodega y Administrador General y accesibles desde Recepción de compras del menú principal. Permite buscar documentos y marcar líneas para recibir parcial o totalmente. Muestra comprado, recibido y pendiente y adapta cantidades a la unidad. Confirmar llama al backend, muestra éxito y refresca pendientes sin alterar el precio de lista.
 
-El cuerpo de una confirmación y su UUID se conservan en sessionStorage con clave por usuario/documento antes de enviar. Mientras el resultado es incierto, se bloquea la edición de la solicitud y se ofrece reintentar la misma confirmación; al recargar puede recuperarse. Solo una respuesta de éxito o rechazo esperado libera la solicitud. La idempotencia se comprueba en el servidor, no depende solo de deshabilitar el botón. No se ha realizado aún verificación del flujo con navegador.
+Las recepciones de compra no conservan UUID ni confirmaciones en sessionStorage. El formulario bloquea el envío en curso y vuelve a consultar el documento tras un error. Una respuesta perdida requiere revisar lo recibido antes de confirmar otra vez; «Recepciones sin identificador de operación» explica ese límite.
 
 ### Ingreso asociado a compra desde Movimientos
 
-`src/pages/alpha/IngresoArticulo.jsx` se usa en `Cardex.jsx` al seleccionar INGRESO. La casilla Asociar a una compra pendiente abre el selector de documentos/líneas con el artículo pendiente. Muestra tipo, folio, proveedor, cantidad pendiente y costo neto aplicado; incluye búsqueda, paginación y reintentos. Reutiliza el componente `Recepcion` exportado desde `RecepcionesCompra.jsx`, filtrado a ese artículo y línea. Confirmar refresca pendientes e historial. El costo procede del documento; el ingreso sin documento no está habilitado.
+`src/pages/alpha/IngresoArticulo.jsx` se usa en `Cardex.jsx` al seleccionar INGRESO. La casilla Asociar a una compra pendiente abre el selector de documentos/líneas con el artículo pendiente. Muestra tipo, folio, proveedor, cantidad pendiente y costo neto aplicado; incluye búsqueda, paginación y reintentos. Reutiliza el componente `Recepcion` exportado desde `RecepcionesCompra.jsx`, filtrado a ese artículo y línea. Confirmar refresca pendientes e historial. El costo de compra procede del documento; el ingreso libre utiliza su formulario propio.
 
-La confirmación conserva su UUID y cuerpo en sessionStorage por usuario, documento, artículo y línea para reintentar sin duplicar tras una pérdida de respuesta. Desde el documento se mantiene la selección de varias líneas, y desde el artículo solo se presenta la línea elegida. El backend de recepción es el mismo para ambas vías. La base instalada aún debe contar con las ampliaciones previas de documentos/detalles/Cardex; este cambio no aplica SQL.
+Desde el documento se pueden seleccionar varias líneas; desde el artículo se presenta la línea elegida. Ambas vías usan el mismo backend de recepción, sin UUID de idempotencia. Revisar lo recibido ante una respuesta incierta antes de repetir la confirmación.
 
 ### Formularios de movimientos conectados
 
 `src/pages/alpha/FormularioMovimiento.jsx` reemplaza los formularios preliminares: conecta ingreso libre, egreso, merma, ajuste, uso interno, devolución y reversa con POST `/api/movimientos/:idArticulo`. `Cardex.jsx` conserva historial y selección de tipo; muestra responsable, receptor y origen. `IngresoArticulo.jsx` mantiene las dos vías: ingreso libre y compra pendiente, que usa la recepción de compras existente.
 
-Uso interno selecciona técnico activo, sin destino o vehículo. Egreso permite consumir una asignación mediante casilla, con obra obligatoria y receptor heredado. Merma conserva obra opcional. Devolución y reversa seleccionan el original por tipo, cantidad disponible, técnico o proveedor/documento. Reversa propone por defecto el saldo completo y permite reducirlo; no se escribe el signo. El backend decide signo, costo y límites. Receptores, obras y referencias usan búsqueda paginada con carga/error/reintento.
+Uso interno selecciona técnico activo, sin destino o vehículo. Egreso directo requiere obra y solo consume disponible; no ofrece consumir asignaciones. Merma conserva obra opcional. Devolución y reversa seleccionan el original según tipo y saldo disponible. Reversa propone el saldo completo y permite reducirlo; el backend decide signo, costo y límites. Los selectores usan búsqueda paginada con carga, error y reintento.
 
 Cada confirmación conserva cuerpo y UUID en sessionStorage por usuario/artículo/tipo, permite reintentar una respuesta incierta y refresca el historial al confirmar. No es verificación de idempotencia solo visual: el backend compara la solicitud con su auditoría. Se conservan cantidades enteras en UN y hasta tres decimales en las demás unidades. Esta entrega no captura firmas ni aplica notas de crédito ni ejecuta cambios de base de datos.
 
@@ -306,7 +308,7 @@ Gamma registra el consumo de asignaciones USO_INTERNO desde las hojas de servici
 
 `src/pages/alpha/ComprobanteDocumentoProveedor.jsx` muestra el documento guardado mediante GET `/api/documentos-proveedor/:proveedor/:id`. La ruta `/alpha/proveedores/:proveedor/documentos/:id/comprobante` mantiene los roles Administrador General y Administración. `EditorDocumentoProveedor.jsx` navega a ella al crear o editar; `DocumentosProveedor.jsx` permite volver a verla para reimprimir.
 
-Incluye proveedor, folio, emisión, vencimiento y registro, materiales con cantidad, unidad, costo y tres porcentajes, observaciones y desglose de subtotal, descuentos de productos, general y pronto pago, neto, IVA y total. Los importes proceden del backend. Imprimir / Guardar PDF abre el diálogo nativo del navegador; no genera ni almacena un PDF en el servidor. `src/pages/alpha/comprobante.css` define presentación e impresión: oculta acciones y cabecera de sesión (`erp-encabezado` en Layout), repite encabezados de tabla y evita partir filas. No hay cambios de base ni existencias.
+Incluye proveedor, folio, emisión, vencimiento y registro, materiales con cantidad, unidad, costo y tres porcentajes, observaciones y desglose de subtotal, descuentos de productos, general y pronto pago, neto, IVA y total. Los importes proceden del backend. Descargar PDF solicita al backend el archivo generado con Puppeteer, sin abrir el diálogo de impresión del navegador. `src/pages/alpha/comprobante.css` define presentación e impresión: oculta acciones y cabecera de sesión (`erp-encabezado` en Layout), repite encabezados de tabla y evita partir filas. No hay cambios de base ni existencias.
 
 Verificación: compilación y lint del frontend (tres advertencias previas ajenas a estos archivos), y pruebas de importes y redondeo en backend. La impresión y la navegación no se comprobaron en navegador real.
 
@@ -315,7 +317,7 @@ Verificación: compilación y lint del frontend (tres advertencias previas ajena
 
 Al guardar el primer conteo de un artículo, `inventario-fisico/service.js` obtiene con FOR SHARE la referencia `stock_actual - stock_comprometido`, calculada como NUMERIC por PostgreSQL. Se guarda en el campo existente `detalle_inventario_fisico.stock_sistema`, sin nuevas columnas. Al corregir se conserva esa primera referencia; la diferencia sigue siendo stock físico menos referencia. Ejemplo: total 10, asignado 3 y contado 7 implica diferencia cero. La pantalla distingue Esperado en bodega y Contado en bodega y muestra cantidades sin ceros decimales sobrantes.
 
-Finalizar no genera AJUSTE, no escribe Cardex ni cambia stock o PMP. Solo verifica lo contado en bodega; no acredita las cantidades que siguen en poder de los técnicos. El control y corrección de asignaciones en terreno quedan pendientes para Gamma. Los conteos antiguos conservan sus referencias anteriores: no se convierten automáticamente, porque no se dispone de un desglose histórico de reservas para reinterpretarlos. La regla nueva se aplica al primer registro de cada artículo a partir de este cambio. No se modificaron datos reales ni la base instalada.
+Finalizar no genera AJUSTE, no escribe Cardex ni cambia stock o PMP. Solo verifica lo contado en bodega; no acredita las cantidades que siguen en poder de los técnicos. Gamma registra consumos de asignaciones mediante hojas por tarea; los rechazos y conflictos se conservan para revisión. Los conteos antiguos conservan sus referencias anteriores: no se convierten automáticamente, porque no se dispone de un desglose histórico de reservas para reinterpretarlos. La regla nueva se aplica al primer registro de cada artículo a partir de este cambio. No se modificaron datos reales ni la base instalada.
 
 Verificación: 10 pruebas de inventario físico, compilación del frontend y flujo PostgreSQL con tablas temporales para total 10/comprometido 3, corrección conservando referencia, fracciones y cierre sin movimientos.
 
@@ -324,7 +326,7 @@ Verificación: 10 pruebas de inventario físico, compilación del frontend y flu
 
 `src/App.jsx` declara las pantallas de Alpha, administración y cambio de contraseña mediante `React.lazy(() => import(ruta))`, a nivel de módulo y con importaciones directas a cada archivo. Login, Inicio, Layout y RutaProtegida conservan importación directa. No se añaden archivos index de reexportación, dependencias ni nuevas rutas.
 
-`src/components/Layout.jsx` coloca Suspense alrededor de Outlet y muestra «Cargando pantalla…» con role=status mientras se descarga el código solicitado. La cabecera permanece visible. RutaProtegida sigue evaluando sesión y rol antes de renderizar una pantalla, sin ampliar permisos. Los componentes compartidos pueden formar parte del mismo fragmento o ser descargados como dependencias de una pantalla; lazy no implica que cada fragmento contenga solo un archivo fuente. Esta optimización no afecta la autorización del backend ni altera la política offline futura de Gamma.
+`src/components/Layout.jsx` coloca Suspense alrededor de Outlet y muestra «Cargando pantalla…» con role=status mientras se descarga el código solicitado. La cabecera permanece visible. RutaProtegida sigue evaluando sesión y rol antes de renderizar una pantalla, sin ampliar permisos. Los componentes compartidos pueden formar parte del mismo fragmento o ser descargados como dependencias de una pantalla; lazy no implica que cada fragmento contenga solo un archivo fuente. Esta optimización no afecta la autorización del backend ni altera el almacenamiento offline de Gamma.
 
 Comparación de compilaciones de producción de esta entrega: JavaScript inicial de 370,57 kB (108,96 kB gzip) a 287,84 kB (90,65 kB gzip), aproximadamente 22 % menos sin comprimir y 17 % menos con gzip. El código restante se reparte en fragmentos solicitados al navegar; no se elimina del sistema. No constituye una medición de tiempo de carga en dispositivos reales. Verificación: build y lint correctos, con las tres advertencias previas en AuthContext y Auditoria; no se comprobó navegación en navegador real.
 
@@ -338,11 +340,11 @@ Verificación: pruebas simuladas de los roles permitidos y rechazados en los tre
 
 ### Alertas del menú principal
 
-`Inicio.jsx` incorpora `components/AlertasInicio.jsx`. Administrador General y Administración ven stock en mínimo o bajo, facturas por vencer y vencidas. Bodega solo ve stock; los otros roles no realizan consultas de alertas. Administración consulta datos mínimos de stock sin obtener acceso al catálogo: sus filas de artículos no tienen enlace. Los otros perfiles habilitados enlazan a movimientos del artículo. Facturas enlazan al comprobante existente.
+`Inicio.jsx` incorpora `components/AlertasInicio.jsx`. Administrador General y Administración ven stock, facturas de proveedores/clientes y presupuestos pendientes de decisión; Administrador General y Supervisor ven obras pendientes de cierre. Bodega solo ve stock. Administración consulta datos mínimos sin enlaces al catálogo; Administrador General y Bodega pueden abrir los movimientos del artículo.
 
-Cada tarjeta consulta GET `/api/alertas/stock`, `/api/alertas/por-vencer` o `/api/alertas/vencidas`, muestra total y cinco registros por página, y permite Actualizar y reintentar errores. Se carga al entrar al menú; no hay polling ni notificaciones externas. Estados vacíos y de error no se confunden. Se descartan respuestas antiguas al cambiar de página o salir. Los estilos están en `pages/alpha/alpha.css`.
+Cada tarjeta consulta `/api/alertas/<tipo>`, muestra total y cinco registros por página, y permite actualizar o reintentar errores. Facturas abren su comprobante, presupuestos abren su ficha y obras abren su detalle. Se carga al entrar al menú; no hay polling ni notificaciones externas. Los estados vacíos y de error se distinguen, y se descartan respuestas antiguas.
 
-Stock sigue la regla del catálogo: disponible (`stock_actual - stock_comprometido`) menor o igual al mínimo, solo activos. Por vencer incluye hoy hasta hoy+7; vencidas son anteriores a hoy. Solo facturas de proveedor con saldo pendiente mayor que cero. Las fechas se comparan según America/Santiago. No se añade ningún campo ni se alteran datos. Las tarjetas dependen del estado de pago registrado; la gestión de pagos sigue pendiente.
+Stock considera artículos activos con disponible (`stock_actual - stock_comprometido`) menor o igual al mínimo. Las alertas de facturas solo incluyen saldo pendiente: por vencer desde hoy hasta hoy+7 y vencidas anteriores a hoy, según America/Santiago. Los saldos reflejan abonos y notas de crédito registrados.
 
 Verificación: 79 pruebas automatizadas del backend, casos de límites y paginación con tablas temporales PostgreSQL, compilación y lint del frontend (tres advertencias previas). No se verificó en navegador real.
 
@@ -374,20 +376,20 @@ Lo utilizan los presupuestos y obras de Beta, las obras/técnicos/referencias de
 
 ## Finalización de obras
 
-`pages/beta/DetalleObra.jsx` muestra Finalizar obra únicamente en estado En proceso y solicita `PATCH /api/obras/:id/estado` con `Finalizada`. El backend valida los respaldos; la pantalla muestra los errores y la fecha de cierre cuando existe. No se agregan formularios para inventar horas o consumos: su captura mediante Gamma permanece pendiente. Las obras finalizadas o canceladas conservan la ficha de consulta, sin botones de edición ni nuevas transiciones.
+`pages/beta/DetalleObra.jsx` muestra Finalizar obra únicamente en estado En proceso y solicita `PATCH /api/obras/:id/estado` con `Finalizada`. El backend valida los respaldos; la pantalla muestra los errores y la fecha de cierre cuando existe. Las horas, consumos y comprobaciones se capturan en las hojas por tarea de Gamma y se consultan en ResumenTrabajo. Las obras finalizadas o canceladas conservan la ficha de consulta, sin botones de edición ni nuevas transiciones.
 
 
 ### Acceso del ERP a terreno
 
 `Inicio.jsx` prepara la sesion al pulsar **Portal de terreno** y solo muestra el enlace al rol Tecnico. `utils/sesion.js` expone `prepararSesionTerreno`: comprueba identidad local, rol y vencimiento del JWT del ERP y copia el mismo token a `gamma-token`, junto con los datos del usuario en `gamma-token-usuario`. No transmite credenciales ni tokens en la URL y no renueva el JWT. Una sesion Gamma vigente del mismo tecnico se conserva.
 
-El contexto de Gamma vuelve a consultar `/api/auth/me` y mantiene sus comprobaciones habituales. No se importa la sesion automaticamente al abrir `/gamma/login`, por lo que cerrar sesion en terreno no vuelve a iniciar sesion por tener el ERP abierto. Cada area elimina solamente sus claves al cerrar sesion, y los registros offline de IndexedDB permanecen separados por usuario. El acceso directo de la PWA conserva su login habitual.
+El contexto de Gamma vuelve a consultar `/api/auth/me` y mantiene sus comprobaciones habituales. No se importa la sesion automaticamente al abrir `/gamma/login`, por lo que cerrar sesion en terreno no vuelve a iniciar sesion por tener el ERP abierto. El cierre voluntario elimina las credenciales de ambas áreas, y los registros offline de IndexedDB permanecen separados por usuario. El acceso directo de la PWA conserva su login habitual.
 
 El mantenimiento de tareas se abre desde **Categorías de servicio → Ver tareas**. No tiene entrada directa en el menu principal; el listado conserva el filtro de categoria y omite esa columna por ser el contexto de la pantalla.
 
 Gamma: `pages/gamma/gamma.css` define colores locales de alto contraste, controles con altura mínima de 48 px y tema oscuro mediante `prefers-color-scheme`, según la preferencia del dispositivo. La firma conserva fondo blanco y trazo oscuro. Los cambios visuales no alteran el almacenamiento offline ni la sincronización.
 
-Cierre Gamma: las hojas intermedias no solicitan firma. La operación CIERRE exige firma del cliente, guarda la firma en obra y aplica comprobarCierre antes de finalizar la obra, todo en una transacción auditada e idempotente. Se envía después de las operaciones anteriores y se bloquea si quedan pendientes o rechazadas para esa obra. Solo tras confirmar el servidor se eliminan los registros enviados, borradores y copia descargada de la obra; los pendientes y rechazados se conservan. Las descargas excluyen obras finalizadas y sus hojas/presupuestos, y no contienen firmas. La firma requiere `obra.firma_conformidad`, incluida en schema y base instalada.
+Cierre Gamma: las hojas intermedias no solicitan firma. La operación CIERRE exige firma del cliente, guarda la conformidad en obra y entrega el trabajo para revisión, conservando En proceso, mediante una transacción auditada e idempotente. Supervisor o Administrador General finalizan desde el ERP tras revisar los respaldos. Se envía después de las hojas y se bloquea si quedan hojas pendientes o rechazadas para esa obra; las propuestas de presupuesto no bloquean la entrega. Solo tras confirmar el servidor se eliminan los registros enviados, borradores y copia descargada de la obra; los pendientes y rechazados se conservan. Las descargas excluyen obras finalizadas y sus hojas/presupuestos, y no contienen firmas. La firma requiere `obra.firma_conformidad`, incluida en schema y base instalada.
 
 Gamma por obra: `PortalGamma.jsx` contiene inicio con logo reutilizado de `assets/logo-fyag.png`, descarga y tres accesos (Mis obras, Recepciones y Pendientes). En Pendientes se sincroniza y actualiza la descarga. Las rutas `/gamma/obras/:idObra/*` conservan el contexto del cliente y separan borradores de hoja por tarea y los de presupuesto/cierre por obra. `PresupuestoTerreno` usa el catalogo descargado, categorias/tareas existentes, cantidades enteras, precios netos e IVA 19 %. No permite altas de catalogo. Las tareas contratadas proceden de detalle_presupuesto; las comprobaciones de cada hoja se copian de la tarea contratada. Cerrar requiere todas las hojas completadas; el cierre pide solo firma y resumen, no repetir horas/materiales. `tests/gamma-flujo-navegador.cjs` verifica navegacion movil y presupuesto local con API simulada.
 

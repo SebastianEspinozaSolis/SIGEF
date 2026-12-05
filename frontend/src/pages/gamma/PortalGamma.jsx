@@ -24,9 +24,9 @@ const errorTexto = error => error?.message || error?.mensaje || 'No se pudo comp
 const obraNombre = obra => obra.nombre_obra || `Obra ${obra.id_obra}`;
 
 function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, idObra = '' }) {
-    const esHoja = tipo === 'HOJA' || tipo === 'CIERRE';
-    const inicial = esHoja
-        ? { id_obra: idObra, fecha_servicio: fechaHoy(), horas_trabajadas: tipo === 'CIERRE' ? '0' : '', respuestas: {}, materiales: {}, firma_conformidad: '' }
+    const esCierre = tipo === 'CIERRE';
+    const inicial = esCierre
+        ? { id_obra: idObra, fecha_servicio: fechaHoy(), horas_trabajadas: '0', respuestas: {}, materiales: {}, firma_conformidad: '' }
         : { id_recepcion: '', firma: '' };
     const { datos, cambiar, listo, error, limpiar } = useBorrador(usuarioId, `${tipo}${idObra ? `:${idObra}` : ''}`, inicial);
     const [mensaje, setMensaje] = useState('');
@@ -63,10 +63,10 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
             if (tipo === 'CIERRE' && !firmaConformidad) throw new Error('Captura la firma de conformidad del cliente para finalizar.');
             // Conserva trabajo adicional de borradores de cierre anteriores.
             const trabajoAnterior = tipo === 'CIERRE' && (Number(datos.horas_trabajadas)>0 || Object.keys(datos.materiales || {}).length || Object.keys(datos.respuestas || {}).length);
-            const payload = tipo === 'CIERRE' && !trabajoAnterior ? { id_obra:Number(datos.id_obra), firma_conformidad:firmaConformidad } : esHoja ? {
+            const payload = esCierre && !trabajoAnterior ? { id_obra:Number(datos.id_obra), firma_conformidad:firmaConformidad } : esCierre ? {
                 id_obra: Number(datos.id_obra), fecha_servicio: datos.fecha_servicio, horas_trabajadas: Number(datos.horas_trabajadas),
-                ...(tipo === 'CIERRE' ? {firma_cliente_base64:firmaConformidad} : {}),
-                respuestas: tipo === 'CIERRE' ? Object.entries(datos.respuestas || {}).map(([id,valor])=>({id_item:Number(id),valor_respuesta:valor})) : [],
+                firma_cliente_base64:firmaConformidad,
+                respuestas: Object.entries(datos.respuestas || {}).map(([id,valor])=>({id_item:Number(id),valor_respuesta:valor})),
                 materiales: Object.entries(datos.materiales).filter(([, cantidad]) => Number(cantidad) > 0).map(([id, cantidad]) => ({ id_movimiento_asignacion: Number(id), cantidad: Number(cantidad) })),
             } : { id_recepcion: Number(datos.id_recepcion), firma: datos.firma };
             await guardarOperacion(usuarioId, tipo, payload);
@@ -79,7 +79,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
     }
 
     return <form className="gamma-panel" onSubmit={guardar}>
-        <h2>{tipo === 'CIERRE' ? 'Enviar trabajo a revisión' : tipo === 'HOJA' ? 'Hoja de servicio' : 'Recepción de materiales'}</h2>
+        <h2>{esCierre ? 'Enviar trabajo a revisión' : 'Recepción de materiales'}</h2>
         <p>El borrador se conserva en este dispositivo. Guardar prepara el envío; sincroniza cuando tengas conexión.</p>
         {error ? <p role="alert">{error}</p> : null}
         {fallo ? <p role="alert">{fallo}</p> : null}
@@ -94,7 +94,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
                 {recepcion?.movimientos?.some(item=>item.tipo_movimiento==='EGRESO') && <p>Confirma que recibiste estos materiales para la obra. No debes volver a registrarlos como utilizados.</p>}
                 <Firma label="Firma de recepción del técnico" value={datos.firma} onChange={valor => editar('firma', valor)} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />
             </> : <>
-                {!idObra && <label>Obra en proceso<select required value={datos.id_obra} onChange={evento => cambiar({ ...datos, id_obra: evento.target.value, ...(esHoja ? { respuestas: {}, materiales: {} } : {}) })}>
+                {!idObra && <label>Obra en proceso<select required value={datos.id_obra} onChange={evento => cambiar({ ...datos, id_obra: evento.target.value, respuestas: {}, materiales: {} })}>
                     <option value="">Selecciona una obra</option>
                     {disponibles.map(item => <option key={item.id_obra} value={item.id_obra}>{obraNombre(item)}</option>)}
                 </select></label>}

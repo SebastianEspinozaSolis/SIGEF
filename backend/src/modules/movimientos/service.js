@@ -21,7 +21,7 @@ function numero(valor, precision, enteros, permiteNegativo = false) {
 function validar(datos) {
     const errores = {};
     const tipo = datos.tipo_movimiento;
-    if (!tiposImplementados.includes(tipo)) errores.tipo_movimiento = 'Tipo pendiente de definir o no permitido';
+    if (!tiposImplementados.includes(tipo)) errores.tipo_movimiento = 'Tipo de movimiento no permitido';
     const cantidad = numero(datos.cantidad,3,9,tipo==='AJUSTE');
     if (cantidad === null || cantidad===0n) errores.cantidad = 'Ingresa una cantidad válida, distinta de cero y con hasta tres decimales';
     const costo = tipo==='INGRESO' ? numero(datos.costo_unitario,4,10) : null;
@@ -253,4 +253,4 @@ async function registrar(idArticulo, datos, responsable) {
         throw e;
     } finally {client.release();}
 }
-module.exports={registrar,calcular,validar,referencias,receptores,analizar,restante,documentoOrigen};
+module.exports={registrar,calcular,validar,referencias,receptores,analizar,restante};

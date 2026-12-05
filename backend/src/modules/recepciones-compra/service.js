@@ -1,7 +1,7 @@
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { idPositivo, filtrosListado, texto, comprobarErrores } = require('../../utils/catalogos');
-const { escalar } = require('../../utils/decimales');
+const { escalar, decimal } = require('../../utils/decimales');
 const { registrarAuditoria } = require('../auditoria/service');
 
 // Fragmento SQL reutilizado: l es la línea de compra, m sus ingresos y r las reversas de cada ingreso.
@@ -59,11 +59,6 @@ async function detalle(conexion, id) {
 // Consulta individual utilizada por la ruta GET, validando antes su identificador.
 async function obtener(id) { return detalle(pool, idPositivo(id)); }
 
-// Convierte el entero calculado de vuelta a un texto decimal.
-function textoDecimal(n, precision) {
-    const factor = 10n ** BigInt(precision);
-    return `${n / factor}.${String(n % factor).padStart(precision,'0')}`;
-}
 // Costo sin IVA y con los descuentos ya concedidos en el documento; precisión de cuatro decimales.
 function costoRecepcion(linea, doc) {
     const factores = [linea.descuento_1,linea.descuento_2,linea.descuento_3,doc.descuento_general,doc.descuento_pronto_pago];
@@ -71,7 +66,7 @@ function costoRecepcion(linea, doc) {
     const numerador = factores.reduce((n,p) => n * (10000n-escalar(p,2)), escalar(linea.costo_neto,4));
     const divisor = 10000n ** 5n;
     // Sumar medio divisor antes de dividir redondea el resultado al entero más cercano.
-    return textoDecimal((numerador+divisor/2n)/divisor,4);
+    return decimal((numerador+divisor/2n)/divisor,4);
 }
 // Valida las líneas seleccionadas y sus cantidades; vistos detecta una línea repetida.
 function validar(datos) {

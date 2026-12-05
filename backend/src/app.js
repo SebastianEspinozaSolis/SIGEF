@@ -40,7 +40,7 @@ app.use('/api/auth', require('./modules/auth/routes'));
 app.use('/api/usuarios', require('./modules/usuarios/routes'));
 app.use('/api/roles', require('./modules/roles/routes'));
 app.use('/api/auditoria', require('./modules/auditoria/routes'));
-// Primera entrega de Alpha: fichas y catálogo, sin movimientos de inventario.
+// Alpha: fichas, catálogo, compras, movimientos e inventario físico.
 app.use('/api/clientes', require('./modules/clientes/routes'));
 app.use('/api/entregas-tecnicos', require('./modules/entregas-tecnicos/routes'));
 app.use('/api/recepciones-compra', require('./modules/recepciones-compra/routes'));

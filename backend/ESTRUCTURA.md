@@ -1,5 +1,7 @@
 # Guía rápida del backend
 
+Esta guía describe el código actual. Las verificaciones mencionadas son evidencia histórica limitada a los escenarios indicados; esta revisión documental no vuelve a ejecutar pruebas ni acredita el estado de la base instalada. Para actualizar una base con datos, revisar sus cambios pendientes sin ejecutar `db/schema.sql`, que elimina y recrea el esquema.
+
 ## Baja definitiva de usuarios
 
 `GET /api/usuarios` devuelve `{ registros, total, pagina, limite }`. Admite `q` (nombre completo, RUT con o sin puntuación y correo), `rol`, `estado`, `pagina` y `limite` (máximo 100, por defecto 20). Conteo y filas comparten filtros parametrizados. Los usuarios anonimizados devuelven RUT y correo nulos; sus sustitutos internos no se buscan por esos campos.
@@ -24,11 +26,7 @@ Administrador General tiene acceso a todas las funcionalidades del ERP, incluido
 inventario, presupuestos, obras, facturación, reportes, usuarios y auditoría. Gamma permanece
 exclusivo del Técnico. Este acceso conserva las validaciones de negocio de cada operación.
 
-Administración, Supervisor de Obras y Administrador General pueden consultar, crear, editar
-presupuestos pendientes y decidir su aprobación o rechazo. Administración consulta categorías
-y tareas para cotizar y puede crear una tarea desde el presupuesto; el mantenimiento de
-categorías y la edición del catálogo de tareas permanecen con Supervisor y Administrador General.
-El acceso a presupuestos no concede a Administración permisos de gestión de obras.
+Administración y Administrador General crean, editan y deciden presupuestos pendientes, y mantienen categorías y datos comerciales de tareas. Supervisor consulta presupuestos aprobados, categorías y tareas; mantiene checklists con Administrador General. El acceso a presupuestos no concede a Administración permisos para gestionar obras.
 
 ## Intentos de inicio de sesión
 
@@ -60,7 +58,7 @@ Gamma conserva el contrato offline de fecha de servicio `AAAA-MM-DD`: el backend
 
 ## Abonos y alertas de facturas de clientes
 
-El menú principal incluye `obras-por-cerrar` para Supervisor de Obras y Administrador General, y `presupuestos-pendientes` también para Administración. La primera consulta obras En proceso con al menos una tarea contratada y todas sus hojas Completadas; no exige firma para avisar ni finaliza automáticamente. La segunda consulta presupuestos Pendientes. Ambas se consultan en vivo, muestran cinco registros por página y enlazan al detalle existente. El backend verifica permisos por tipo.
+El menú principal incluye `obras-por-cerrar` para Supervisor de Obras y Administrador General, y `presupuestos-pendientes` para Administración y Administrador General. La primera consulta obras En proceso con al menos una tarea contratada y todas sus hojas Completadas; no exige firma para avisar ni finaliza automáticamente. La segunda consulta presupuestos Pendientes. Ambas se consultan en vivo, muestran cinco registros por página y enlazan al detalle existente. El backend verifica permisos por tipo.
 
 `modules/pagos-documento/service.js` reutiliza `pago_documento` para proveedores y clientes. Para una factura de cliente obtiene el total reconstruido mediante `facturas-cliente/service.js`; las NC de monto y abonos se restan al saldo. Admite pagos parciales y completos en pesos enteros. La factura se bloquea antes de consultar su saldo, igual que al registrar una NC; pagos concurrentes no pueden superar lo pendiente. Pago y auditoría se confirman juntos y el UUID impide duplicar reintentos. Las notas de crédito no reciben abonos. Listado e historial conservan el endpoint `/api/pagos-documento/:id`, restringido a Administración/Administrador General.
 
@@ -82,7 +80,7 @@ Se reutiliza `documento_tributario`: cliente, obra, folio, emisión, vencimiento
 
 La confirmación bloquea presupuesto, obra, cliente y artículos relacionados, serializa el folio y conserva el UUID de reintento en auditoría. La factura se reconstruye desde los orígenes protegidos: `utils/bloqueoFacturacion.js` impide cambios a obra/movimientos facturados; los presupuestos aprobados ya son inmutables. Los servicios de clientes/artículos protegen RUT, razón social, nombre y unidad que aparecen en comprobantes. Los precios actuales del catálogo, stock y otros campos operativos no se congelan. La reversa toma el bloqueo de la obra antes del artículo, igual que la factura.
 
-`POST /:id/notas-credito` exige folio, fecha, motivo y rebaja neta en pesos enteros. Guarda otra fila con `id_documento_referencia`, `monto_neto_correccion` e IVA 19 %, sin cambiar factura original ni stock. Bloquea la factura, controla rebajas acumuladas y saldo tras abonos y reconoce reintentos. GET `/:id` devuelve totales, notas aplicadas y saldo por cobrar. Los abonos de clientes se registran con pagos-documento; su integración en los indicadores del resumen sigue pendiente.
+`POST /:id/notas-credito` exige folio, fecha, motivo y rebaja neta en pesos enteros. Guarda otra fila con `id_documento_referencia`, `monto_neto_correccion` e IVA 19 %, sin cambiar factura original ni stock. Bloquea la factura, controla rebajas acumuladas y saldo tras abonos y reconoce reintentos. GET `/:id` devuelve totales, notas aplicadas y saldo por cobrar. Los abonos de clientes se registran con pagos-documento; el resumen incorpora saldos y abonos desde sus vistas materializadas.
 
 Es un registro interno: no integra emisión tributaria SII. Comprobaciones: `node --test tests/facturasCliente.test.js`; `node tests/facturasCliente-postgres.cjs` usa exclusivamente tablas TEMP para factura, NC, reintentos y bloqueos. No ejecutar `schema.sql` para habilitar este módulo.
 
@@ -149,27 +147,21 @@ Verificación de desarrollo: Excel real escrito y leído con SheetJS, PDF real g
 
 ### Resumen de gestión
 
-`src/modules/resumen/routes.js` expone `GET /api/resumen?mes=AAAA-MM&pagina=1`, autorizado para Administrador General y Administración. `service.js` obtiene en una sola consulta de lectura las tarjetas, series de seis meses, estados y tablas. El mes predeterminado se determina con la fecha de Chile; la paginación de materiales usa 20 filas. Devuelve `actualizado_en`, `mes`, `indicadores`, `compras_por_mes`, `presupuestos`, `movimientos`, `obras`, `stock_critico`, `vencimientos` y `materiales`.
+`src/modules/resumen/routes.js` expone GET `/api/resumen?mes=AAAA-MM&pagina=1` para Administrador General y Administración. `service.js` consulta exclusivamente seis vistas materializadas: indicadores, compras por mes, presupuestos, movimientos, obras, stock crítico, vencimientos, materiales y resultado comercial parcial por obra. El mes predeterminado usa el calendario de Santiago y los materiales se paginan de 20 en 20.
 
-- Compras: costo neto de INGRESO vinculado mediante detalle a un documento de proveedor. Las reversas descuentan en el mes de su registro; los ingresos libres quedan fuera. Las devoluciones se muestran por su propio tipo, sin tratarlas automáticamente como notas de crédito.
-- Presupuestos: emitidos durante el mes elegido, clasificados por su estado actual. No representan aprobaciones ocurridas necesariamente en ese mes porque no existe una fecha de aprobación.
-- Servicios realizados: obras Finalizada cuya fecha_cierre pertenece al mes. El flujo de cierre aún requiere completar horas y costos.
-- Utilización: cantidades netas por artículo, unidad y tipo original. Las reversas corrigen su tipo original; los ajustes conservan signo. El gráfico cuenta los registros originales y las reversas por separado. No se suman cantidades de unidades diferentes.
-- Cuentas por pagar: saldo positivo actual de facturas/boletas de proveedor, descontando pago_documento. Comparte el cálculo de importes de `utils/pagos.js`. Las notas de crédito todavía no se aplican.
-- Stock, vencimientos y obras en proceso: situación actual, independiente del mes seleccionado. Stock y próximos vencimientos muestran hasta 10 ejemplos; las tarjetas conservan la cantidad total.
-- Ventas y cuentas por cobrar: `null`, pendientes de documentos/cobros de clientes; no se presentan como cero ni se sustituyen por presupuestos.
+Compras considera ingresos documentados netos de correcciones; presupuestos se clasifican por estado actual y mes de emisión; servicios realizados considera obras finalizadas por mes de cierre. No se suman cantidades de artículos/unidades diferentes. Cuentas por cobrar y pagar incluyen abonos y NC. El resultado comercial no representa una contabilidad completa de costos de mano de obra.
 
-No se crean tablas, vistas materializadas ni cachés para el resumen; PostgreSQL agrega los datos al consultar. No hay actualización periódica automática: Consultar/Actualizar vuelve a pedir la información. Las exportaciones PDF/Excel y los filtros por cliente/técnico/estado del informe quedan para una entrega posterior. Los importes y cantidades se devuelven como texto decimal para conservar precisión.
+Consultar y exportar conservan la instantánea; actualizar exige POST `/api/resumen/actualizar`, con intervalo mínimo de cinco minutos. PDF/Excel y detalle por obra están implementados. «Resumen materializado» describe instalación y actualización atómica.
 
 ### Pagos de documentos
 
-`src/modules/pagos-documento/routes.js` expone `GET /api/pagos-documento/:id` (documento, saldo e historial paginado) y `POST /api/pagos-documento/:id` (monto, fecha_pago y observaciones opcionales). Acceden Administrador General y Administración. `service.js` valida el abono, bloquea el documento antes de volver a leer el saldo y guarda pago y auditoría juntos. Por ahora admite facturas y boletas de proveedores; el modelo permite asociar futuros cobros a documentos de clientes, pero su API todavía no está implementada.
+`src/modules/pagos-documento/routes.js` expone GET y POST `/api/pagos-documento/:id` para Administrador General y Administración: consulta saldo e historial paginado y registra monto, fecha de pago, observaciones opcionales e `id_operacion` UUID. Acepta facturas/boletas de proveedor y facturas de cliente; guías y NC no reciben abonos. Los montos nuevos son pesos enteros y la fecha no puede ser futura.
 
-`utils/pagos.js` calcula importes con BigInt y comparte la expresión SQL del total usada por alertas. La tabla `pago_documento` guarda cada abono; `documento_tributario.estado_pago` se elimina del schema. La API conserva el nombre `estado_pago` como resultado calculado: Pendiente, Parcialmente pagada o Pagada. Guías y notas de crédito devuelven No aplica. El saldo actual descuenta pagos; la aplicación financiera de notas de crédito sigue pendiente.
+El servicio bloquea el documento, recalcula saldo descontando abonos y NC, y guarda pago y auditoría juntos. El UUID reconoce reintentos iguales y rechaza reutilizaciones con otros datos o responsable. No hay edición/eliminación de pagos ni selección de cuenta bancaria del proveedor por abono.
 
-No hay edición ni eliminación de pagos en esta entrega. Los documentos con abonos no pueden editarse. No hay reintentos automáticos de pagos: ante pérdida de respuesta, consultar el historial antes de registrarlo de nuevo. Actualizar la base instalada requiere incorporar este cambio de schema antes de usar el código; el desarrollo no ejecuta `schema.sql`, que borra datos.
+`pago_documento` guarda cada abono. `estado_pago` es un resultado calculado (Pendiente, Parcialmente pagada, Pagada o No aplica), no una columna documental. La bandeja `/api/pagos-documento/por-pagar` y su Excel reúnen facturas pendientes de proveedores.
 
-### Primera entrega de Beta
+### Beta: presupuestos y obras
 
 | Carpeta | Responsabilidad |
 |---|---|
@@ -177,7 +169,7 @@ No hay edición ni eliminación de pagos en esta entrega. Los documentos con abo
 | `src/modules/presupuestos/` | Presupuestos con categoría obligatoria y tareas, total calculado, selector limitado de clientes, edición de Pendiente y aprobación/rechazo. |
 | `src/modules/obras/` | Obras desde presupuestos aprobados, técnico activo, estados iniciales y consulta de egresos netos de reversas. |
 
-Cada carpeta conserva `routes.js` para URLs/permisos y `service.js` para validaciones, consultas y auditoría transaccional. Acceden Supervisor de Obras y Administrador General. El cierre sigue bloqueado hasta disponer de horas y respaldo de costos. El contrato para el frontend está en [BETA.md](BETA.md).
+Cada carpeta conserva `routes.js` para URLs/permisos y `service.js` para validaciones, consultas y auditoría transaccional. Administración y Administrador General gestionan presupuestos y categorías; Supervisor consulta presupuestos aprobados y gestiona obras con Administrador General. Administración puede consultar la ficha de obra. El cierre comprueba hojas por unidad contratada y respaldo de consumos. El contrato para el frontend está en [BETA.md](BETA.md).
 
 | Carpeta en `modules/` | Qué contiene |
 |---|---|
@@ -206,7 +198,7 @@ El resultado vuelve a la ruta, que lo envía al frontend. Si el servicio lanza u
 
 **Pool y client:** `pool.query()` sirve para consultas independientes. Para guardar una operación y su auditoría juntas, se obtiene un `client` del pool: `BEGIN` inicia la transacción, `COMMIT` confirma todo y `ROLLBACK` lo deshace si falla. Al terminar, `release()` devuelve la conexión al pool.
 
-## Alpha: primera entrega
+## Alpha: catálogos e inventario
 
 Los módulos usan `routes.js` y `service.js`. `utils/catalogos.js` reúne validaciones de texto, identificadores y paginación; reutiliza la normalización existente. No se agregan dependencias. La ampliación de proveedores descrita abajo sí actualiza su definición en `db/schema.sql`.
 
@@ -218,7 +210,7 @@ Los módulos usan `routes.js` y `service.js`. `utils/catalogos.js` reúne valida
 | `/api/articulos` | GET catálogo, POST alta, PUT `/:id` edición completa de campos editables |
 | `/api/articulos/:id/cardex` | GET historial paginado del artículo; no registra ni modifica movimientos |
 
-**Permisos del backend definidos por el usuario:** clientes y proveedores permiten Administrador General y Administración. Categorías permite Administrador General y Bodega tanto para lectura como escritura. Artículos y consulta de Cardex permiten solo Bodega. Administración no accede al catálogo ni al inventario físico; su menú contiene Clientes y Proveedores, con Estadísticas y Presupuestos indicados como pendientes, sin endpoints nuevos. Todos requieren sesión activa. Las protecciones y opciones del frontend acompañan estos permisos.
+**Permisos del backend:** clientes/proveedores permiten Administrador General y Administración. Categorías de artículos, artículos, Cardex e inventario físico permiten Administrador General y Bodega. Administración no accede al catálogo ni al inventario físico. Todos requieren sesión activa; el frontend acompaña estos permisos.
 
 Listados: `q`, `pagina` (inicia en 1), `limite` (20 por defecto, máximo 100). Respuesta `{ registros, total, pagina, limite }`. Clientes/proveedores buscan por RUT o razón social, categorías por nombre. La búsqueda por RUT usa el texto almacenado sin puntos. Artículos buscan por nombre/código interno/barras y admiten `id_categoria`, `activo=true|false` y `critico=true`; filtro vacío significa todos. Los valores van parametrizados; los comodines escritos por el usuario se buscan literalmente.
 
@@ -230,7 +222,7 @@ Regiones y comunas se consultan en PostgreSQL: `region` y `comuna`. GET `/api/cl
 
 `proveedor` y `cliente` guardan `id_comuna` como FK y `ciudad` como texto. La región se deriva de la comuna. `datos_bancarios_proveedor` tiene PK propia `id_datos_bancarios`, FK obligatoria `id_proveedor`, los cuatro datos bancarios obligatorios (`banco`, `tipo_cuenta`, `numero_cuenta`, `email_pagos`) y `activo BOOLEAN NOT NULL DEFAULT TRUE`. La relación es cero a muchas cuentas por proveedor. Correo se valida y pasa a minúsculas; número de cuenta es texto para conservar ceros iniciales. No se impone unicidad nueva al número de cuenta.
 
-GET devuelve `cuentas_bancarias: []` y `ejecutivos: []`, mediante agregaciones JSON que no duplican filas del listado. POST y PUT exigen una lista explícita `cuentas_bancarias`, vacía si no se agregan cuentas y con máximo técnico de 50 entradas por petición. Cada entrada contiene los cuatro campos, `activo` booleano (predeterminado true si se omite) e `id_datos_bancarios` solo cuando ya existe. Se rechazan IDs repetidos y cuentas de otro proveedor. Las cuentas omitidas en una edición se conservan sin cambios; no existe eliminación de cuentas guardadas. Inactivar una cuenta conserva su ID y datos. Todo se guarda con la auditoría anterior/nueva en la transacción del proveedor y bajo el bloqueo de su cabecera. Los pagos no están implementados: no hay selección de cuenta para pagos ni inactivación automática al pagar. El historial bancario de cada pago se definirá con ese módulo; la cuenta actual es editable y la auditoría conserva sus cambios.
+GET devuelve `cuentas_bancarias: []` y `ejecutivos: []`, mediante agregaciones JSON que no duplican filas del listado. POST y PUT exigen una lista explícita `cuentas_bancarias`, vacía si no se agregan cuentas y con máximo técnico de 50 entradas por petición. Cada entrada contiene los cuatro campos, `activo` booleano (predeterminado true si se omite) e `id_datos_bancarios` solo cuando ya existe. Se rechazan IDs repetidos y cuentas de otro proveedor. Las cuentas omitidas en una edición se conservan sin cambios; no existe eliminación de cuentas guardadas. Inactivar una cuenta conserva su ID y datos. Todo se guarda con la auditoría anterior/nueva en la transacción del proveedor y bajo el bloqueo de su cabecera. Los pagos están implementados, pero no seleccionan cuenta bancaria ni la inactivan automáticamente. La cuenta actual es editable y la auditoría conserva sus cambios.
 
 `ejecutivo_comercial` tiene FK a `proveedor`, ID propio y `nombre`, `rut`, `cargo`, `email`, `telefono`. Un proveedor puede tener cero o varios ejecutivos; si se agrega uno, sus cinco campos son obligatorios. Los RUT se normalizan y validan; no se repiten dentro del mismo proveedor, pero pueden aparecer en otros. Los correos se validan y normalizan; teléfono admite texto de hasta 30 caracteres. El límite técnico de la API es 50 ejecutivos por ficha.
 
@@ -238,21 +230,21 @@ POST y PUT reciben la ubicación y una lista explícita `ejecutivos` (vacía si 
 
 El cambio a múltiples cuentas está definido en `db/schema.sql` y requiere adaptar la base instalada antes de utilizar el código nuevo. No se crearon migraciones ni se ejecutó SQL durante esta entrega, por decisión del usuario. No ejecutar `schema.sql` como actualización: elimina el esquema. Una adaptación futura deberá conservar las cuentas actuales y asignarles ID propio y estado activo. `tests/proveedores-cuentas.test.js` comprueba el contrato y las transacciones con conexiones simuladas, sin leer credenciales ni modificar PostgreSQL; ejecutar `node --test tests/proveedores-cuentas.test.js` desde backend.
 
-### Contactos de clientes en dos tablas
+### Contactos de clientes por área
 
 `contacto_cliente` almacena los contactos de ambas áreas con `id_contacto`, FK `id_cliente`, `area`, `nombre`, `rut`, `cargo`, `email` y `telefono`. CHECK admite Proyecto o Finanzas y `UNIQUE (id_cliente, area, rut)` impide repetir un RUT dentro de la misma área del cliente. La API conserva `contactos_proyecto` y `contactos_finanzas`, con un máximo de tres por área. Las consultas y escrituras filtran por cliente y área para impedir modificar contactos ajenos o moverlos entre apartados por su ID.
 
-GET `/api/clientes` incluye dos listas: `contactos_proyecto` y `contactos_finanzas`. POST y PUT requieren ambas listas explícitas; pueden estar vacías, sin inventar un mínimo obligatorio por área. Cada contacto agregado exige sus cinco datos. Se validan RUT, correo y longitudes; correo en minúsculas y RUT sin puntos. El límite técnico es 50 por área. Los IDs existentes se conservan y deben pertenecer al cliente y a la tabla correspondiente; un ID de proyectos no se utiliza para modificar finanzas. Al quitar un contacto y guardar, se elimina de esa tabla y la auditoría conserva el valor anterior.
+GET `/api/clientes` incluye dos listas: `contactos_proyecto` y `contactos_finanzas`. POST y PUT requieren ambas listas explícitas; pueden estar vacías, sin inventar un mínimo obligatorio por área. Cada contacto agregado exige sus cinco datos. Se validan RUT, correo y longitudes; correo en minúsculas y RUT sin puntos. El máximo es tres contactos por área. Los IDs existentes se conservan y deben pertenecer al cliente y al área correspondiente; un ID de proyectos no se utiliza para modificar finanzas. Al quitar un contacto y guardar, se elimina de `contacto_cliente` y la auditoría conserva el valor anterior.
 
 La ficha se bloquea durante la edición y ambos grupos se guardan con la misma transacción y auditoría. Un error de finanzas revierte también los cambios de proyectos y de la ficha. Se mantienen los permisos existentes. La ubicación ya presente en `schema.sql` se conecta al backend y al formulario. Esta modificación no agrega datos del representante legal: ese punto de la especificación sigue pendiente. No se generan migraciones ni se ejecuta SQL; adaptar la base instalada es un paso separado, sin reiniciarla con `schema.sql`.
 
-Stock disponible y alerta se calculan en SQL: `stock_actual - stock_comprometido`, alerta cuando es menor o igual al mínimo (también para mínimo cero). Los saldos y PMP no son editables desde estas rutas; se rechaza su envío. `precio_lista` ya no aparece en el esquema actual y no se recibe ni se expone en el catálogo.
+Stock disponible y alerta se calculan en SQL: `stock_actual - stock_comprometido`, alerta cuando es menor o igual al mínimo (también para mínimo cero). Los saldos y PMP no son editables desde estas rutas; se rechaza su envío. `precio_lista` es obligatorio, editable manualmente y se expone en el catálogo; ingresos y PMP no lo actualizan automáticamente.
 
-Altas y ediciones guardan auditoría con el mismo client; las ediciones bloquean la fila para capturar el valor anterior real. El responsable proviene de `req.user.id_usuario`. Duplicados producen 409, datos inválidos 400 e IDs inexistentes 404. No se implementan aún compras, movimientos, cálculo de PMP, reservas, reversas, versionado de artículos o políticas automáticas de conservación. La auditoría de ediciones no equivale a versionado del catálogo.
+Altas y ediciones guardan auditoría con el mismo client; las ediciones bloquean la fila para capturar el valor anterior real. El responsable proviene de `req.user.id_usuario`. Duplicados producen 409, datos inválidos 400 e IDs inexistentes 404. Compras, movimientos, PMP, asignaciones y reversas se gestionan en sus módulos. No hay versionado del catálogo ni políticas automáticas de conservación. La auditoría de ediciones no equivale a versionado del catálogo.
 
 ## Inventario físico: conteo sin ajustes automáticos
 
-Decisión expresa del usuario: el conteo solo registra evidencia y muestra diferencias para que el empleado gestione el cambio posteriormente. Sustituye el ajuste automático descrito en el informe. No modifica stock actual, comprometido, Cardex ni PMP; no implementa todavía la operación manual de ajuste. El cálculo del PMP en ingresos o reversas queda fuera de esta entrega.
+Decisión expresa del usuario: el conteo solo registra evidencia y muestra diferencias para que el empleado gestione el cambio posteriormente. Sustituye el ajuste automático descrito en el informe. No modifica stock actual, comprometido, Cardex ni PMP; no aplica ajustes desde el conteo; el registro manual AJUSTE pertenece a movimientos. Ingresos y correcciones calculan PMP desde movimientos, independientemente del conteo.
 
 Acceso en todas las rutas: Bodega/Logística y Administrador General, con sesión activa.
 
@@ -265,9 +257,9 @@ Acceso en todas las rutas: Bodega/Logística y Administrador General, con sesió
 | `PUT /api/inventario-fisico/:id/articulos/:idArticulo` | Guarda o corrige el conteo con `{ "stock_fisico": "8.000" }`. |
 | `PATCH /api/inventario-fisico/:id/finalizar` | Cierra el conteo; no necesita cuerpo. Ya no admite correcciones. |
 
-Una fila por artículo en cada inventario; puede contarse otra vez en inventarios posteriores. Al primer registro se captura `articulo.stock_actual` (no el disponible); las correcciones conservan esa referencia. Diferencia = físico − sistema, calculada en PostgreSQL para conservar precisión: sistema 10 y físico 8 muestra −2; sistema 10 y físico 12 muestra +2. No es una comparación en vivo con futuros movimientos de stock. Se acepta cero y hasta tres decimales, sin cantidades negativas.
+Una fila por artículo en cada inventario; puede contarse otra vez en inventarios posteriores. Al primer registro se captura el disponible en bodega (`stock_actual - stock_comprometido`); las correcciones conservan esa referencia. Diferencia = físico − sistema, calculada en PostgreSQL para conservar precisión: sistema 10 y físico 8 muestra −2; sistema 10 y físico 12 muestra +2. No es una comparación en vivo con futuros movimientos de stock. Se acepta cero y hasta tres decimales, sin cantidades negativas.
 
-Cada modificación y su auditoría se guardan en una transacción. El bloqueo de la cabecera serializa conteos y cierre, y los totales cuentan artículos distintos. No hay eliminación ni reapertura. Utiliza las tablas existentes, sin ejecutar ni modificar `schema.sql`. La interfaz permite crear y abrir conteos, seleccionar artículos, guardar/corregir cantidades, consultar diferencias y finalizar. Quedan pendientes el ajuste manual y la comprobación integrada con PostgreSQL y navegador.
+Cada modificación y su auditoría se guardan en una transacción. El bloqueo de la cabecera serializa conteos y cierre, y los totales cuentan artículos distintos. No hay eliminación ni reapertura. Utiliza las tablas existentes, sin ejecutar ni modificar `schema.sql`. La interfaz permite crear y abrir conteos, seleccionar artículos, guardar/corregir cantidades, consultar diferencias y finalizar. AJUSTE se registra por separado desde movimientos. Las comprobaciones históricas con tablas temporales no equivalen a un recorrido de navegador.
 
 ### Comprobación sin modificar datos
 
@@ -289,73 +281,67 @@ GET `/api/clientes/:id` y GET `/api/proveedores/:id` consultan una ficha con los
 
 `articulo` incorpora `bodega_sector` obligatorio, `descripcion` opcional (hasta 5000 caracteres en la API), `precio_lista` obligatorio en CLP enteros no negativos y `fecha_actualizacion_precio` automática. Código de barras, ubicación y categoría son obligatorios también en el esquema. El formulario y listado de `Articulos.jsx` incluyen estos datos. La fecha corresponde al precio de lista: se establece al crear y cambia al editar solo si cambia el valor numérico del precio. Stock y PMP permanecen protegidos y la operación se audita en su transacción.
 
-`ultimo_costo_compra` se consulta, no se almacena: toma `costo_unitario` del último INGRESO con `id_documento` y sin REVERSA que lo referencie, ordenando por fecha e identificador. Sin coincidencias se muestra «Sin compras registradas». Esta asociación documental es provisional: falta concretar la clasificación de compras y el tratamiento de devoluciones parciales cuando se implemente el registro de movimientos. El stock disponible mantiene la resta actual menos comprometido; la gestión del compromiso sigue pendiente. No se implementan movimientos nuevos en este cambio.
+`ultimo_costo_compra` se consulta, no se almacena: toma `costo_unitario` del último INGRESO con `id_detalle_documento` y saldo neto positivo, ordenando por fecha e identificador. Sin coincidencias se muestra «Sin compras registradas». Las compras se reconocen mediante `id_detalle_documento`; un ingreso parcialmente corregido sigue siendo elegible si conserva cantidad neta positiva. El disponible resta comprometido al total y USO_INTERNO gestiona ese compromiso.
 
 Unidad de medida del artículo: selector de Unidad (UN), Metro (M), Metro cuadrado (M2), Metro cúbico (M3), Kilogramo (KG) y Litro (L). Se conserva la columna de texto existente y el backend rechaza otros valores. No se convierten cantidades ni se modifican registros existentes automáticamente.
 
-Las cantidades de artículos UN deben ser enteras (se acepta 2.000 como 2, sin redondear fracciones). Stock mínimo y conteos lo validan en backend; en conteos se consulta la unidad del artículo bajo bloqueo. Los campos del frontend usan paso 1 para UN y 0.001 para las demás unidades, incluido el borrador de movimientos. El registro real de movimientos continúa pendiente. No cambia el tipo NUMERIC ni se modifican datos existentes.
+Las cantidades de artículos UN deben ser enteras (se acepta 2.000 como 2, sin redondear fracciones). Stock mínimo y conteos lo validan en backend; en conteos se consulta la unidad del artículo bajo bloqueo. Los campos del frontend usan paso 1 para UN y 0.001 para las demás unidades, incluido el borrador de movimientos. El registro de movimientos también valida las unidades. No cambia el tipo NUMERIC ni se modifican datos existentes.
 
-El borrador de EGRESO selecciona la obra por nombre y cliente, con búsqueda y paginación, manteniendo el ID interno. GET `/api/articulos/obras` permite esa consulta de lectura bajo el permiso Bodega del módulo; devuelve solo ID, nombre y razón social, con filtros parametrizados. Incluye carga, lista vacía y reintento. No registra aún movimientos ni altera el esquema.
+El formulario de EGRESO selecciona la obra por nombre y cliente, con búsqueda y paginación, manteniendo el ID interno. GET `/api/articulos/obras` permite esa consulta de lectura bajo los permisos de Administrador General y Bodega del módulo; devuelve solo ID, nombre y razón social, con filtros parametrizados. Incluye carga, lista vacía y reintento. La consulta del selector no registra movimientos.
 
-GET `/api/articulos/:id`, protegido para Bodega, devuelve la ficha completa del artículo para su pantalla de edición mediante `obtener(id)` en el servicio de artículos. Valida identificador, parametriza la consulta y devuelve 404 cuando no existe. No modifica datos ni cambia el esquema.
+GET `/api/articulos/:id`, protegido para Administrador General y Bodega, devuelve la ficha completa del artículo para su pantalla de edición mediante `obtener(id)` en el servicio de artículos. Valida identificador, parametriza la consulta y devuelve 404 cuando no existe. No modifica datos ni cambia el esquema.
 
-### Documentos de proveedores: primera entrega de borradores
+### Documentos de proveedores
 
-`src/modules/documentos-proveedor/routes.js` protege todas las rutas para Administrador General y Administración. `service.js` valida cabecera y hasta 100 líneas, consulta documentos, valida proveedor y referencias y guarda documento, detalle y auditoría en una sola transacción. No implementa confirmación, eliminación, impresión ni movimientos de inventario.
+`src/modules/documentos-proveedor/routes.js` restringe consulta, registro, edición y PDF a Administrador General y Administración. `service.js` valida cabecera, proveedor, referencias y hasta 100 líneas y guarda documento, detalles y auditoría en una transacción. No existe estado documental ni flujo de borrador/confirmación.
 
-Rutas bajo `/api/documentos-proveedor`: GET `/articulos` busca artículos activos con ID, código, nombre, unidad y precio de lista, sin exponer PMP; GET `/:proveedor` lista documentos paginados; GET `/:proveedor/:id` obtiene cabecera y líneas; POST `/:proveedor` crea un borrador; PUT `/:proveedor/:id` edita solo borradores. Los documentos se restringen por proveedor. Una nota de crédito en borrador exige un documento original del mismo proveedor que no sea otra nota ni ella misma. Sus efectos contables y físicos quedan pendientes.
+Bajo `/api/documentos-proveedor`, GET `/articulos` selecciona artículos activos sin exponer PMP; GET `/:proveedor` lista documentos; GET `/:proveedor/:id` obtiene el detalle; POST `/:proveedor` registra y PUT `/:proveedor/:id` edita según bloqueos de recepción, pagos, NC y guías facturadas. Las rutas específicas de referencias y PDF preceden a los identificadores generales.
 
-El esquema añade a `documento_tributario`: fecha de ingreso, observaciones, estado documental separado del estado de pago, porcentajes de descuento general y pronto pago, tasa de IVA y total neto. `detalle_documento` guarda artículo, fecha, cantidad, costo neto unitario, precio de lista, tres porcentajes sucesivos y observaciones. El backend comprueba proveedor/tipo/folio antes de guardar; por decisión del usuario, el esquema ya no contiene el índice único parcial que protegía esa combinación. La tabla `descuento_documento` se retiró del esquema: los descuentos utilizados se guardan exclusivamente en la cabecera y en los tres campos de cada detalle.
+Cantidades, costos y descuentos conservan sus precisiones; los importes finales y descuentos se redondean al peso con BigInt. La API recalcula totales y aplica 19 % a documentos nuevos; NC copia la tasa de su factura. El precio de lista documental conserva una referencia histórica sin actualizar el catálogo. El margen estima venta neta frente a costo neto tras descuentos por producto, sin descuentos generales o pronto pago.
 
-El cálculo usa BigInt para aritmética decimal exacta. Subtotal suma importes brutos redondeados por línea a centésimos; el neto de líneas aplica los tres factores de descuento en orden y redondea a centésimos por línea. Después se aplican descuento general y pronto pago, redondeando en cada etapa; se calcula IVA y total. La API ignora totales enviados y recalcula. La tasa propuesta inicialmente es 19 y puede editarse; no constituye una clasificación tributaria automática. Los valores netos de costos y cantidades no se modifican en el catálogo al guardar.
-
-El margen visible es una estimación de margen sobre venta neta, suponiendo precio de lista con IVA incluido y costo neto tras descuentos por producto. Excluye descuentos generales y pronto pago. No se almacena un porcentaje redundante. Falta validar esta convención con la empresa antes de la confirmación de ingresos.
-
-Esta entrega modifica solo los archivos del esquema: no aplica SQL a la base instalada. Se requiere incorporar las columnas, tabla e índice antes de utilizar los endpoints. No ejecutar `schema.sql` sobre datos que deban conservarse: recrea el esquema completo. Pruebas en `tests/documentos-proveedor.test.js` simulan persistencia, rollback, unidades reales y cálculos; no son pruebas contra PostgreSQL.
+NC registra corrección global de monto, sin líneas ni efectos físicos. Facturas pueden agrupar guías sin duplicar recepción. Los totales se reconstruyen al consultar y no se almacenan como columnas derivadas.
 
 ### Registro de documentos y recepción física de compras (flujo vigente)
 
-Esta sección reemplaza el comportamiento de borradores descrito en la primera entrega: Administración o Administrador General registra el documento como `Registrado`. Sus cantidades y costos quedan bloqueados; GET permite consultarlo. Los borradores anteriores pueden completarse mediante PUT y pasan a Registrado. Registrar no afecta stock, PMP ni precio de lista. No se implementa todavía la aplicación de notas de crédito a cantidades o costos; se excluyen expresamente de recepción.
+Registrar un documento no afecta stock, PMP ni precio de lista. Recepción física es una operación separada para Administrador General y Bodega, sin estado documental y excluyendo NC y facturas que agrupan guías.
 
-`src/modules/recepciones-compra/routes.js` y `service.js` implementan GET `/api/recepciones-compra`, GET `/:id` y POST `/:id`, exclusivamente para Bodega. El listado busca por folio, proveedor o RUT y muestra si quedan materiales pendientes. El detalle calcula recibido y pendiente por línea usando movimientos INGRESO vinculados, excluyendo originales con REVERSA. No se guarda una cantidad recibida redundante en el detalle.
+`src/modules/recepciones-compra/routes.js` y `service.js` implementan GET `/api/recepciones-compra`, GET `/:id` y POST `/:id`. Listan cantidades recibidas y pendientes desde INGRESO vinculados a detalles, descontando correcciones parciales. `movimiento_cardex.id_detalle_documento` enlaza el ingreso con la línea comprada.
 
-`movimiento_cardex.id_detalle_documento` enlaza el ingreso con la línea comprada; `id_operacion_recepcion` UUID identifica la confirmación. La pareja es única por línea. El backend serializa el UUID con bloqueo advisory transaccional, bloquea documento y artículos (estos en orden por ID), valida estado, tipo, pertenencia de líneas, cantidad pendiente, actividad y unidad del artículo. Un reintento idéntico devuelve los movimientos existentes; reutilizar UUID con otro documento, responsable, observaciones o cantidades devuelve 409. El bloqueo del documento serializa recepciones concurrentes y el de artículo protege stock y PMP entre documentos distintos.
+La confirmación bloquea documento y artículos en orden por ID, valida tipo, pertenencia de líneas, cantidad pendiente, actividad y unidad. No usa UUID ni reconoce reintentos: cada confirmación es una nueva recepción. El bloqueo documental serializa recepciones concurrentes y el de artículo protege stock/PMP entre documentos distintos.
 
 Cada recepción genera INGRESO, actualiza stock y PMP, y registra auditoría en la misma transacción. Responsable es el usuario autenticado y fecha es la del registro efectivo. Costo neto unitario aplicado: los tres descuentos sucesivos del material, descuento general y pronto pago ya concedidos en el documento, sin IVA, redondeado a cuatro decimales. PMP nuevo = (stock anterior * PMP anterior + cantidad recibida * costo aplicado) / stock nuevo, a cuatro decimales. El precio de lista no se modifica. Los descuentos condicionados a un pago futuro no se determinan automáticamente en este flujo; los porcentajes registrados se consideran concedidos. Los totales documentales y costos unitarios tienen precisiones distintas, por lo que el detalle documental sigue siendo respaldo de los importes tributarios y no una reconstrucción por redondeo del costo unitario.
 
-`tests/recepciones-compra.test.js` simula parcialidad, límites, costos, unidades, reintentos y rollback de auditoría. También se verificó manualmente el SQL del flujo contra tablas temporales PostgreSQL con datos sintéticos, sin tocar las tablas reales. No equivale a una prueba de navegador ni a una prueba concurrente con múltiples conexiones.
+`tests/recepciones-compra.test.js` simula parcialidad, límites, costos, unidades y rollback de auditoría. También se verificó manualmente el SQL del flujo contra tablas temporales PostgreSQL con datos sintéticos, sin tocar las tablas reales. No equivale a una prueba de navegador ni a una prueba concurrente con múltiples conexiones.
 
-Para usarlo en la base instalada faltan las ampliaciones de documentos/detalle y los dos enlaces de movimiento preparados en `db/schema.sql`; no se ejecutó ese archivo ni una migración sobre la base. No se deben asociar factura y guía de una misma entrega como dos compras independientes: su conciliación documental todavía requiere definir el enlace y evitar la doble recepción.
+La estructura requerida está en `db/schema.sql`; no ejecutarlo sobre una base con datos. Las facturas agrupadas remiten a sus guías, que conservan la recepción física original.
 
 `src/scripts/crearUsuariosPrueba.js` carga cuatro cuentas ficticias para Administración, Bodega, Supervisor y Técnico, después del seed mínimo. Incluye datos fijos, RUT válidos y contraseñas bcrypt. Inserta en una transacción, verifica roles y omite conflictos de RUT/correo sin actualizar cuentas existentes. Se ejecuta manualmente y no modifica al administrador. Las credenciales de desarrollo están en README.md.
 
 ### Recepción desde un artículo
 
-GET `/api/recepciones-compra/articulos/:id/pendientes` comparte la autorización de Bodega y consulta líneas del artículo activo en documentos Registrados de factura, boleta o guía, con cantidad pendiente mayor a cero. Busca por folio, proveedor o RUT y pagina los resultados. Devuelve el costo neto aplicado con descuentos, obtenido con la misma función de recepción. No añade columnas ni cambia el endpoint POST de confirmación: ambas entradas utilizan `recibir`, con los mismos bloqueos, validaciones, auditoría e idempotencia.
+GET `/api/recepciones-compra/articulos/:id/pendientes` comparte la autorización de Administrador General y Bodega y consulta líneas del artículo activo en documentos de factura, boleta o guía, con cantidad pendiente mayor a cero. Busca por folio, proveedor o RUT y pagina los resultados. Devuelve el costo neto aplicado con descuentos, obtenido con la misma función de recepción. No añade columnas ni cambia el endpoint POST de confirmación: ambas entradas utilizan `recibir`, con los mismos bloqueos, validaciones y auditoría, sin UUID de recepción.
 
-### Registro manual de movimientos: primera entrega del backend
+### Registro manual de movimientos
 
-`src/modules/movimientos/routes.js` y `service.js` exponen POST `/api/movimientos/:idArticulo`, solo para Bodega. Tipos implementados: INGRESO libre, EGRESO a obra, MERMA con obra opcional y AJUSTE firmado. USO_INTERNO, DEVOLUCION_PROVEEDOR y REVERSA se rechazan por ahora, pendientes de acordar asignaciones, referencias y restricciones. Esta entrega no conecta aún los formularios preliminares con la API.
+`src/modules/movimientos/routes.js` y `service.js` exponen POST `/api/movimientos/:idArticulo` para Administrador General y Bodega. Exigen tipo, cantidad no nula, justificación e `id_operacion` UUID v4; responsable desde sesión. No aceptan stock ni PMP impuestos por formulario.
 
-Todos exigen `tipo_movimiento`, cantidad no nula, `justificacion` e `id_operacion` UUID v4. INGRESO exige costo neto unitario no negativo; EGRESO exige obra existente y `id_usuario_receptor` activo, genera recepción pendiente de firma y conserva precio de lista vigente desde el artículo. MERMA puede asociarse a obra. AJUSTE acepta diferencias positivas o negativas y conserva PMP. Cantidades de UN son enteras y las otras unidades admiten hasta tres decimales. No se admiten saldos ni PMP impuestos por el formulario; el actor siempre viene de la sesión.
+INGRESO libre exige costo neto no negativo y pondera PMP con BigInt a cuatro decimales. MERMA descuenta disponible al PMP actual y puede asociarse a obra. AJUSTE conserva PMP, admite diferencias de ambos signos y no deja existencias por debajo del comprometido. UN exige cantidades enteras; otras unidades admiten tres decimales. Artículo, saldo, movimiento y auditoría se guardan juntos bajo bloqueo.
 
-EGRESO y MERMA reciben cantidades positivas y descuentan existencias disponibles al PMP actual; no consumen asignaciones en esta primera entrega. AJUSTE conserva PMP y no puede dejar existencias por debajo de las comprometidas. INGRESO aumenta existencias y pondera PMP con aritmética BigInt, redondeando a cuatro decimales. Ninguno modifica precio de lista o stock comprometido. El artículo debe estar activo y se bloquea FOR UPDATE; movimiento, saldo, recepción si corresponde y auditoría se confirman juntos.
-
-La confirmación usa bloqueo advisory por UUID. Su UUID, solicitud canónica, movimiento y saldo se conservan dentro de `registro_auditoria.valores_nuevos` con acción REGISTRAR_MOVIMIENTO. Un reintento igual devuelve el resultado original sin nuevas escrituras; cambiar datos o actor con el mismo UUID devuelve 409. La comparación de JSONB es estructural para no depender del orden de claves. No se añadieron columnas ni se ejecutó SQL en la base instalada para esta entrega. `tests/movimientos.test.js` simula aritmética, límites, responsables, recepción, rollback e idempotencia; no verifica concurrencia real ni navegador.
+La confirmación usa bloqueo advisory por UUID y conserva solicitud canónica/resultado en auditoría. Un reintento igual devuelve el resultado original; otro dato o actor con el mismo UUID produce 409. Este mecanismo es independiente de recepción de compras, que no usa UUID.
 
 ### Siete tipos de movimiento y correcciones parciales (comportamiento vigente)
 
-El servicio de movimientos admite los siete tipos existentes. Esta sección sustituye las limitaciones de la primera entrega. El esquema incorpora únicamente `movimiento_cardex.id_movimiento_origen`, FK al mismo Cardex, para enlazar un EGRESO con una entrega USO_INTERNO o una DEVOLUCION_PROVEEDOR con su INGRESO. REVERSA conserva el enlace específico `id_movimiento_revertido`. No se añaden destino ni vehículos. El receptor se obtiene siempre de `recepcion_material`, sin duplicar un ID de técnico en el movimiento.
+El servicio admite INGRESO, EGRESO, USO_INTERNO, MERMA, AJUSTE, DEVOLUCION_PROVEEDOR y REVERSA. El esquema utiliza `movimiento_cardex.id_movimiento_origen`, FK al mismo Cardex, para enlazar un EGRESO con una entrega USO_INTERNO o una DEVOLUCION_PROVEEDOR con su INGRESO. REVERSA conserva el enlace específico `id_movimiento_revertido`. No se añaden destino ni vehículos. El receptor se obtiene siempre de `recepcion_material`, sin duplicar un ID de técnico en el movimiento.
 
-USO_INTERNO exige un técnico activo, crea recepción pendiente de firma y aumenta comprometido sin reducir total. El EGRESO con origen USO_INTERNO exige obra y toma el receptor de esa entrega; reduce total y comprometido en la misma cantidad y usa PMP actual. El egreso directo conserva obra y receptor obligatorios y solo consume disponible en bodega. Una devolución exige INGRESO original respaldado por documento de proveedor, puede ser parcial y usa su costo original; reduce cantidad y valor y recalcula PMP del saldo restante. Los precios comerciales no se modifican.
+USO_INTERNO exige un técnico activo, crea recepción pendiente de firma y aumenta comprometido sin reducir total. Gamma genera el EGRESO con origen USO_INTERNO desde hojas: reduce total y comprometido y usa PMP actual. El EGRESO directo de Bodega exige obra, obtiene receptor de su técnico asignado y consume solo disponible; rechaza un origen USO_INTERNO enviado por formulario. Una devolución exige INGRESO original respaldado por documento de proveedor, puede ser parcial y usa su costo original; reduce cantidad y valor y recalcula PMP del saldo restante. Los precios comerciales no se modifican.
 
 REVERSA recibe cantidad positiva y motivo; el servidor determina el signo y conserva el original. No admite revertir una REVERSA. Se permite corregir parcialmente varias veces sin superar lo que queda reversible. INGRESO resta las reversas previas y devoluciones netas; USO_INTERNO resta reversas y consumos netos. Revertir una asignación solo libera lo no consumido. Revertir un egreso desde asignación devuelve material al total y al comprometido del técnico. Revertir AJUSTE conserva PMP; las demás correcciones de cantidad valoran el efecto inverso al costo del original. Si la valoración restante resulta negativa, se rechaza para revisión, sin producir costos negativos. Cuando la cantidad queda en cero en una operación que recalcula PMP, se establece PMP cero.
 
 El registro bloquea primero el documento del original, cuando existe, y luego el artículo, siguiendo el orden de recepción de compras. Bajo ese bloqueo calcula los límites sobre el historial del artículo, sin sobrescribirlo; se mantienen transacción, auditoría e idempotencia. Los movimientos y las reservas no pueden dejar stock negativo ni disponible negativo. La cantidad almacenada de REVERSA refleja el signo del efecto; en USO_INTERNO refleja la liberación de comprometido. La contabilidad de recibido por compra resta cantidades de reversas parciales en lugar de excluir todo ingreso que tenga una reversa. El último costo de compra conserva un ingreso parcialmente revertido mientras tenga cantidad neta positiva.
 
-GET `/api/movimientos/receptores` entrega ID, nombre y rol de usuarios activos, con búsqueda y paginación; `tecnico=true` restringe al rol Técnico. GET `/api/movimientos/:idArticulo/referencias?tipo=...` entrega orígenes elegibles para EGRESO, DEVOLUCION_PROVEEDOR o REVERSA, cantidad restante y datos de receptor/proveedor, con paginación y búsqueda. Comparten el permiso exclusivo de Bodega. La consulta de referencias lee el historial del artículo y calcula saldos en memoria, una limitación de rendimiento a revisar si crece mucho el historial. La futura integración Gamma debe enlazar sus egresos con estas asignaciones para no llevar una segunda contabilidad de consumo independiente.
+GET `/api/movimientos/receptores` entrega ID, nombre y rol de usuarios activos, con búsqueda y paginación; `tecnico=true` restringe al rol Técnico. GET `/api/movimientos/:idArticulo/referencias?tipo=...` entrega orígenes elegibles para DEVOLUCION_PROVEEDOR o REVERSA, cantidad restante y datos de receptor/proveedor, con paginación y búsqueda. Comparten permisos de Administrador General y Bodega. La consulta de referencias lee el historial del artículo y calcula saldos en memoria, una limitación de rendimiento a revisar si crece mucho el historial. Gamma enlaza sus egresos con estas asignaciones y comparte el cálculo de saldos.
 
-Verificación: pruebas simuladas de los siete tipos y pruebas manuales sobre tablas temporales PostgreSQL para asignar, consumir, revertir cantidades parcialmente, devolver al proveedor, rechazar exceso y comprobar rollback. Otra comprobación temporal validó que recibir 6 y revertir 2 deja recibido 4, no cero. No se probaron navegador ni concurrencia con múltiples conexiones. No se ejecutó SQL sobre las tablas reales; las ampliaciones pendientes de schema.sql siguen siendo requisito para usar este flujo.
+Verificación: pruebas simuladas de los siete tipos y pruebas manuales sobre tablas temporales PostgreSQL para asignar, consumir, revertir cantidades parcialmente, devolver al proveedor, rechazar exceso y comprobar rollback. Otra comprobación temporal validó que recibir 6 y revertir 2 deja recibido 4, no cero. No se probaron navegador ni concurrencia con múltiples conexiones. No se ejecutó SQL sobre las tablas reales; la base instalada debe revisarse contra el esquema vigente antes de utilizar este flujo.
 
 ### Fecha de registro automática del documento
 
@@ -365,46 +351,30 @@ Verificación: pruebas simuladas de los siete tipos y pruebas manuales sobre tab
 
 `movimiento_cardex` ya no declara `id_documento` en `db/schema.sql`. Un ingreso de compra conserva `id_detalle_documento`, desde el cual se obtiene `detalle_documento.id_documento`. Una devolución sigue `id_movimiento_origen`; una reversa sigue `id_movimiento_revertido`. El servicio recorre estas referencias hasta encontrar el detalle, también al revertir una devolución, con protección contra ciclos y referencias a otro artículo. Un ingreso libre puede no tener documento.
 
-El historial utilizado por los selectores devuelve `id_documento_respaldo` como dato calculado; no es otra columna. La recepción de compras comprueba sus reintentos mediante el detalle y guarda el ingreso sin copiar el documento. Para registrar correcciones se mantiene el bloqueo del documento antes del artículo. La consulta de último costo de compra reconoce compras mediante `id_detalle_documento`.
+El historial utilizado por los selectores devuelve `id_documento_respaldo` como dato calculado; no es otra columna. La recepción de compras calcula lo recibido mediante el detalle y guarda el ingreso sin copiar el documento; no reconoce reintentos. Para registrar correcciones se mantiene el bloqueo del documento antes del artículo. La consulta de último costo de compra reconoce compras mediante `id_detalle_documento`.
 
 Esta adaptación modifica el esquema y el backend, sin alterar la base instalada. Antes de eliminar la columna en una base con datos existentes, comprobar que sus vínculos puedan recuperarse desde el detalle o las referencias; no descartar vínculos antiguos que solo estén en esa columna. Verificación: 70 pruebas automatizadas correctas y siete comprobaciones con tablas temporales PostgreSQL para resolución directa, devolución, reversa, ausencia de documento, ciclos y aislamiento por artículo.
 
 
 ### Recepciones sin identificador de operación (comportamiento vigente)
 
-Por decisión del usuario se retiró `movimiento_cardex.id_operacion_recepcion` y su restricción única del esquema. Recepción de compras ya no genera UUID, conserva confirmaciones en sessionStorage ni reconoce solicitudes repetidas. Cada confirmación se procesa como una recepción nueva. Se mantienen el bloqueo del documento y de los artículos, la validación del saldo pendiente, la transacción y la auditoría. El formulario deshabilita confirmar mientras envía y vuelve a consultar el documento después de un error; no reenvía automáticamente. Si una solicitud anterior se confirmó pero no llegó su respuesta, otra confirmación puede registrar otra recepción mientras exista cantidad pendiente: revisar el historial y corregir errores mediante REVERSA. Esta decisión solo afecta las recepciones de compra; otros movimientos conservan sus mecanismos existentes. No se modificó la base instalada.
-
-
-### Revisión de datos derivados del esquema
-
-Se eliminó `descuento_documento`, sin consultas ni formularios que dependieran de ella. No se ejecutó el esquema en la base instalada.
-
-`tasa_iva` es un porcentaje por documento, editable en el formulario y validado por el backend; 19 es su valor inicial. `iva` es el importe calculado, no el porcentaje. Se conservan ambos junto con `subtotal`, `total_neto` y `total`, que el servicio calcula al registrar el documento. Estos cuatro importes son datos derivados guardados: podrían calcularse al consultar, pero suprimirlos requiere adaptar listados, consultas, formularios y la conservación del cálculo histórico.
-
-Otros candidatos que requieren una decisión funcional antes de simplificar:
-
-- `detalle_inventario_fisico.diferencia`: se calcula como `stock_fisico - stock_sistema`; podría derivarse en consultas. `stock_sistema` sí conserva la referencia del conteo y no debe sustituirse por el saldo actual.
-- `inventario_fisico.total_contados` y `total_con_diferencia`: se recalculan desde los detalles al guardar conteos; son resúmenes almacenados.
-- El cliente de la obra se obtiene exclusivamente desde `presupuesto.id_cliente`; ya no existe `obra.id_cliente` en el esquema.
-- `material_utilizado.id_articulo` y `cantidad`: también constan en el egreso vinculado. La integración Gamma pendiente deberá validar su coincidencia o elegir una única fuente; todavía no existe un servicio de consumo que lo haga.
-
-Los saldos del artículo son proyecciones utilizadas por el servicio de movimientos; los precios guardados en documentos y egresos conservan valores históricos. No se consideran tablas sin uso equivalentes a `descuento_documento`.
+Por decisión del usuario se retiró `movimiento_cardex.id_operacion_recepcion` y su restricción única del esquema. Recepción de compras ya no genera UUID, conserva confirmaciones en sessionStorage ni reconoce solicitudes repetidas. Cada confirmación se procesa como una recepción nueva. Se mantienen el bloqueo del documento y de los artículos, la validación del saldo pendiente, la transacción y la auditoría. El formulario deshabilita confirmar mientras envía y vuelve a consultar el documento después de un error; no reenvía automáticamente. Si una solicitud anterior se confirmó pero no llegó su respuesta, otra confirmación puede registrar otra recepción mientras exista cantidad pendiente: revisar el historial y corregir errores mediante REVERSA. Esta decisión solo afecta las recepciones de compra; otros movimientos conservan sus mecanismos existentes. La revisión documental no modifica la base instalada.
 
 
 ### Datos derivados al consultar (comportamiento vigente)
 
-Esta sección sustituye la revisión anterior de candidatos. `documento_tributario` ya no almacena `subtotal`, `total_neto`, `iva` ni `total`: `documentos-proveedor/service.js` los calcula al obtener y listar documentos, usando las cantidades, costos, descuentos y `tasa_iva` guardados. Se mantienen la aritmética BigInt, el redondeo por línea y etapa y la validación de límites antes de guardar. El listado carga los detalles en su misma consulta, sin una consulta adicional por documento, y devuelve los totales con los nombres anteriores. La auditoría conserva el resultado calculado de la operación. Cambiar en el futuro las reglas de redondeo también afectaría la reconstrucción de documentos anteriores y debe evaluarse expresamente.
+`documento_tributario` ya no almacena `subtotal`, `total_neto`, `iva` ni `total`: `documentos-proveedor/service.js` los calcula al obtener y listar documentos, usando las cantidades, costos, descuentos y `tasa_iva` guardados. Se mantienen la aritmética BigInt, el redondeo por línea y etapa y la validación de límites antes de guardar. El listado carga los detalles en su misma consulta, sin una consulta adicional por documento, y devuelve los totales con los nombres anteriores. La auditoría conserva el resultado calculado de la operación. Cambiar en el futuro las reglas de redondeo también afectaría la reconstrucción de documentos anteriores y debe evaluarse expresamente.
 
 `detalle_inventario_fisico` conserva `stock_sistema` y `stock_fisico`, pero no `diferencia`. Las consultas y el retorno de guardado calculan esa diferencia; los resúmenes `total_contados` y `total_con_diferencia` se obtienen contando los detalles y tampoco se almacenan en `inventario_fisico`. Se conservan los bloqueos, el saldo de referencia del primer conteo y el cierre sin afectar existencias.
 
-`material_utilizado` mantiene únicamente su identificador, hoja de servicio, egreso único e identificador offline. Artículo y cantidad se consultarán desde ese egreso. Su servicio Gamma sigue pendiente; deberá validar que el egreso pertenezca a la obra de la hoja y enlace una sola asignación USO_INTERNO del técnico.
+`material_utilizado` mantiene únicamente su identificador, hoja de servicio, egreso único e identificador offline. Artículo y cantidad se consultan desde ese egreso. Gamma valida obra, técnico, asignación firmada y saldo antes de registrar consumo.
 
 La base instalada no se alteró: debe adaptarse al esquema simplificado antes de utilizar estas escrituras; las columnas antiguas obligatorias podrían impedir guardar conteos. No ejecutar schema.sql sobre datos que se deban conservar, porque elimina y recrea las tablas. Verificación: 69 pruebas automatizadas y comprobación del esquema completo en tablas temporales PostgreSQL, con creación, corrección y cierre de conteos y registro y listado de documentos. No se probaron navegador ni concurrencia real.
 
 
 ### Relación entre presupuesto y obra
 
-`obra.id_presupuesto` es NOT NULL, UNIQUE y referencia `presupuesto.id_presupuesto`. Cada obra tiene un presupuesto y cada presupuesto puede tener cero o una obra. Se eliminaron `presupuesto.id_obra` y el ALTER TABLE de `fk_presupuesto_obra`, sin dependencias en el código actual. La aprobación antes de crear una obra y el bloqueo de edición del presupuesto aprobado quedan pendientes del servicio Beta; esta FK no valida estados. La base instalada no se alteró.
+`obra.id_presupuesto` es NOT NULL, UNIQUE y referencia `presupuesto.id_presupuesto`. Cada obra tiene un presupuesto y cada presupuesto puede tener cero o una obra. Se eliminaron `presupuesto.id_obra` y el ALTER TABLE de `fk_presupuesto_obra`, sin dependencias en el código actual. Beta exige presupuesto aprobado para crear obra y bloquea edición tras aprobación/rechazo; la FK por sí sola no valida estados. La base instalada no se alteró.
 
 
 ### Cliente de la obra y revisión de relaciones redundantes
@@ -420,34 +390,28 @@ Revisión del resto del esquema:
 - `item_checklist.id_tarea` define comprobaciones predeterminadas de una tarea. `respuesta_checklist` conserva la copia de cada hoja y su resultado; no depende de cambios posteriores del catalogo.
 - `ciudad` no se deriva necesariamente del nombre de comuna: el catálogo actual contiene regiones y comunas, no ciudades. No se elimina.
 
-No se eliminaron otros campos durante esta revisión. La aprobación de presupuestos, la coherencia de documentos de cliente con obra y la integración Gamma siguen pendientes de sus respectivos servicios.
+No se eliminaron otros campos durante esta revisión. Los servicios de presupuestos, facturas de clientes y Gamma validan estas relaciones.
 
 
 ### Duplicados de documentos de proveedor
 
-Se retiró `uq_documento_proveedor_tipo_folio` de `db/schema.sql` por decisión del usuario. Se conserva la consulta de duplicados en `documentos-proveedor/service.js`, pero dos solicitudes simultáneas pueden superar esa comprobación y guardar documentos repetidos. No se cambió la política de edición ni se implementó eliminación de documentos: el servicio actual solo permite editar borradores. La base instalada no se alteró; quitar la declaración del esquema no elimina un índice ya creado.
-
+El servicio comprueba proveedor/tipo/folio y `db/schema.sql` declara el índice único parcial `uq_doc_proveedor_folio` para documentos con proveedor. Protege también solicitudes simultáneas; el mismo folio puede existir para otro proveedor o tipo. Comprobar la base instalada antes de asumir que dispone de este índice.
 
 ### Documentos sin estado documental (comportamiento vigente)
 
-Se elimina `documento_tributario.estado_documento` del esquema y de los servicios y pantallas. `estado_pago` conserva su significado independiente. El listado permite Editar documento. Antes de cualquier recepción, se pueden editar cabecera y materiales. Después de un INGRESO asociado a sus detalles, solo se admiten cambios de folio, fecha de emisión y observaciones generales: quedan bloqueados tipo, referencia, descuentos generales, tasa de IVA y todos los datos de las líneas. El detalle de la API devuelve `tiene_recepciones`, calculado con EXISTS sobre Cardex; no es otra columna. Una reversa no borra la existencia histórica de la recepción, por lo que no desbloquea la compra.
+Se elimina `documento_tributario.estado_documento` del esquema y de los servicios y pantallas. `estado_pago` se calcula desde saldo, abonos y NC, sin columna almacenada. El listado permite Editar documento. Antes de cualquier recepción, se pueden editar cabecera y materiales. Después de un INGRESO asociado a sus detalles, solo se admiten cambios de folio, fechas de emisión/vencimiento y observaciones generales: quedan bloqueados tipo, referencia, descuentos generales, tasa de IVA y todos los datos de las líneas. El detalle de la API devuelve `tiene_recepciones`, calculado con EXISTS sobre Cardex; no es otra columna. Una reversa no borra la existencia histórica de la recepción, por lo que no desbloquea la compra.
 
-El backend bloquea la cabecera FOR UPDATE antes de consultar sus recepciones, igual que el servicio de recepción. Valida los campos protegidos y no elimina ni reinserta detalles de documentos recibidos. Cambios de cabecera no requieren que los artículos sigan activos. Se audita la edición con EDITAR_DOCUMENTO, incluyendo valores anteriores y nuevos. El frontend refleja el bloqueo y conserva habilitados número, emisión y observaciones; el backend lo comprueba aunque se altere manualmente la solicitud. Recepción de compras ya no filtra ni exige estados documentales; sigue rechazando notas de crédito y cantidades superiores a lo pendiente.
+El backend bloquea la cabecera FOR UPDATE antes de consultar sus recepciones, igual que el servicio de recepción. Valida los campos protegidos y no elimina ni reinserta detalles de documentos recibidos. Cambios de cabecera no requieren que los artículos sigan activos. Se audita la edición con EDITAR_DOCUMENTO, incluyendo valores anteriores y nuevos. El frontend refleja el bloqueo y conserva habilitados número, emisión, vencimiento y observaciones; el backend lo comprueba aunque se altere manualmente la solicitud. Recepción de compras ya no filtra ni exige estados documentales; sigue rechazando notas de crédito y cantidades superiores a lo pendiente.
 
 No se alteró la base instalada. Verificación: pruebas de edición con y sin recepción, rechazo de cambios protegidos, y flujo real contra tablas temporales PostgreSQL de creación, edición, recepción y conservación de IDs y stock. Compilación del frontend y lint correctos con las tres advertencias anteriores en AuthContext y Auditoria. La aprobación/anulación documental no forma parte de este flujo.
 
 
-### Fecha de vencimiento del documento de proveedor
-
-`documento_tributario.fecha_vencimiento` es DATE opcional; vacío se guarda como NULL. Se captura en creación y edición y se devuelve en las consultas del documento. Backend y esquema impiden que sea anterior a emisión, sin impedir registrar documentos ya vencidos. Se permite editarla aunque existan recepciones, porque no cambia cantidades ni costos. El resto de los bloqueos se mantiene. La edición queda en la auditoría existente. Las alertas por vencimiento y la gestión del pago siguen pendientes; esta entrega solo guarda el dato necesario. No se alteró la base instalada ni el seed.
-
-
 ### Vencimiento obligatorio para facturas
 
-La fecha de vencimiento es obligatoria cuando `tipo_documento` es `factura`, tanto en creación como en edición. Se exige en el formulario, en el servicio y mediante `chk_vencimiento_factura` en schema.sql. Para boleta, guía de despacho y nota de crédito sigue siendo opcional. Toda fecha informada debe ser igual o posterior a emisión; no se impide registrar documentos vencidos. La base instalada no se alteró y las alertas siguen pendientes.
+La fecha de vencimiento es obligatoria cuando `tipo_documento` es `factura`, tanto en creación como en edición. Se exige en el formulario, en el servicio y mediante `chk_vencimiento_factura` en schema.sql. Para guía de despacho es opcional; boletas y notas de crédito se guardan sin vencimiento. Toda fecha informada debe ser igual o posterior a emisión; no se impide registrar documentos vencidos. Pagos y alertas usan esta fecha. Puede editarse después de recibir porque no cambia cantidades/costos, conservando los demás bloqueos documentales.
 
 
-### Egreso de Bodega y consumo futuro de Gamma (comportamiento vigente)
+### Egreso de Bodega y consumo de Gamma
 
 El EGRESO de Bodega exige obra, cantidad y justificación; registra al usuario autenticado y el precio de lista vigente. No pide receptor: crea una recepción pendiente para el técnico asignado a la obra y no admite `id_movimiento_origen`. Se retiró del formulario el check de consumir asignaciones y se rechaza esa referencia también en el backend. El selector de referencias ya no ofrece EGRESO. El stock comprometido sigue protegido: el egreso directo solo consume disponible.
 
@@ -465,7 +429,7 @@ Gamma registra el consumo de asignaciones USO_INTERNO desde las hojas de servici
 
 Al guardar el primer conteo de un artículo, `inventario-fisico/service.js` obtiene con FOR SHARE la referencia `stock_actual - stock_comprometido`, calculada como NUMERIC por PostgreSQL. Se guarda en el campo existente `detalle_inventario_fisico.stock_sistema`, sin nuevas columnas. Al corregir se conserva esa primera referencia; la diferencia sigue siendo stock físico menos referencia. Ejemplo: total 10, asignado 3 y contado 7 implica diferencia cero. La pantalla distingue Esperado en bodega y Contado en bodega y muestra cantidades sin ceros decimales sobrantes.
 
-Finalizar no genera AJUSTE, no escribe Cardex ni cambia stock o PMP. Solo verifica lo contado en bodega; no acredita las cantidades que siguen en poder de los técnicos. El control y corrección de asignaciones en terreno quedan pendientes para Gamma. Los conteos antiguos conservan sus referencias anteriores: no se convierten automáticamente, porque no se dispone de un desglose histórico de reservas para reinterpretarlos. La regla nueva se aplica al primer registro de cada artículo a partir de este cambio. No se modificaron datos reales ni la base instalada.
+Finalizar no genera AJUSTE, no escribe Cardex ni cambia stock o PMP. Solo verifica lo contado en bodega; no acredita las cantidades que siguen en poder de los técnicos. El conteo no corrige asignaciones en terreno; movimientos y Gamma gestionan sus saldos y consumos. Los conteos antiguos conservan sus referencias anteriores: no se convierten automáticamente, porque no se dispone de un desglose histórico de reservas para reinterpretarlos. La regla nueva se aplica al primer registro de cada artículo a partir de este cambio. No se modificaron datos reales ni la base instalada.
 
 Verificación: 10 pruebas de inventario físico, compilación del frontend y flujo PostgreSQL con tablas temporales para total 10/comprometido 3, corrección conservando referencia, fracciones y cierre sin movimientos.
 
@@ -479,11 +443,11 @@ Verificación: pruebas simuladas de los roles permitidos y rechazados en los tre
 
 ### Módulo de alertas
 
-`src/modules/alertas/routes.js` expone GET `/api/alertas/:tipo`, registrado en `src/app.js`, con autenticación y roles ADMIN, ADMINISTRACION y BODEGA. `src/modules/alertas/service.js` valida también el tipo y permiso: Bodega solo consulta stock y recibe 403 al pedir alertas financieras. No admite otros roles.
+`src/modules/alertas/routes.js` expone GET `/api/alertas/:tipo`, con autenticación y roles Administrador General, Administración, Bodega y Supervisor. El servicio comprueba además el permiso por tipo: Bodega consulta stock; Supervisor obras por cerrar; Administración y Administrador General alertas financieras, stock y presupuestos pendientes; Administrador General también obras.
 
-`listar(tipo, rol, filtros)` devuelve `{registros,total,pagina,limite}` con páginas de cinco filas y paginación validada. Un CTE por consulta obtiene total y página en la misma lectura, incluyendo el total cero. No se expone PMP ni costos. Stock usa activos y disponibilidad <= mínimo. Facturas requieren proveedor, tipo factura y pago Pendiente; se separan vencidas (<hoy) y próximas (hoy..hoy+7), con hoy calculado por PostgreSQL en America/Santiago. Tipos y ordenación se eligen mediante opciones cerradas; límite y desplazamiento son parametrizados. No hay escrituras ni cambios de esquema.
+`listar(tipo, rol, filtros)` devuelve `{ registros, total, pagina, limite }` en páginas de cinco filas. Consulta en vivo stock activo con disponible menor o igual al mínimo; facturas de proveedores/clientes con saldo positivo por vencer entre hoy y siete días o vencidas; presupuestos pendientes; obras con todas las unidades contratadas completadas. Los vencimientos usan America/Santiago y los saldos descuentan abonos/NC. Tipos y ordenación usan opciones cerradas y valores parametrizados. No escribe datos ni refresca vistas del resumen.
 
-`tests/alertas.test.js` comprueba autorización, validaciones, paginación y filtros. Pruebas adicionales en tablas temporales verificaron stock asignado, igualdad al mínimo, inactivos, límites hoy/día7/día8, exclusión de pagadas, documentos de cliente y guías, y páginas posteriores. La administración de pagos continúa pendiente; el filtro usa `estado_pago` existente.
+`tests/alertas.test.js` contiene comprobaciones simuladas de permisos, validaciones, paginación y filtros. Las comprobaciones históricas con tablas temporales para límites/saldos no garantizan navegador ni concurrencia real.
 
 ## Utilidades compartidas de documentos
 
@@ -505,9 +469,9 @@ El resumen comprueba en SQL el límite combinado de 10.000 filas de materiales, 
 
 `modules/obras/service.js` permite `En proceso → Finalizada` mediante `cambiarEstado`. `comprobarCierre` utiliza las hojas de servicio y los materiales utilizados ya registrados: técnico asignado, horas positivas, consumos vinculados a egresos de la misma obra y cantidades/costos válidos. Se descuentan las reversas y se rechazan respaldos inconsistentes o NaN. Un costo cero sigue siendo válido; no se inventan tarifas ni valoración monetaria de horas. Si la obra declara `sin_materiales`, no puede tener egresos netos positivos. Se guarda `fecha_cierre` del servidor con estado y auditoría en una transacción.
 
-El control solo conoce lo persistido. Gamma aún no registra hojas ni consumos por API, por lo que no existe un flujo completo de captura y cierre desde terreno. No se puede detectar material todavía sin sincronizar. En una obra con materiales se exige consumo respaldado; las entregas de Bodega por sí solas no acreditan uso en terreno. El bloqueo de cancelación por facturas/pagos sigue pendiente.
+El control solo conoce lo persistido. Gamma registra hojas y consumos por API, pero no detecta material sin sincronizar. La operación offline CIERRE guarda firma y envío a revisión, conserva la obra En proceso y no la finaliza: Supervisor o Administrador General finaliza desde ERP. En una obra con materiales se exige consumo respaldado; las entregas de Bodega por sí solas no acreditan uso en terreno. Los cambios de estado comprueban que la obra no esté facturada antes de aplicar la transición.
 
-`modules/movimientos/service.js` toma `FOR SHARE` sobre la obra y rechaza nuevos EGRESO cuando está Cancelada o Finalizada, antes de guardar stock, movimiento o auditoría. El cierre/cancelación toma `FOR UPDATE`, de modo que el egreso espera y comprueba el estado confirmado. Las reversas y mermas conservan sus reglas actuales. La futura sincronización de Gamma deberá comprobar y bloquear la obra dentro de su transacción antes de guardar hojas, consumo y egreso; no basta con invocar el cálculo puro de saldos.
+`modules/movimientos/service.js` toma `FOR SHARE` sobre la obra y rechaza nuevos EGRESO cuando está Cancelada o Finalizada, antes de guardar stock, movimiento o auditoría. El cierre/cancelación toma `FOR UPDATE`, de modo que el egreso espera y comprueba el estado confirmado. Las reversas y mermas conservan sus reglas actuales. Gamma bloquea y valida la obra dentro de su transacción antes de guardar hojas, consumo y egreso.
 
 
 ### Facturas asociadas a guias y boletas con precio bruto
@@ -532,7 +496,7 @@ Los pagos posteriores, listados y alertas usan el saldo reducido. El resumen con
 
 ### Tareas y presupuestos detallados
 
-- `src/modules/tareas-servicio/routes.js`: CRUD sin borrado, protegido para Administrador General y Supervisor; URL `/api/tareas-servicio`.
+- `src/modules/tareas-servicio/routes.js`: consulta para Administración, Administrador General y Supervisor; datos comerciales para Administración/Administrador General y checklist para Supervisor/Administrador General; URL `/api/tareas-servicio`.
 - `src/modules/tareas-servicio/service.js`: lista, filtra, crea, edita e inactiva tareas por categoria con precio neto sugerido entero; auditoria atomica.
 - `src/modules/presupuestos/service.js`: presupuestos con categoria y lineas obligatorias, conserva descripciones/precios acordados y bloquea edicion tras aprobar/rechazar. El total se calcula desde las tareas tanto en Oficina como en Gamma.
 - `src/utils/importesPresupuesto.js`: calculo con BigInt, redondeo por linea a pesos y luego IVA19; controla el limite de `presupuesto.monto_total`.
@@ -542,7 +506,7 @@ Schema: `tarea_servicio`, `detalle_presupuesto` y `presupuesto.id_categoria_serv
 
 Checklist por tarea: `modules/tareas-servicio/service.js` consulta y mantiene item_checklist con la tarea y su auditoria en una misma transaccion. `modules/gamma/service.js` valida la tarea contratada, crea o continua la hoja de cada unidad contratada, conserva copias de comprobaciones y calcula egresos incrementales. `modules/obras/service.js` deriva la obra desde detalle_presupuesto al comprobar las hojas y bloquea el cierre si falta completar alguna unidad contratada. El catalogo predeterminado de ejemplo se encuentra en el bloque ITEMS CHECKLIST de db/seed.sql. Se retiro plantilla_checklist del modelo.
 
-La obligatoriedad de `presupuesto.id_categoria_servicio` y `registro_auditoria.id_usuario` se exige tambi?n mediante NOT NULL en PostgreSQL. Las firmas pendientes, referencias condicionales de documentos/Cardex y observaciones opcionales conservan NULL seg?n su flujo.
+La obligatoriedad de `presupuesto.id_categoria_servicio` y `registro_auditoria.id_usuario` se exige también mediante NOT NULL en PostgreSQL. Las firmas pendientes, referencias condicionales de documentos/Cardex y observaciones opcionales conservan NULL según su flujo.
 
 La descarga de Gamma incluye las recepciones del técnico con tipo de movimiento y nombre de obra para egresos directos. La firma se sincroniza por FIRMA_RECEPCION, con control de propietario, auditoría sin trazos e idempotencia. Confirmar recepción no genera movimientos ni cambia stock.
 
