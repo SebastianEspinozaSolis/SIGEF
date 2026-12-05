@@ -20,6 +20,9 @@ function validar(d,nota=false) {
     if(!folioValido(folio))errores.folio='Ingresa entre 1 y 10 dígitos, sin ceros iniciales';
     const observaciones=texto(d.observaciones,'observaciones',2000,errores,nota);
     if(!fechaValida(d.fecha_emision)||d.fecha_emision.startsWith('0000'))errores.fecha_emision='Selecciona una fecha válida';
+    // La emision de la factura no puede adelantarse al calendario de Santiago.
+    const hoy=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
+    if(!nota && fechaValida(d.fecha_emision) && d.fecha_emision>hoy)errores.fecha_emision='La fecha de emisión no puede ser posterior a hoy';
     if(!nota && (!fechaValida(d.fecha_vencimiento)||d.fecha_vencimiento<d.fecha_emision))errores.fecha_vencimiento='Selecciona un vencimiento igual o posterior a la emisión';
     if(!uuidValido(d.id_operacion))errores.id_operacion='Identificador de operación inválido';
     if(nota && (!/^\d{1,12}$/.test(String(d.monto_neto_correccion))||BigInt(d.monto_neto_correccion)===0n))errores.monto_neto_correccion='Ingresa una rebaja neta mayor que cero, en pesos enteros';
