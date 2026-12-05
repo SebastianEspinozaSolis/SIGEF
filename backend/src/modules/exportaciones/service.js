@@ -179,8 +179,13 @@ function crearExcelTablas(titulo,tablas,contexto={}) {
             for(let fila=1;fila<=filas.length;fila++) {
                 const celda=hoja[XLSX.utils.encode_cell({r:fila,c:col})];if(!celda)continue;
                 if(celda.t==='d')celda.z='dd-mm-yyyy';
-                // La tercera seccion del formato muestra los ceros sin separador ni decimales.
-                else if(celda.t==='n')celda.z=tipo==='clp'?'#,##0':tipo==='decimal'?'#,##0.0000;-#,##0.0000;0':tipo==='q'?'#,##0.###;-#,##0.###;0':'0';
+                // Muestra solo los decimales significativos, sin alterar el valor numerico.
+                else if(celda.t==='n') {
+                    const maximo=tipo==='decimal'?4:tipo==='q'?3:0;
+                    const decimales=celda.v.toFixed(maximo).replace(/0+$/,'').split('.')[1]?.length || 0;
+                    const formato='#,##0'+(decimales?'.'+'0'.repeat(decimales):'');
+                    celda.z=maximo?`${formato};-${formato};0`:tipo==='clp'?'#,##0':'0';
+                }
             }
         });
         hoja['!cols']=t.columnas.map((c,i)=>({wch:Math.min(55,Math.max(14,c[0].length+2,...filas.map(f=>String(f[i]??'').length+2)))}));
