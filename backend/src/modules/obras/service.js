@@ -5,6 +5,7 @@ const ErrorHttp = require('../../utils/ErrorHttp');
 const { texto, idPositivo, filtrosListado, comprobarErrores } = require('../../utils/catalogos');
 const { registrarAuditoria } = require('../auditoria/service');
 const { comprobarObraNoFacturada } = require('../../utils/bloqueoFacturacion');
+const { randomUUID } = require('node:crypto');
 
 const consultaObra = `FROM obra o JOIN presupuesto p ON p.id_presupuesto = o.id_presupuesto
     JOIN cliente c ON c.id_cliente = p.id_cliente
@@ -141,6 +142,20 @@ async function guardar(datos, idResponsable, idFicha) {
                 VALUES ($1, $2, $3, $4) RETURNING *`, valores)
             : await client.query(`UPDATE obra SET nombre_obra = $1, id_tecnico = $3,
                 sin_materiales = $4 WHERE id_obra = $5 AND id_presupuesto = $2 RETURNING *`, [...valores, id]);
+        if (anterior && anterior.id_tecnico !== tecnico) {
+            // Conserva avances y consumos; una nueva version invalida copias anteriores del telefono.
+            const borradores = (await client.query(`SELECT h.* FROM hoja_de_servicio h
+                JOIN detalle_presupuesto d USING (id_detalle_presupuesto)
+                WHERE d.id_presupuesto=$1 AND h.estado='Borrador'
+                ORDER BY h.id_hoja_servicio FOR UPDATE OF h`, [presupuesto])).rows;
+            for (const hoja of borradores) {
+                const nueva = (await client.query(`UPDATE hoja_de_servicio SET id_usuario=$2,id_operacion_offline=$3
+                    WHERE id_hoja_servicio=$1 RETURNING *`, [hoja.id_hoja_servicio,tecnico,randomUUID()])).rows[0];
+                await registrarAuditoria(client, {id_usuario:idResponsable,tabla_afectada:'hoja_de_servicio',
+                    id_registro_afectado:hoja.id_hoja_servicio,accion:'REASIGNAR_HOJA',
+                    valores_anteriores:hoja,valores_nuevos:nueva});
+            }
+        }
         await registrarAuditoria(client, { id_usuario: idResponsable, tabla_afectada: 'obra',
             id_registro_afectado: r.rows[0].id_obra, accion: id === null ? 'CREAR_OBRA' : 'EDITAR_OBRA',
             valores_anteriores: sinFirma(anterior), valores_nuevos: sinFirma(r.rows[0]) });

@@ -49,6 +49,7 @@ function Formulario({ registro, presupuestoInicial }) {
         <label>Nombre de la obra * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
         <SelectorPaginado etiqueta="Técnico responsable" ruta="/api/obras/tecnicos" valor={ficha.id_tecnico} seleccionado={registro?.tecnico}
             alCambiar={v => cambiar('id_tecnico', v)} campoId="id_usuario" nombre={t => `${t.nombres} ${t.apellidos}`} />
+        {registro && ficha.id_tecnico !== String(registro.id_tecnico) && <p role="status">Al guardar, el nuevo técnico podrá continuar los borradores con sus avances y consumos registrados. Las hojas completadas conservan su autor. Los materiales asignados no se transfieren.</p>}
         <label><input type="checkbox" checked={ficha.sin_materiales} onChange={e => cambiar('sin_materiales', e.target.checked)} /> Obra sin materiales</label>
         <button type="submit" disabled={presupuesto.cargando || Boolean(presupuesto.error) || !categoriaPresupuesto}>{guardando ? 'Guardando…' : 'Guardar obra'}</button>
     </fieldset>
