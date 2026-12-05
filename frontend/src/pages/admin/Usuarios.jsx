@@ -1,12 +1,16 @@
 /*
- * Listado de usuarios para administración: muestra sus cuentas y permite activarlas o inactivarlas.
+ * Listado paginado de usuarios: busca identificación, filtra rol/estado y permite gestionar la baja.
  * La creación tiene un formulario separado; este listado consulta la API y permite reintentar si falla la carga.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
+import useListado from '../../hooks/useListado';
+import Paginacion from '../../components/Paginacion';
+import { ROLES } from '../../roles';
+import '../alpha/alpha.css';
 
 // Listado de usuarios y acciones de estado existentes.
 
@@ -14,24 +18,14 @@ export default function Usuarios() {
     const { usuario } = useAuth();
     const location = useLocation();
     const [cambiandoEstado, setCambiandoEstado] = useState(null);
-    const [usuarios, setUsuarios] = useState([]);
-    const [cargando, setCargando] = useState(true);
-    const [errorListado, setErrorListado] = useState('');
-    const [version, setVersion] = useState(0);
+    const [estado,setEstado]=useState('');
+    const [rol,setRol]=useState('');
+    const {datos,cargando,error:errorListado,recargar,q,buscar,pagina,setPagina}=useListado(`/api/usuarios?${new URLSearchParams({estado,rol})}`);
+    const usuarios=datos?.registros || [];
     const [error, setError] = useState('');
     const [ok, setOk] = useState(location.state?.mensaje || '');
     const [paraAnonimizar,setParaAnonimizar]=useState(null);
     const [confirmacion,setConfirmacion]=useState('');
-
-    // Se cargan los usuarios desde la API al montar el componente
-    useEffect(() => {
-        let vigente = true;
-        api('/api/usuarios')
-            .then((datos) => { if (vigente) { setUsuarios(datos); setErrorListado(''); } })
-            .catch((e) => { if (vigente) setErrorListado(e.message); })
-            .finally(() => { if (vigente) setCargando(false); });
-        return () => { vigente = false; };
-    }, [version]);
 
     // Permite cambiar el estado de un usuario (Activo/Inactivo) mediante un PATCH a la API
     async function cambiarEstado(u) {
@@ -39,11 +33,10 @@ export default function Usuarios() {
         setOk('');
         setCambiandoEstado(u.id_usuario);
         try {
-            const actualizado = await api(`/api/usuarios/${u.id_usuario}/estado`, {
+            await api(`/api/usuarios/${u.id_usuario}/estado`, {
                 method: 'PATCH', body: { estado: u.estado === 'Activo' ? 'Inactivo' : 'Activo' },
             });
-            setUsuarios((lista) => lista.map((item) => item.id_usuario === u.id_usuario
-                ? { ...item, estado: actualizado.estado } : item));
+            setPagina(1);recargar();
             setOk('Estado actualizado');
         } catch (err) {
             setError(err.message);
@@ -58,23 +51,34 @@ export default function Usuarios() {
         if(cambiandoEstado!==null || !paraAnonimizar || confirmacion!=='ANONIMIZAR')return;
         setCambiandoEstado(paraAnonimizar.id_usuario);setError('');setOk('');
         try {
-            const actualizado=await api(`/api/usuarios/${paraAnonimizar.id_usuario}/anonimizar`,{method:'POST',body:{confirmacion}});
-            setUsuarios(lista=>lista.map(u=>u.id_usuario===actualizado.id_usuario?{...u,...actualizado}:u));
+            await api(`/api/usuarios/${paraAnonimizar.id_usuario}/anonimizar`,{method:'POST',body:{confirmacion}});
+            setPagina(1);recargar();
             setParaAnonimizar(null);setConfirmacion('');
             setOk('Usuario anonimizado. Su historial conserva el identificador interno.');
         }catch(err){setError(err.message);}finally{setCambiandoEstado(null);}
     }
 
     return (
-        <div>
+        <section className="alpha">
             <h2>Usuarios</h2>
 
             <Link to="/admin/usuarios/nuevo">Nuevo usuario</Link>
 
+            <fieldset className="alpha-campos" disabled={cambiandoEstado!==null || paraAnonimizar!==null}>
+                <legend>Buscar usuarios</legend>
+                <label>Nombre, apellidos, RUT o correo<input type="search" maxLength={150} value={q} onChange={e=>buscar(e.target.value)} /></label>
+                <label>Rol<select value={rol} onChange={e=>{setRol(e.target.value);setPagina(1);}}>
+                    <option value="">Todos los roles</option>{Object.values(ROLES).map(r=><option key={r} value={r}>{r}</option>)}
+                </select></label>
+                <label>Estado<select value={estado} onChange={e=>{setEstado(e.target.value);setPagina(1);}}>
+                    <option value="">Todos los estados</option>{['Activo','Inactivo','Anonimizado'].map(s=><option key={s} value={s}>{s}</option>)}
+                </select></label>
+            </fieldset>
+
             {error && <p role="alert">{error}</p>}
             {ok && <p role="status">{ok}</p>}
-            {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado}
-                <button type="button" onClick={() => { setCargando(true); setErrorListado(''); setVersion((v) => v + 1); }}>Reintentar</button>
+            {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado.message}
+                <button type="button" onClick={recargar}>Reintentar</button>
             </p>}
             {cargando && <p role="status">Cargando usuarios…</p>}
 
@@ -91,15 +95,17 @@ export default function Usuarios() {
             </section>}
 
             {!cargando && !errorListado && <>
-            <table>
+            <p>{datos?.total ?? 0} usuarios encontrados.</p>
+            <div className="alpha-tabla"><table>
                 <thead>
-                    <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>
+                    <tr><th>Nombre</th><th>RUT</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>
                 </thead>
                 <tbody>
                     {usuarios.map((u) => (
                         <tr key={u.id_usuario}>
                             <td>{u.nombres} {u.apellidos}</td>
-                            <td>{u.estado==='Anonimizado'?'—':u.email}</td>
+                            <td>{u.estado==='Anonimizado'?'Retirado':u.rut}</td>
+                            <td>{u.estado==='Anonimizado'?'Retirado':u.email}</td>
                             <td>{u.rol}</td>
                             <td>{u.estado}</td>
                             <td>{u.estado==='Anonimizado'? 'Baja definitiva' : <><button type="button" disabled={cambiandoEstado !== null || paraAnonimizar!==null || u.id_usuario === usuario.id_usuario} // boton que permite cambiar el estado del usuario
@@ -110,9 +116,10 @@ export default function Usuarios() {
                         </tr>
                     ))}
                 </tbody>
-            </table>
-            {!usuarios.length && <p>No hay usuarios para mostrar.</p>}
+            </table></div>
+            {!usuarios.length && <p>No hay usuarios que coincidan con estos filtros.</p>}
+            <Paginacion pagina={pagina} limite={datos?.limite} total={datos?.total} setPagina={setPagina} etiqueta="Páginas de usuarios" />
             </>}
-        </div>
+        </section>
     );
 }

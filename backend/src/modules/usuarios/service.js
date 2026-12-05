@@ -4,19 +4,33 @@ const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
 const { limpiarTexto, normalizarRut, errorRut, validarEmail, validarNombre, validarPassword } = require('../../utils/validaciones');
-const { idPositivo } = require('../../utils/catalogos');
+const { idPositivo, filtrosListado } = require('../../utils/catalogos');
+const { roles } = require('../../config');
 const { analizar, restante } = require('../movimientos/service');
 const { randomBytes } = require('node:crypto');
 
 // Lista usuarios sin devolver hashes de contraseñas
-async function listarUsuarios() {
-    const r = await pool.query(
-        `SELECT u.id_usuario, u.rut, u.nombres, u.apellidos, u.email, u.estado, r.nombre_rol AS rol
-        FROM usuario u
-        JOIN rol r ON r.id_rol = u.id_rol
-        ORDER BY u.id_usuario`
-    );
-    return r.rows;
+async function listarUsuarios(filtros={}) {
+    const {pagina,limite,offset,patron}=filtrosListado(filtros);
+    const estado=filtros.estado || null, rol=filtros.rol || null;
+    if(estado && !['Activo','Inactivo','Anonimizado'].includes(estado)) throw new ErrorHttp(400,'Estado de usuario inválido');
+    if(rol && !Object.values(roles).includes(rol)) throw new ErrorHttp(400,'Rol inválido');
+    // Busca el RUT con o sin puntos, guion y espacios, sin ampliar comodines del usuario.
+    const rut=(filtros.q || '').replace(/[.\s-]/g,'');
+    const valores=[patron,rut?filtrosListado({q:rut}).patron:null,estado,rol];
+    const desde=`FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE
+        (concat_ws(' ',u.nombres,u.apellidos) ILIKE $1 OR
+            (u.estado<>'Anonimizado' AND (u.email ILIKE $1 OR
+                ($2::text IS NOT NULL AND regexp_replace(u.rut,'[.[:space:]-]','','g') ILIKE $2))))
+        AND ($3::text IS NULL OR u.estado=$3) AND ($4::text IS NULL OR r.nombre_rol=$4)`;
+    const total=await pool.query(`SELECT COUNT(*) AS total ${desde}`,valores);
+    const r=await pool.query(`SELECT u.id_usuario,
+        CASE WHEN u.estado='Anonimizado' THEN NULL ELSE u.rut END AS rut,
+        u.nombres,u.apellidos,
+        CASE WHEN u.estado='Anonimizado' THEN NULL ELSE u.email END AS email,
+        u.estado,r.nombre_rol AS rol ${desde}
+        ORDER BY u.id_usuario LIMIT $5 OFFSET $6`,[...valores,limite,offset]);
+    return {registros:r.rows,total:Number(total.rows[0].total),pagina,limite};
 }
 
 // Normaliza y valida los datos antes de crear el usuario

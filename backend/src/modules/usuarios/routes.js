@@ -8,7 +8,7 @@ router.use(autenticar, autorizar(config.roles.ADMIN));
 
 // GET /api/usuarios
 router.get('/', async (req, res) => {
-    const usuarios = await servicio.listarUsuarios();
+    const usuarios = await servicio.listarUsuarios(req.query);
     res.json(usuarios);
 });
 

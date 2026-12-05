@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import useRegistro from '../../hooks/useRegistro';
+import SelectorPaginado from '../../components/SelectorPaginado';
 
 const filtrosVacios = { id_usuario: '', accion: '' };
 const limite = 20;
@@ -30,10 +31,6 @@ function Valores({ datos }) {
 export default function Auditoria() {
     const [form, setForm] = useState(filtrosVacios);
     const [consulta, setConsulta] = useState({ pagina: 1, ...filtrosVacios });
-    // Ambas lecturas comparten carga, errores y cancelación con el resto de pantallas.
-    const responsables = useRegistro('/api/usuarios');
-    const usuarios = responsables.datos ?? [];
-    const errorUsuarios = responsables.error ? 'No se pudo cargar el filtro de responsables.' : '';
     const parametros = new URLSearchParams({ pagina: consulta.pagina, limite });
     if (consulta.id_usuario) parametros.set('id_usuario', consulta.id_usuario);
     if (consulta.accion) parametros.set('accion', consulta.accion);
@@ -61,17 +58,10 @@ export default function Auditoria() {
             <p>Consulta las acciones registradas en el sistema, desde las más recientes.</p>
 
             <form onSubmit={filtrar}>
-                <label>Responsable
-                    <select value={form.id_usuario}
-                        onChange={(e) => setForm({ ...form, id_usuario: e.target.value })}>
-                        <option value="">Todos</option>
-                        {usuarios.map((u) => (
-                            <option key={u.id_usuario} value={u.id_usuario}>
-                                {u.nombres} {u.apellidos} ({u.email})
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                <SelectorPaginado etiqueta="Responsable" ruta="/api/usuarios" campoId="id_usuario"
+                    valor={form.id_usuario} obligatorio={false} placeholder="Todos"
+                    nombre={u=>`${u.nombres} ${u.apellidos}${u.estado==='Anonimizado'?'':` (${u.email})`}`}
+                    alCambiar={valor=>setForm({...form,id_usuario:valor})} />
                 <label>Acción
                     <input value={form.accion} maxLength={20}
                         onChange={(e) => setForm({ ...form, accion: e.target.value })} />
@@ -82,7 +72,6 @@ export default function Auditoria() {
                     disabled={cargando}>Actualizar</button>
             </form>
 
-            {errorUsuarios && <p role="status">{errorUsuarios}</p>}
             {error && <p role="alert">{error.message}</p>}
             {cargando && <p role="status">Cargando registros...</p>}
 

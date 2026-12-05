@@ -2,6 +2,8 @@
 
 ## Baja definitiva de usuarios
 
+`GET /api/usuarios` devuelve `{ registros, total, pagina, limite }`. Admite `q` (nombre completo, RUT con o sin puntuación y correo), `rol`, `estado`, `pagina` y `limite` (máximo 100, por defecto 20). Conteo y filas comparten filtros parametrizados. Los usuarios anonimizados devuelven RUT y correo nulos; sus sustitutos internos no se buscan por esos campos.
+
 `POST /api/usuarios/:id/anonimizar` es exclusivo del Administrador General y exige `confirmacion: "ANONIMIZAR"`. La cuenta debe estar Inactiva, ser ajena al responsable y no tener obras En proceso/Suspendida ni saldo asignado por USO_INTERNO. Se reutiliza el cálculo de consumos y reversas del Cardex.
 
 En una transacción se reemplazan RUT, nombres, apellidos, correo y credencial; se conserva ID, rol y relaciones. Las auditorías de esa ficha conservan sus metadatos, estado e identificadores, retirando sus snapshots personales. El estado Anonimizado no admite reactivación. Una reversa de consumo no puede reabrir asignaciones a ese usuario. Si se reincorpora, se crea otra cuenta sin reasociar el historial anterior.
