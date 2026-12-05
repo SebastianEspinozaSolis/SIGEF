@@ -1,5 +1,9 @@
 # Guía rápida del frontend
 
+## Anonimización de cuentas
+
+En Usuarios, el Administrador General puede desactivar temporalmente una cuenta o, una vez Inactiva, elegir «Anonimizar usuario». La baja definitiva exige escribir ANONIMIZAR y explica su irreversibilidad. Los bloqueos por obras y materiales pendientes se validan en backend y sus mensajes aparecen en la pantalla. Las cuentas anonimizadas muestran «Baja definitiva», sin botón de reactivación ni correo artificial visible. Si vuelve a la empresa se crea un usuario nuevo.
+
 El frontend muestra las pantallas, recibe lo que escribe el usuario y consulta la API del backend.
 
 Cada archivo JavaScript de `src` comienza con una explicación breve de su propósito y de cómo participa en el flujo. Sirve como punto de partida para rediseñar las pantallas: indica qué muestra o guarda y qué comportamiento se comparte con otros archivos. Los comentarios explican el funcionamiento actual; las reglas definitivas se validan en el backend.

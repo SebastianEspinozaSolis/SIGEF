@@ -20,6 +20,8 @@ export default function Usuarios() {
     const [version, setVersion] = useState(0);
     const [error, setError] = useState('');
     const [ok, setOk] = useState(location.state?.mensaje || '');
+    const [paraAnonimizar,setParaAnonimizar]=useState(null);
+    const [confirmacion,setConfirmacion]=useState('');
 
     // Se cargan los usuarios desde la API al montar el componente
     useEffect(() => {
@@ -50,6 +52,19 @@ export default function Usuarios() {
         }
     }
 
+    // La baja definitiva se confirma por separado para evitar una seleccion accidental.
+    async function anonimizar(e) {
+        e.preventDefault();
+        if(cambiandoEstado!==null || !paraAnonimizar || confirmacion!=='ANONIMIZAR')return;
+        setCambiandoEstado(paraAnonimizar.id_usuario);setError('');setOk('');
+        try {
+            const actualizado=await api(`/api/usuarios/${paraAnonimizar.id_usuario}/anonimizar`,{method:'POST',body:{confirmacion}});
+            setUsuarios(lista=>lista.map(u=>u.id_usuario===actualizado.id_usuario?{...u,...actualizado}:u));
+            setParaAnonimizar(null);setConfirmacion('');
+            setOk('Usuario anonimizado. Su historial conserva el identificador interno.');
+        }catch(err){setError(err.message);}finally{setCambiandoEstado(null);}
+    }
+
     return (
         <div>
             <h2>Usuarios</h2>
@@ -63,6 +78,18 @@ export default function Usuarios() {
             </p>}
             {cargando && <p role="status">Cargando usuarios…</p>}
 
+            {paraAnonimizar && <section aria-labelledby="titulo-anonimizar">
+                <h3 id="titulo-anonimizar">Anonimizar a {paraAnonimizar.nombres} {paraAnonimizar.apellidos}</h3>
+                <p>Esta acción es irreversible. Se retirarán su RUT, nombre, apellidos y correo de la cuenta y de las auditorías de su ficha. El historial conservará su identificador interno.</p>
+                <p>Primero deben resolverse sus obras activas y materiales asignados. No podrá reactivarse esta cuenta; si vuelve a la empresa, deberás crear otra.</p>
+                <form onSubmit={anonimizar}>
+                    <label htmlFor="confirmacion-anonimizar">Escribe ANONIMIZAR para confirmar</label>{' '}
+                    <input id="confirmacion-anonimizar" autoComplete="off" value={confirmacion} onChange={e=>setConfirmacion(e.target.value)} disabled={cambiandoEstado!==null} />{' '}
+                    <button type="submit" disabled={confirmacion!=='ANONIMIZAR' || cambiandoEstado!==null}>{cambiandoEstado!==null?'Anonimizando…':'Confirmar anonimización definitiva'}</button>{' '}
+                    <button type="button" disabled={cambiandoEstado!==null} onClick={()=>{setParaAnonimizar(null);setConfirmacion('');}}>Cancelar</button>
+                </form>
+            </section>}
+
             {!cargando && !errorListado && <>
             <table>
                 <thead>
@@ -72,13 +99,14 @@ export default function Usuarios() {
                     {usuarios.map((u) => (
                         <tr key={u.id_usuario}>
                             <td>{u.nombres} {u.apellidos}</td>
-                            <td>{u.email}</td>
+                            <td>{u.estado==='Anonimizado'?'—':u.email}</td>
                             <td>{u.rol}</td>
                             <td>{u.estado}</td>
-                            <td><button type="button" disabled={cambiandoEstado !== null || u.id_usuario === usuario.id_usuario} // boton que permite cambiar el estado del usuario
+                            <td>{u.estado==='Anonimizado'? 'Baja definitiva' : <><button type="button" disabled={cambiandoEstado !== null || paraAnonimizar!==null || u.id_usuario === usuario.id_usuario} // boton que permite cambiar el estado del usuario
                                 onClick={() => cambiarEstado(u)}>
                                 {u.estado === 'Activo' ? 'Desactivar' : 'Activar'}
-                            </button></td>
+                            </button>{' '}{u.estado==='Inactivo' && u.id_usuario!==usuario.id_usuario && <button type="button" disabled={cambiandoEstado!==null || paraAnonimizar!==null}
+                                onClick={()=>{setParaAnonimizar(u);setConfirmacion('');setError('');setOk('');}}>Anonimizar usuario</button>}</>}</td>
                         </tr>
                     ))}
                 </tbody>

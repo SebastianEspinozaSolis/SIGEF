@@ -1,5 +1,15 @@
 # Guía rápida del backend
 
+## Baja definitiva de usuarios
+
+`POST /api/usuarios/:id/anonimizar` es exclusivo del Administrador General y exige `confirmacion: "ANONIMIZAR"`. La cuenta debe estar Inactiva, ser ajena al responsable y no tener obras En proceso/Suspendida ni saldo asignado por USO_INTERNO. Se reutiliza el cálculo de consumos y reversas del Cardex.
+
+En una transacción se reemplazan RUT, nombres, apellidos, correo y credencial; se conserva ID, rol y relaciones. Las auditorías de esa ficha conservan sus metadatos, estado e identificadores, retirando sus snapshots personales. El estado Anonimizado no admite reactivación. Una reversa de consumo no puede reabrir asignaciones a ese usuario. Si se reincorpora, se crea otra cuenta sin reasociar el historial anterior.
+
+Para una base existente, ejecutar `db/actualizar_estado_usuario_anonimizado.sql` antes del despliegue. Solo amplía el CHECK; no anonimiza personas ni recrea tablas. `schema.sql` incorpora el estado para instalaciones nuevas y no debe ejecutarse sobre una base con datos.
+
+Alcance: ficha de cuenta y sus auditorías estructuradas. No busca identidades en textos libres de otras entidades ni elimina evidencias de firma con su propio ciclo de conservación, copias externas o datos de dispositivos. No garantiza anonimización de todo contenido del sistema.
+
 El backend recibe las peticiones del frontend, comprueba permisos y trabaja con PostgreSQL.
 
 `config.js` obtiene los orígenes del frontend desde `CORS_ORIGINS`, separados por comas.

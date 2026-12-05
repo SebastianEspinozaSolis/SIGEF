@@ -213,6 +213,14 @@ async function registrar(idArticulo, datos, responsable) {
             if(!original)throw new ErrorHttp(400,'Movimiento de referencia no encontrado');
             const resumen=analizar(historia);
             if(solicitud.tipo_movimiento==='REVERSA' && original.tipo_movimiento==='REVERSA')throw new ErrorHttp(400,'No se puede revertir una reversa');
+            if(solicitud.tipo_movimiento==='REVERSA' && original.tipo_movimiento==='EGRESO' && original.id_movimiento_origen) {
+                // Revertir un consumo vuelve a comprometer material al receptor original.
+                const receptor=(await client.query(`SELECT u.estado FROM usuario u
+                    JOIN recepcion_material r ON r.id_usuario_receptor=u.id_usuario
+                    JOIN movimiento_cardex a ON a.id_recepcion=r.id_recepcion
+                    WHERE a.id_movimiento=$1 FOR SHARE OF u`,[original.id_movimiento_origen])).rows[0];
+                if(receptor?.estado==='Anonimizado') throw new ErrorHttp(409,'No puedes reabrir una asignación de un usuario anonimizado');
+            }
             if(solicitud.tipo_movimiento==='DEVOLUCION_PROVEEDOR' && (original.tipo_movimiento!=='INGRESO'||!original.id_proveedor))throw new ErrorHttp(400,'La devolución exige un ingreso con documento de proveedor');
             if(numero(solicitud.cantidad,3,9)>restante(original,resumen))throw new ErrorHttp(409,'La cantidad supera lo que queda disponible en el movimiento original');
         }

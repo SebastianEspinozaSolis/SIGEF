@@ -26,4 +26,9 @@ router.patch('/:id/estado', async (req, res) => {
     res.json(usuario);
 });
 
+// La confirmacion se exige aparte del cambio reversible Activo/Inactivo.
+router.post('/:id/anonimizar', async (req, res) => {
+    res.json(await servicio.anonimizarUsuario(req.params.id,req.body?.confirmacion,req.user.id_usuario));
+});
+
 module.exports = router;

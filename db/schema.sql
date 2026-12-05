@@ -35,7 +35,7 @@ CREATE TABLE usuario (
   password_hash    VARCHAR(255) NOT NULL,
   id_rol           INT NOT NULL REFERENCES rol(id_rol),
   estado           VARCHAR(20) NOT NULL DEFAULT 'Activo'
-  CHECK (estado IN ('Activo', 'Inactivo'))
+  CONSTRAINT usuario_estado_check CHECK (estado IN ('Activo', 'Inactivo', 'Anonimizado'))
 );
 
 COMMENT ON TABLE usuario IS
@@ -55,7 +55,7 @@ COMMENT ON COLUMN usuario.password_hash IS
 COMMENT ON COLUMN usuario.id_rol IS
   'Rol asignado al usuario.';
 COMMENT ON COLUMN usuario.estado IS
-  'Estado del usuario.';
+  'Activo permite acceso; Inactivo bloquea temporalmente; Anonimizado es una baja irreversible con identificación retirada.';
 
 CREATE TABLE registro_auditoria (
   id_auditoria          SERIAL PRIMARY KEY,
