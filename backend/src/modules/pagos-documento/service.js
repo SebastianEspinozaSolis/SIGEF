@@ -71,6 +71,9 @@ async function registrar(idDocumento, datos, responsable) {
     if (!uuidValido(datos.id_operacion)) errores.id_operacion = 'Identificador de operación inválido';
     const fecha = datos.fecha_pago;
     if (!fechaValida(fecha)) errores.fecha_pago = 'Fecha de pago inválida';
+    // El registro acredita un pago realizado, con el calendario de Santiago.
+    const hoy = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santiago'}).format(new Date());
+    if (fechaValida(fecha) && fecha > hoy) errores.fecha_pago = 'La fecha de pago no puede ser posterior a hoy';
     const observaciones = texto(datos.observaciones, 'observaciones', 2000, errores, false);
     comprobarErrores(errores);
     const idOperacion = datos.id_operacion.toLowerCase();

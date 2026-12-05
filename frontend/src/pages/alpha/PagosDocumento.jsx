@@ -3,6 +3,7 @@
  * Permite abonar montos y muestra lo pendiente; el backend comprueba que el pago sea válido antes de guardarlo.
  */
 
+import {fechaSantiago} from '../../utils/fechas';
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import Paginacion from '../../components/Paginacion';
 import { useRef, useState } from 'react';
@@ -17,7 +18,7 @@ export default function PagosDocumento({ cliente = false }) {
     const desdeFacturasPorPagar = useLocation().state?.desdeFacturasPorPagar === true;
     const { datos, error, cargando, recargar, pagina, setPagina } = useListado(`/api/pagos-documento/${id}`);
     const [monto, setMonto] = useState('');
-    const [fecha, setFecha] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date()));
+    const [fecha, setFecha] = useState(() => fechaSantiago());
     const [observaciones, setObservaciones] = useState('');
     const [guardando, setGuardando] = useState(false);
     const [fallo, setFallo] = useState(null);
@@ -26,6 +27,7 @@ export default function PagosDocumento({ cliente = false }) {
     const volver = desdeFacturasPorPagar && !cliente ? '/alpha/facturas-por-pagar' : cliente ? `/beta/facturas-clientes/${id}` : `/alpha/proveedores/${proveedor}/documentos`;
     async function guardar(e) {
         e.preventDefault();
+        if (fecha > fechaSantiago()) {setFallo(new Error('La fecha de pago no puede ser posterior a hoy'));return;}
         if (!window.confirm(`¿Registrar un pago de ${pesos(monto)} CLP? Comprueba el monto antes de confirmar.`)) return;
         setGuardando(true); setFallo(null); setMensaje('');
         try {
@@ -48,7 +50,7 @@ export default function PagosDocumento({ cliente = false }) {
             {Number(datos.documento.saldo_pendiente) > 0 && <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando}>
                 <legend>Registrar abono</legend>
                 <label>{cliente?'Monto recibido (CLP) *':'Monto pagado (CLP) *'}<input required type="number" min="1" max={datos.documento.saldo_pendiente} step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={monto} onChange={e => setMonto(e.target.value)} /></label>
-                <label>Fecha del pago *<input required type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></label>
+                <label>Fecha del pago *<input required type="date" max={fechaSantiago()} value={fecha} onChange={e => setFecha(e.target.value)} />{fallo?.errores?.fecha_pago && <small>{fallo.errores.fecha_pago}</small>}</label>
                 <label>Observaciones (opcional)<input maxLength={2000} value={observaciones} onChange={e => setObservaciones(e.target.value)} /></label>
                 <div><button type="submit">{guardando ? 'Registrando…' : 'Registrar pago'}</button></div>
             </fieldset></form>}

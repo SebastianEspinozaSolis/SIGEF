@@ -66,6 +66,7 @@ export default function ComprobanteDocumentoProveedor() {
         <nav className="comprobante-acciones" aria-label="Acciones del comprobante">
             <button type="button" disabled={descargando} onClick={descargarPdf}>{descargando ? 'Generando PDF…' : 'Descargar PDF'}</button>
             {!esNota && Number(d.total_pagado || 0) === 0 && <Link to={`${regreso}/${id}/editar`}>Editar documento</Link>}
+            {d.tipo_documento === 'factura' && Number(d.saldo_pendiente) > 0 && <Link to={`${regreso}/${id}/pagos`}>Registrar pago</Link>}
             <Link to={regreso}>Volver al listado</Link>
         </nav>
         {errorDescarga && <p role="alert">No se pudo descargar el comprobante: {errorDescarga}</p>}
