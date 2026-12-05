@@ -179,7 +179,8 @@ function crearExcelTablas(titulo,tablas,contexto={}) {
             for(let fila=1;fila<=filas.length;fila++) {
                 const celda=hoja[XLSX.utils.encode_cell({r:fila,c:col})];if(!celda)continue;
                 if(celda.t==='d')celda.z='dd-mm-yyyy';
-                else if(celda.t==='n')celda.z=tipo==='clp'?'#,##0':tipo==='decimal'?'#,##0.0000':tipo==='q'?'#,##0.###':'0';
+                // La tercera seccion del formato muestra los ceros sin separador ni decimales.
+                else if(celda.t==='n')celda.z=tipo==='clp'?'#,##0':tipo==='decimal'?'#,##0.0000;-#,##0.0000;0':tipo==='q'?'#,##0.###;-#,##0.###;0':'0';
             }
         });
         hoja['!cols']=t.columnas.map((c,i)=>({wch:Math.min(55,Math.max(14,c[0].length+2,...filas.map(f=>String(f[i]??'').length+2)))}));
@@ -199,10 +200,13 @@ function crearExcelExistencias(datos,filtros={}) {
         ['PMP neto (CLP)','precio_pmp','decimal'],['Ultimo costo compra neto (CLP)','ultimo_costo_compra','decimal'],['Precio lista con IVA (CLP)','precio_lista','clp']]}],filtros);
 }
 function crearExcelCardex(datos,filtros={}) {
+    // Las reversas ya guardan su efecto con signo; las asignaciones no cambian el stock actual.
+    const variacion=r=>r.tipo_movimiento==='USO_INTERNO' || (r.tipo_movimiento==='REVERSA' && r.tipo_movimiento_original==='USO_INTERNO')
+        ? 0 : ['EGRESO','MERMA','DEVOLUCION_PROVEEDOR'].includes(r.tipo_movimiento)?-Number(r.cantidad):Number(r.cantidad);
     return crearExcelTablas('Cardex del articulo',[{nombre:'Movimientos',registros:datos.registros,columnas:[
         ['Movimiento','id_movimiento'],['Fecha Santiago','fecha_hora','instante'],['Hora Santiago',r=>new Date(r.fecha_hora).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour12:false})],
-        ['Codigo interno',()=>datos.articulo.codigo_interno],['Articulo',()=>datos.articulo.nombre],['Tipo',r=>movimientos[r.tipo_movimiento]||r.tipo_movimiento],['Cantidad','cantidad','q'],['Unidad',()=>datos.articulo.unidad_medida],['Costo unitario neto (CLP)','costo_unitario','decimal'],['Precio venta con IVA (CLP)','precio_lista_vigente','clp'],
-        ['Responsable',r=>`${r.nombres || ''} ${r.apellidos || ''}`.trim()],['Receptor',r=>`${r.receptor_nombres || ''} ${r.receptor_apellidos || ''}`.trim()],['Obra','id_obra'],['Movimiento origen',r=>r.id_movimiento_revertido || r.id_movimiento_origen],['Justificacion','justificacion']]}],{...filtros,Regla:'Cantidad registrada; REVERSA corrige al movimiento original, USO_INTERNO asigna sin consumir. No sumar unidades distintas.'});
+        ['Codigo interno',()=>datos.articulo.codigo_interno],['Articulo',()=>datos.articulo.nombre],['Tipo',r=>movimientos[r.tipo_movimiento]||r.tipo_movimiento],['Cantidad','cantidad','q'],['Variación de stock',variacion,'q'],['Unidad',()=>datos.articulo.unidad_medida],['Costo unitario neto (CLP)','costo_unitario','decimal'],['Precio venta con IVA (CLP)','precio_lista_vigente','clp'],
+        ['Responsable',r=>`${r.nombres || ''} ${r.apellidos || ''}`.trim()],['Receptor',r=>`${r.receptor_nombres || ''} ${r.receptor_apellidos || ''}`.trim()],['Obra','id_obra'],['Movimiento origen',r=>r.id_movimiento_revertido || r.id_movimiento_origen],['Justificacion','justificacion']]}],{...filtros,Regla:'Variación de stock afecta al stock actual: ingresos suman, salidas restan y ajustes conservan su signo. Las reversas aplican el efecto contrario al original. Uso interno y su reversa valen cero porque solo cambian lo comprometido. Stock inicial del período + suma de variaciones = stock final del período; no representa el disponible en bodega.'});
 }
 function crearExcelDeudas(datos,filtros={}) {
     return crearExcelTablas('Facturas de proveedores por pagar',[{nombre:'Por pagar',registros:datos.registros,columnas:columnasDeuda}],filtros);
