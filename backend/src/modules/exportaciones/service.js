@@ -155,8 +155,19 @@ function fechaExcel(valor, instante=false) {
 function crearExcelTablas(titulo,tablas,contexto={}) {
     const XLSX=require('xlsx'),libro=XLSX.utils.book_new();
     if(tablas.reduce((n,t)=>n+t.registros.length,0)>10000) throw new ErrorHttp(413,'El Excel supera 10.000 filas. Acota los filtros');
-    const meta=[['Archivo',titulo],['Generado',fechaHora(new Date())],['Zona horaria','America/Santiago'],['Alcance','Todos los registros de los filtros; no solo la pagina visible. Maximo 10.000 filas.'],...Object.entries(contexto).map(([k,v])=>[k,String(v ?? '')])];
-    XLSX.utils.book_append_sheet(libro,XLSX.utils.aoa_to_sheet(meta),'Informe');
+    // Presenta solo filtros aplicados, con etiquetas comprensibles y sin parametros de paginacion.
+    const etiquetas={q:'Búsqueda',activo:'Estado de artículos',critico:'Solo stock crítico',desde:'Desde',hasta:'Hasta',estado:'Estado de cobranza',id_categoria:'Categoría',id_cliente:'Cliente'};
+    const estados={pendientes:'Con saldo pendiente',vencidas:'Vencidas con saldo',pagadas:'Sin deuda'};
+    const detalles=Object.entries(contexto).filter(([k,v])=>v!=null && String(v).trim()!=='' && v!=='todos' && !['pagina','limite'].includes(k)).map(([k,v])=>{
+        let valor=String(v);
+        if(k==='activo') valor=valor==='true'?'Activos':'Inactivos';
+        if(k==='critico') valor='Sí';
+        if(k==='estado') valor=estados[valor] || valor;
+        if(k==='id_categoria') valor=tablas[0].registros[0]?.nombre_categoria || 'Categoría seleccionada';
+        if(k==='id_cliente') valor=tablas[0].registros[0]?.razon_social || 'Cliente seleccionado';
+        return [etiquetas[k] || k,valor];
+    });
+    const meta=[['Archivo',titulo],['Generado',fechaHora(new Date())],...detalles];
     for(const t of tablas) {
         const filas=t.registros.map(r=>t.columnas.map(([,campo,tipo])=>{
             const v=typeof campo==='function'?campo(r):r[campo];
@@ -175,6 +186,9 @@ function crearExcelTablas(titulo,tablas,contexto={}) {
         hoja['!autofilter']={ref:hoja['!ref']};
         XLSX.utils.book_append_sheet(libro,hoja,t.nombre);
     }
+    const informacion=XLSX.utils.aoa_to_sheet(meta);
+    informacion['!cols']=[{wch:25},{wch:90}];
+    XLSX.utils.book_append_sheet(libro,informacion,'Información');
     return XLSX.write(libro,{type:'buffer',bookType:'xlsx',compression:true,cellDates:true});
 }
 const columnasDeuda=[['Proveedor','razon_social'],['RUT proveedor','rut_proveedor'],['Folio','folio'],['Vencimiento','fecha_vencimiento','fecha'],['Total (CLP)','total','clp'],['Abonos (CLP)','total_pagado','clp'],['NC (CLP)','total_notas_credito','clp'],['Saldo (CLP)','saldo_pendiente','clp'],['Estado',r=>r.vencida?'Vencida':'Sin vencer']];
