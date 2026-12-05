@@ -6,6 +6,12 @@ const exportaciones=require('../exportaciones/service');
 
 router.use(autenticar,autorizar(config.roles.ADMIN,config.roles.ADMINISTRACION));
 
+router.get('/excel',async(req,res)=>{
+    const datos=await servicio.listar(req.query,true);
+    res.set('Cache-Control','no-store');res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.attachment('cobranza-clientes.xlsx');
+    res.send(exportaciones.crearExcelClientes(datos,req.query));
+});
+
 // GET /api/facturas-cliente/obras: selector de obras finalizadas sin factura.
 router.get('/obras',async(req,res)=>res.json(await servicio.obrasDisponibles(req.query)));
 // GET /api/facturas-cliente/previsualizar/:obra: precios y cantidades del servidor.

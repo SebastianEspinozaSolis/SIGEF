@@ -11,6 +11,7 @@ import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES } from '../../roles';
 import './alpha.css';
+import BotonExcel from '../../components/BotonExcel';
 
 const vacio = { codigo_interno: '', codigo_barras: '', nombre: '', id_categoria: '',
     unidad_medida: '', ubicacion_bodega: '', bodega_sector: '', descripcion: '', precio_lista: '', stock_minimo: '0', activo: true };
@@ -113,6 +114,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         <p>Consulta las existencias y abre los movimientos de cada artículo para ver sus movimientos.</p>
         <nav aria-label="Opciones de artículos">
             <Link to="/alpha/articulos/informe">Informe de bodega</Link>
+            <BotonExcel ruta={`/api/articulos/excel?${new URLSearchParams(filtros)}`} nombre="existencias.xlsx" disabled={cargando} />
             <button disabled={guardando} onClick={() => navigate('/alpha/articulos/nuevo', { state: { retorno: { filtros, pagina } } })}>Crear artículo</button>
             {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/categorias">Categorías</Link>}
         </nav>

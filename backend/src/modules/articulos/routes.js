@@ -21,6 +21,18 @@ router.get('/informe-bodega/pdf', async (req, res) => {
     res.send(pdf);
 });
 
+// Exporta los mismos filtros sin limitarse a la pagina visible.
+router.get('/excel', async (req,res) => {
+    const datos=await servicio.listar(req.query,true);
+    res.set('Cache-Control','no-store');res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.attachment('existencias.xlsx');
+    res.send(exportaciones.crearExcelExistencias(datos,req.query));
+});
+router.get('/:id/cardex/excel', async (req,res) => {
+    const datos=await servicio.listarCardex(req.params.id,req.query,true);
+    res.set('Cache-Control','no-store');res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.attachment(`cardex-${datos.articulo.codigo_interno}.xlsx`);
+    res.send(exportaciones.crearExcelCardex(datos,req.query));
+});
+
 // GET /api/articulos/obras
 router.get('/obras', async (req, res) => {
     const obras = await servicio.listarObras(req.query);

@@ -6,6 +6,7 @@ const {escalar,decimal}=require('../../utils/decimales');
 const {calcular}=require('../../utils/importesDocumento');
 const {registrarAuditoria}=require('../auditoria/service');
 const {isDeepStrictEqual}=require('node:util');
+const {totalFacturaClienteSql,totalNotasCreditoSql}=require('../../utils/pagos');
 
 function porcentaje(valor='0') {
     if(!/^\d{1,3}(\.\d{1,2})?$/.test(String(valor)) || escalar(valor,2)>10000n) throw new ErrorHttp(400,'Descuento inválido: usa un porcentaje entre 0 y 100');
@@ -94,14 +95,30 @@ async function previsualizar(id,descuento) {
     const d={...fuente,descuento_general:porcentaje(descuento)};
     return {...d,...importes(d),detalles:agruparMateriales(d.detalles)};
 }
-async function listar(filtros={}) {
+async function listar(filtros={},exportar=false) {
     const {pagina,limite,patron,offset}=filtrosListado(filtros);
-    const cliente = filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
-    const desde=`FROM documento_tributario d JOIN obra o USING(id_obra) JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente
-        WHERE d.tipo_documento IN ('factura','nota_credito') AND (d.folio ILIKE $1 OR c.razon_social ILIKE $1 OR o.nombre_obra ILIKE $1) AND ($2::int IS NULL OR p.id_cliente = $2)`;
-    const total=(await pool.query(`SELECT COUNT(*) AS total ${desde}`,[patron,cliente])).rows[0].total;
-    const r=await pool.query(`SELECT d.id_documento,d.tipo_documento,d.folio,d.fecha_emision,d.id_obra,c.razon_social,o.nombre_obra ${desde}
-        ORDER BY d.id_documento DESC LIMIT $3 OFFSET $4`,[patron,cliente,limite,offset]);
+    const cliente=filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
+    const estado=filtros.estado || 'todos';
+    if(!['todos','pendientes','vencidas','pagadas'].includes(estado)) throw new ErrorHttp(400,'Estado de cobranza invalido');
+    const base=`WITH importes AS (
+        SELECT d.id_documento,d.tipo_documento,d.folio,d.fecha_emision,d.fecha_vencimiento,d.id_obra,c.razon_social,c.rut_cliente,o.nombre_obra,
+            CASE WHEN d.tipo_documento='factura' THEN ${totalFacturaClienteSql}
+                ELSE ROUND(d.monto_neto_correccion,0)+ROUND(ROUND(d.monto_neto_correccion,0)*d.tasa_iva/100,0) END AS total,
+            ${totalNotasCreditoSql} AS total_notas_credito,
+            COALESCE((SELECT SUM(a.monto) FROM pago_documento a WHERE a.id_documento=d.id_documento),0) AS total_pagado
+        FROM documento_tributario d JOIN obra o USING(id_obra) JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente
+        WHERE d.id_proveedor IS NULL AND d.tipo_documento IN ('factura','nota_credito')
+        AND (d.folio ILIKE $1 OR c.razon_social ILIKE $1 OR o.nombre_obra ILIKE $1) AND ($2::int IS NULL OR p.id_cliente=$2)
+    ), saldos AS (
+        SELECT *,CASE WHEN tipo_documento='factura' THEN total-total_notas_credito-total_pagado END AS saldo_pendiente,
+            fecha_vencimiento<(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santiago')::date AS vencida FROM importes
+    )`;
+    const where=`WHERE ($3='todos' OR (tipo_documento='factura' AND
+        (($3='pendientes' AND saldo_pendiente>0) OR ($3='vencidas' AND saldo_pendiente>0 AND vencida) OR ($3='pagadas' AND saldo_pendiente<=0))))`;
+    const total=(await pool.query(`${base} SELECT COUNT(*) AS total FROM saldos ${where}`,[patron,cliente,estado])).rows[0].total;
+    if(exportar && Number(total)>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
+    const r=await pool.query(`${base} SELECT * FROM saldos ${where} ORDER BY id_documento DESC LIMIT $4 OFFSET $5`,[patron,cliente,estado,exportar?10001:limite,exportar?0:offset]);
+    if(exportar && r.rows.length>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     return {registros:r.rows,total:Number(total),pagina,limite};
 }
 async function obtenerCon(conexion,id) {

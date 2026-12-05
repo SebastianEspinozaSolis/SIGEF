@@ -79,6 +79,7 @@ export default function Resumen() {
             <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('pdf')}>{exportando === 'pdf' ? 'Generando PDF…' : 'Descargar PDF'}</button>
             <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('xlsx')}>{exportando === 'xlsx' ? 'Generando Excel…' : 'Descargar Excel'}</button>
         </nav>
+        <p>Excel para analizar: resultado por obra, cuentas por cobrar y pagar, movimientos y stock critico. Incluye todos los registros del mes y filtros, no solo las filas visibles; limite de 10.000 filas.</p>
         {errorExportacion && <p role="alert">No se pudo exportar el resumen: {errorExportacion}</p>}
         {error && <p role="alert">No se pudo cargar el resumen: {error.message} <button onClick={recargar}>Reintentar</button></p>}
         {cargando && <p role="status">Cargando resumen…</p>}

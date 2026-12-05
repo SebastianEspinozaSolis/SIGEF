@@ -57,7 +57,7 @@ const columnas = `a.id_articulo, a.codigo_interno, a.codigo_barras, a.nombre,
     (a.stock_actual - a.stock_comprometido) AS stock_disponible,
     (a.stock_actual - a.stock_comprometido <= a.stock_minimo) AS stock_critico`;
 
-async function listar(filtros = {}) {
+async function listar(filtros = {}, exportar = false) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
     const condiciones = ['(a.nombre ILIKE $1 OR a.codigo_interno ILIKE $1 OR a.codigo_barras ILIKE $1)'];
     const valores = [patron];
@@ -76,11 +76,13 @@ async function listar(filtros = {}) {
     }
     const where = condiciones.join(' AND ');
     const total = await pool.query(`SELECT COUNT(*) AS total FROM articulo a WHERE ${where}`, valores);
+    if (exportar && Number(total.rows[0].total)>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     const r = await pool.query(
         `SELECT ${columnas} FROM articulo a LEFT JOIN categoria_articulo c ON c.id_categoria = a.id_categoria
          WHERE ${where} ORDER BY a.nombre, a.id_articulo LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
-        [...valores, limite, offset]
+        [...valores, exportar ? 10001 : limite, exportar ? 0 : offset]
     );
+    if(exportar && r.rows.length>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 
@@ -139,9 +141,13 @@ async function guardar(datos, idResponsable, idArticulo) {
 }
 
 // Consulta del historial por artículo, sin registrar, modificar ni revertir movimientos.
-async function listarCardex(idArticulo, filtros = {}) {
+async function listarCardex(idArticulo, filtros = {}, exportar = false) {
     const id = idPositivo(idArticulo);
     const { pagina, limite, offset } = filtrosListado(filtros);
+    const desde=filtros.desde || null,hasta=filtros.hasta || null;
+    if ((desde && !fechaValida(desde)) || (hasta && !fechaValida(hasta)) || (desde && hasta && desde>hasta)) throw new ErrorHttp(400,'Rango de fechas invalido');
+    const where=`m.id_articulo = $1 AND ($2::date IS NULL OR m.fecha_hora>=($2::date::timestamp AT TIME ZONE 'America/Santiago'))
+        AND ($3::date IS NULL OR m.fecha_hora<(($3::date+1)::timestamp AT TIME ZONE 'America/Santiago'))`;
     const ficha = await pool.query(
         `SELECT id_articulo, codigo_interno, nombre, unidad_medida, activo,
             stock_actual, stock_comprometido, (stock_actual - stock_comprometido) AS stock_disponible,
@@ -151,7 +157,8 @@ async function listarCardex(idArticulo, filtros = {}) {
          FROM articulo WHERE id_articulo = $1`, [id]
     );
     if (!ficha.rows[0]) throw new ErrorHttp(404, 'Artículo no encontrado');
-    const total = await pool.query('SELECT COUNT(*) AS total FROM movimiento_cardex WHERE id_articulo = $1', [id]);
+    const total = await pool.query(`SELECT COUNT(*) AS total FROM movimiento_cardex m WHERE ${where}`, [id,desde,hasta]);
+    if(exportar && Number(total.rows[0].total)>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota las fechas');
     const r = await pool.query(
         `SELECT m.*, u.nombres, u.apellidos,
             original.tipo_movimiento AS tipo_movimiento_original,
@@ -163,9 +170,10 @@ async function listarCardex(idArticulo, filtros = {}) {
          LEFT JOIN usuario receptor ON receptor.id_usuario=recepcion.id_usuario_receptor
          LEFT JOIN movimiento_cardex original ON original.id_movimiento=COALESCE(m.id_movimiento_revertido,m.id_movimiento_origen)
              AND original.id_articulo=m.id_articulo
-         WHERE m.id_articulo = $1
-         ORDER BY m.fecha_hora DESC, m.id_movimiento DESC LIMIT $2 OFFSET $3`, [id, limite, offset]
+         WHERE ${where}
+         ORDER BY m.fecha_hora DESC, m.id_movimiento DESC LIMIT $4 OFFSET $5`, [id,desde,hasta,exportar?10001:limite,exportar?0:offset]
     );
+    if(exportar && r.rows.length>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     return { articulo: ficha.rows[0], registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 

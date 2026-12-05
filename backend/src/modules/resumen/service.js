@@ -34,7 +34,7 @@ async function obtener(filtros = {}, exportar = false) {
         -- No construye ni transfiere el informe si supera el limite de filas.
         SELECT CASE WHEN $4::boolean AND (
             (SELECT COUNT(*) FROM materiales) + (SELECT COUNT(*) FROM criticos)
-            + (SELECT COUNT(*) FROM por_vencer) + (SELECT COUNT(*) FROM cobros WHERE saldo>0) + (SELECT COUNT(*) FROM resultado_mes) > 10000
+            + (SELECT COUNT(*) FROM por_vencer) + (SELECT COUNT(*) FROM cobros WHERE saldo>0) + (SELECT COUNT(*) FROM resultado_mes) + (SELECT COUNT(*) FROM deudas WHERE saldo>0) > 10000
         ) THEN NULL ELSE json_build_object(
             'actualizado_en',(SELECT actualizado_en FROM mv_resumen_control),
             'disponible_en',(SELECT actualizado_en+interval '5 minutes' FROM mv_resumen_control),
@@ -82,8 +82,12 @@ async function obtener(filtros = {}, exportar = false) {
                 SELECT id_documento,id_proveedor,folio,razon_social,fecha_vencimiento,saldo::text AS saldo
                 FROM por_vencer ORDER BY fecha_vencimiento,id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
             'cobros_pendientes',COALESCE((SELECT json_agg(x) FROM (
-                SELECT id_documento,folio,razon_social,fecha_vencimiento,saldo::text AS saldo
+                SELECT id_documento,folio,razon_social,fecha_vencimiento,total::text,pagado::text,total_notas_credito::text,saldo::text AS saldo
                 FROM cobros WHERE saldo>0 ORDER BY fecha_vencimiento,id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
+            'por_pagar',COALESCE((SELECT json_agg(x) FROM (
+                SELECT d.id_documento,d.folio,d.razon_social,d.fecha_vencimiento,d.total::text,d.pagado::text AS total_pagado,
+                    d.total_notas_credito::text,d.saldo::text AS saldo_pendiente,d.fecha_vencimiento<f.hoy AS vencida
+                FROM deudas d CROSS JOIN fechas f WHERE d.saldo>0 ORDER BY d.fecha_vencimiento,d.id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
             'resultados_obras',COALESCE((SELECT json_agg(x) FROM (
                 SELECT id_documento,id_obra,folio,razon_social,venta_neta::text,notas_credito_netas::text,
                     costo_materiales_neto::text,resultado_comercial_parcial::text

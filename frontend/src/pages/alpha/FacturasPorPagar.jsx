@@ -6,6 +6,7 @@ import ErrorCarga from '../../components/ErrorCarga';
 import Paginacion from '../../components/Paginacion';
 import {pesos} from '../../utils/importes';
 import './alpha.css';
+import BotonExcel from '../../components/BotonExcel';
 
 export default function FacturasPorPagar() {
     const [estado,setEstado]=useState('todas');
@@ -20,6 +21,7 @@ export default function FacturasPorPagar() {
                 <option value="por_vencer">Sin vencer</option><option value="parciales">Parcialmente pagadas o rebajadas</option>
             </select></label>
         </div>
+        <BotonExcel ruta={`/api/pagos-documento/por-pagar/excel?${new URLSearchParams({q,estado})}`} nombre="facturas-por-pagar.xlsx" disabled={cargando} />
         {cargando ? <p role="status">Cargando facturas...</p> : error ? <ErrorCarga error={error} reintentar={recargar} /> : datos && <>
             <div className="alpha-tabla"><table><caption>Importes en CLP. Primero vencidas y luego próximos vencimientos.</caption>
                 <thead><tr>{['Proveedor','Folio','Vencimiento','Estado','Total','Abonos','Notas de crédito','Saldo pendiente','Acciones'].map(t=><th key={t}>{t}</th>)}</tr></thead>

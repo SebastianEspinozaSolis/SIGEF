@@ -9,6 +9,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
 import './alpha.css';
+import BotonExcel from '../../components/BotonExcel';
 import IngresoArticulo from './IngresoArticulo';
 import FormularioMovimiento from './FormularioMovimiento';
 import { cantidadVisible, tiposMovimiento } from '../../utils/movimientos';
@@ -24,7 +25,8 @@ function HistorialArticulo({ id, conteo }) {
     const [mostrarFormulario, setMostrarFormulario] = useState(Boolean(conteo));
     const [tipo, setTipo] = useState(conteo ? 'AJUSTE' : 'INGRESO');
     const [pagina, setPagina] = useState(1);
-    const { datos, error, cargando, recargar } = useRegistro(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina })}`);
+    const [fechas,setFechas]=useState({desde:'',hasta:''});
+    const { datos, error, cargando, recargar } = useRegistro(`/api/articulos/${id}/cardex?${new URLSearchParams({ pagina,...fechas })}`);
     const existencias = useRegistro(conteo && mostrarFormulario ? `/api/articulos/${id}` : null);
     // El aviso es informativo: un ajuste posterior puede corresponder a otro motivo o haberse revertido.
     const ultimoAjuste = datos?.articulo.ultimo_ajuste;
@@ -68,6 +70,11 @@ function HistorialArticulo({ id, conteo }) {
             </section>}
             {!mostrarFormulario && <>
             <h3>Historial de movimientos</h3>
+            <div className="alpha-filtros">
+                <label>Desde<input type="date" value={fechas.desde} max={fechas.hasta || undefined} onChange={e=>{setFechas({...fechas,desde:e.target.value});setPagina(1);}} /></label>
+                <label>Hasta<input type="date" value={fechas.hasta} min={fechas.desde || undefined} onChange={e=>{setFechas({...fechas,hasta:e.target.value});setPagina(1);}} /></label>
+                <BotonExcel ruta={`/api/articulos/${id}/cardex/excel?${new URLSearchParams(fechas)}`} nombre={`cardex-${id}.xlsx`} />
+            </div>
             <div className="alpha-tabla"><table>
                 <thead><tr>{['Movimiento', 'Fecha', 'Tipo', 'Cantidad', 'Costo unitario (CLP)', 'Responsable', 'Receptor', 'Obra', 'Movimiento de origen', 'Justificación'].map((t) => <th key={t}>{t}</th>)}</tr></thead>
                 <tbody>{datos.registros.map((m) => <tr key={m.id_movimiento}>

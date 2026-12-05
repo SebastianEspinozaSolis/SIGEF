@@ -141,27 +141,71 @@ function numeroExcel(valor) {
     return significativos.length <= 15 && Number.isFinite(Number(texto)) ? Number(texto) : texto;
 }
 
-function crearExcel(r) {
-    const XLSX = require('xlsx');
-    const libro = XLSX.utils.book_new();
-    const metadatos = [['Informe', 'Resumen de gestión SIGEF'], ['Mes', r.mes], ['Copia guardada', fechaHora(r.actualizado_en)],
-        ['Regla', 'Actividad y stock: copia guardada. Finanzas guardadas; abonos y NC aplicados.'], ['Finanzas guardadas', fechaHora(r.actualizado_en)]];
-    XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(metadatos), 'Informe');
-    for (const s of seccionesResumen(r)) {
-        const filas = s.filas.map(f => Object.fromEntries(s.columnas.map((c, n) => [c, s.numericas.includes(n) ? numeroExcel(f[n]) : String(f[n] ?? '—')])));
-        const hoja = XLSX.utils.json_to_sheet(filas, { header: s.columnas });
-        // Excel conserva el valor numérico: el formato solo muestra pesos enteros.
-        for (const columna of (s.nombre === 'Indicadores' ? [1] : s.monetarias || [])) {
-            for (let fila = 0; fila < s.filas.length; fila++) {
-                const celda = hoja[XLSX.utils.encode_cell({r:fila+1,c:columna})];
-                if (celda?.t === 'n') celda.z = '#,##0';
+// Columnas tipadas: codigos/folios quedan como texto y las fechas conservan su calendario.
+function fechaExcel(valor, instante=false) {
+    if(!valor) return null;
+    let partes;
+    if(instante) {
+        const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(valor)).map(x=>[x.type,x.value]));
+        partes=[p.year,p.month,p.day];
+    } else partes=valor instanceof Date ? [valor.getFullYear(),valor.getMonth()+1,valor.getDate()] : String(valor).slice(0,10).split('-');
+    const d=new Date(Date.UTC(Number(partes[0]),Number(partes[1])-1,Number(partes[2])));
+    return Number.isFinite(d.getTime())?d:null;
+}
+function crearExcelTablas(titulo,tablas,contexto={}) {
+    const XLSX=require('xlsx'),libro=XLSX.utils.book_new();
+    if(tablas.reduce((n,t)=>n+t.registros.length,0)>10000) throw new ErrorHttp(413,'El Excel supera 10.000 filas. Acota los filtros');
+    const meta=[['Archivo',titulo],['Generado',fechaHora(new Date())],['Zona horaria','America/Santiago'],['Alcance','Todos los registros de los filtros; no solo la pagina visible. Maximo 10.000 filas.'],...Object.entries(contexto).map(([k,v])=>[k,String(v ?? '')])];
+    XLSX.utils.book_append_sheet(libro,XLSX.utils.aoa_to_sheet(meta),'Informe');
+    for(const t of tablas) {
+        const filas=t.registros.map(r=>t.columnas.map(([,campo,tipo])=>{
+            const v=typeof campo==='function'?campo(r):r[campo];
+            if(v==null || v==='') return null;
+            return ['n','q','decimal','clp'].includes(tipo)?numeroExcel(v):tipo==='fecha'?fechaExcel(v):tipo==='instante'?fechaExcel(v,true):String(v);
+        }));
+        const hoja=XLSX.utils.aoa_to_sheet([t.columnas.map(c=>c[0]),...filas],{cellDates:true});
+        t.columnas.forEach(([, ,tipo],col)=>{
+            for(let fila=1;fila<=filas.length;fila++) {
+                const celda=hoja[XLSX.utils.encode_cell({r:fila,c:col})];if(!celda)continue;
+                if(celda.t==='d')celda.z='dd-mm-yyyy';
+                else if(celda.t==='n')celda.z=tipo==='clp'?'#,##0':tipo==='decimal'?'#,##0.0000':tipo==='q'?'#,##0.###':'0';
             }
-        }
-        hoja['!cols'] = s.columnas.map((c, n) => ({ wch: Math.min(55, Math.max(c.length + 2, ...s.filas.map(f => String(f[n] ?? '').length + 2), 12)) }));
-        if (hoja['!ref']) hoja['!autofilter'] = { ref: hoja['!ref'] };
-        XLSX.utils.book_append_sheet(libro, hoja, s.nombre);
+        });
+        hoja['!cols']=t.columnas.map((c,i)=>({wch:Math.min(55,Math.max(14,c[0].length+2,...filas.map(f=>String(f[i]??'').length+2)))}));
+        hoja['!autofilter']={ref:hoja['!ref']};
+        XLSX.utils.book_append_sheet(libro,hoja,t.nombre);
     }
-    return XLSX.write(libro, { type: 'buffer', bookType: 'xlsx', compression: true });
+    return XLSX.write(libro,{type:'buffer',bookType:'xlsx',compression:true,cellDates:true});
+}
+const columnasDeuda=[['Proveedor','razon_social'],['RUT proveedor','rut_proveedor'],['Folio','folio'],['Vencimiento','fecha_vencimiento','fecha'],['Total (CLP)','total','clp'],['Abonos (CLP)','total_pagado','clp'],['NC (CLP)','total_notas_credito','clp'],['Saldo (CLP)','saldo_pendiente','clp'],['Estado',r=>r.vencida?'Vencida':'Sin vencer']];
+function crearExcelExistencias(datos,filtros={}) {
+    return crearExcelTablas('Existencias de articulos',[{nombre:'Existencias',registros:datos.registros,columnas:[
+        ['Codigo interno','codigo_interno'],['Codigo de barras','codigo_barras'],['Articulo','nombre'],['Categoria','nombre_categoria'],['Unidad','unidad_medida'],['Ubicacion','ubicacion_bodega'],['Bodega o sector','bodega_sector'],
+        ['Actual','stock_actual','q'],['Comprometido','stock_comprometido','q'],['Disponible','stock_disponible','q'],['Minimo','stock_minimo','q'],['Critico',r=>r.stock_critico?'Si':'No'],['Estado',r=>r.activo?'Activo':'Inactivo'],
+        ['PMP neto (CLP)','precio_pmp','decimal'],['Ultimo costo compra neto (CLP)','ultimo_costo_compra','decimal'],['Precio lista con IVA (CLP)','precio_lista','clp']]}],filtros);
+}
+function crearExcelCardex(datos,filtros={}) {
+    return crearExcelTablas('Cardex del articulo',[{nombre:'Movimientos',registros:datos.registros,columnas:[
+        ['Movimiento','id_movimiento'],['Fecha Santiago','fecha_hora','instante'],['Hora Santiago',r=>new Date(r.fecha_hora).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour12:false})],
+        ['Codigo interno',()=>datos.articulo.codigo_interno],['Articulo',()=>datos.articulo.nombre],['Tipo',r=>movimientos[r.tipo_movimiento]||r.tipo_movimiento],['Cantidad','cantidad','q'],['Unidad',()=>datos.articulo.unidad_medida],['Costo unitario neto (CLP)','costo_unitario','decimal'],['Precio venta con IVA (CLP)','precio_lista_vigente','clp'],
+        ['Responsable',r=>`${r.nombres || ''} ${r.apellidos || ''}`.trim()],['Receptor',r=>`${r.receptor_nombres || ''} ${r.receptor_apellidos || ''}`.trim()],['Obra','id_obra'],['Movimiento origen',r=>r.id_movimiento_revertido || r.id_movimiento_origen],['Justificacion','justificacion']]}],{...filtros,Regla:'Cantidad registrada; REVERSA corrige al movimiento original, USO_INTERNO asigna sin consumir. No sumar unidades distintas.'});
+}
+function crearExcelDeudas(datos,filtros={}) {
+    return crearExcelTablas('Facturas de proveedores por pagar',[{nombre:'Por pagar',registros:datos.registros,columnas:columnasDeuda}],filtros);
+}
+function crearExcelClientes(datos,filtros={}) {
+    return crearExcelTablas('Documentos y cobranza de clientes',[{nombre:'Cobranza',registros:datos.registros,columnas:[
+        ['Tipo',r=>tipos[r.tipo_documento]],['Folio','folio'],['Cliente','razon_social'],['RUT cliente','rut_cliente'],['Obra','id_obra'],['Nombre obra','nombre_obra'],['Emision','fecha_emision','fecha'],['Vencimiento','fecha_vencimiento','fecha'],
+        ['Total con IVA (CLP)','total','clp'],['NC con IVA (CLP)','total_notas_credito','clp'],['Cobrado (CLP)','total_pagado','clp'],['Saldo (CLP)','saldo_pendiente','clp'],['Estado',r=>r.tipo_documento!=='factura'?'Rebaja por NC':Number(r.saldo_pendiente)<=0?'Sin deuda':r.vencida?'Vencida':'Pendiente']]}],{...filtros,Regla:'Las NC son rebajas, no ventas ni cobros. El saldo solo corresponde a facturas; no sumar totales de factura y NC como ventas.'});
+}
+function crearExcel(r) {
+    const resultado={nombre:'Resultado obras',registros:r.resultados_obras || [],columnas:[['Obra','id_obra'],['Cliente','razon_social'],['Folio','folio'],['Venta neta (CLP)','venta_neta','clp'],['NC netas (CLP)','notas_credito_netas','clp'],['Costo materiales (CLP)','costo_materiales_neto','clp'],['Resultado parcial (CLP)','resultado_comercial_parcial','clp']]};
+    const porPagar={nombre:'Por pagar',registros:r.por_pagar || r.vencimientos.map(d=>({...d,saldo_pendiente:d.saldo})),columnas:columnasDeuda.filter(c=>c[1]!=='rut_proveedor')};
+    const porCobrar={nombre:'Por cobrar',registros:r.cobros_pendientes || [],columnas:[['Cliente','razon_social'],['Folio','folio'],['Vencimiento','fecha_vencimiento','fecha'],['Total (CLP)','total','clp'],['Cobrado (CLP)','pagado','clp'],['NC (CLP)','total_notas_credito','clp'],['Saldo (CLP)','saldo','clp']]};
+    const materiales={nombre:'Movimientos',registros:r.materiales.registros,columnas:[['Codigo','codigo_interno'],['Articulo','nombre'],['Tipo',x=>movimientos[x.tipo] || x.tipo],['Cantidad neta','cantidad','q'],['Unidad','unidad_medida'],['Registros incluidos','registros','n']]};
+    const stock={nombre:'Stock critico',registros:r.stock_critico,columnas:[['Codigo','codigo_interno'],['Articulo','nombre'],['Unidad','unidad_medida'],['Disponible','disponible','q'],['Minimo','minimo','q']]};
+    const indicadores={nombre:'Indicadores',registros:seccionesResumen(r)[0].filas.map(f=>({nombre:f[0],valor:f[1],alcance:f[2]})),columnas:[['Indicador','nombre'],['Valor','valor','q'],['Alcance','alcance']]};
+    return crearExcelTablas('Resumen para analisis',[resultado,porCobrar,porPagar,materiales,stock,indicadores],{Mes:r.mes,'Copia guardada':fechaHora(r.actualizado_en),'Actividad mensual':'Resultado por obra y movimientos corresponden al mes seleccionado.','Cuentas y stock':'Situacion global al refresco, no limitada al mes seleccionado.',Regla:'Datos materializados: no son en vivo. Resultado parcial neto, sin mano de obra, transporte u otros gastos. NC de obras hasta el refresco, incluso de meses posteriores.'});
 }
 
 let pdfEnCurso = 0;
@@ -212,4 +256,4 @@ function htmlBodega(d) {
         ${tabla('Movimientos netos del período', ['Código / artículo','Tipo','Unidad','Cantidad neta','Registros','Reversas incluidas'],
             d.movimientos.map(m=>[`${m.codigo_interno} — ${m.nombre}`,movimientos[m.tipo] || m.tipo,m.unidad_medida,m.cantidad,m.registros,m.reversas]),[3,4,5])}`);
 }
-module.exports = { htmlBodega, htmlDocumento, htmlFacturaCliente, htmlResumen, crearExcel, generarPdf };
+module.exports = { crearExcelExistencias, crearExcelCardex, crearExcelDeudas, crearExcelClientes, htmlBodega, htmlDocumento, htmlFacturaCliente, htmlResumen, crearExcel, generarPdf };

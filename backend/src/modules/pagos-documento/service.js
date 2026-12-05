@@ -9,12 +9,12 @@ const { registrarAuditoria } = require('../auditoria/service');
 const { obtenerCon: obtenerFacturaCliente } = require('../facturas-cliente/service');
 
 // Una sola bandeja de deuda de proveedores, con los mismos importes que el registro de pagos.
-async function listarPorPagar(filtros = {}) {
+async function listarPorPagar(filtros = {}, exportar = false) {
     const {pagina,limite,patron,offset} = filtrosListado(filtros);
     const estado = filtros.estado || 'todas';
     if (!['todas','vencidas','por_vencer','parciales'].includes(estado)) throw new ErrorHttp(400,'Estado de pago invalido');
     const base = `WITH importes AS (
-        SELECT d.id_documento,d.id_proveedor,d.folio,d.fecha_vencimiento,p.razon_social,
+        SELECT d.id_documento,d.id_proveedor,d.folio,d.fecha_vencimiento,p.razon_social,p.rut_proveedor,
             ${totalDocumentoSql} AS total,${totalNotasCreditoSql} AS total_notas_credito,
             COALESCE((SELECT SUM(a.monto) FROM pago_documento a WHERE a.id_documento=d.id_documento),0) AS total_pagado
         FROM documento_tributario d JOIN proveedor p USING(id_proveedor)
@@ -28,8 +28,10 @@ async function listarPorPagar(filtros = {}) {
     const where = `WHERE saldo_pendiente>0 AND ($2='todas' OR ($2='vencidas' AND vencida)
         OR ($2='por_vencer' AND NOT vencida) OR ($2='parciales' AND (total_pagado>0 OR total_notas_credito>0)))`;
     const total = await pool.query(`${base} SELECT COUNT(*) AS total FROM saldos ${where}`,[patron,estado]);
+    if(exportar && Number(total.rows[0].total)>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     const r = await pool.query(`${base} SELECT * FROM saldos ${where}
-        ORDER BY vencida DESC,fecha_vencimiento ASC,id_documento ASC LIMIT $3 OFFSET $4`,[patron,estado,limite,offset]);
+        ORDER BY vencida DESC,fecha_vencimiento ASC,id_documento ASC LIMIT $3 OFFSET $4`,[patron,estado,exportar?10001:limite,exportar?0:offset]);
+    if(exportar && r.rows.length>10000) throw new ErrorHttp(413,'La descarga supera 10.000 filas. Acota los filtros');
     return {registros:r.rows,total:Number(total.rows[0].total),pagina,limite};
 }
 
