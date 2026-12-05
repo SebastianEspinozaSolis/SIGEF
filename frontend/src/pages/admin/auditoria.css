@@ -1,0 +1,43 @@
+/* La fila resume la acción; los cambios se leen aparte, a todo el ancho. */
+.auditoria { max-width: 1400px; margin: auto; }
+.auditoria .auditoria-filtros { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); align-items: start; gap: 1rem; padding: 1rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #f8fafc; }
+.auditoria-filtros > fieldset { grid-column: auto; min-width: 0; margin: 0; border: 1px solid #cbd5e1; border-radius: .3rem; }
+.auditoria-filtros .alpha-campos { padding: .5rem; }
+.auditoria-filtros label { min-width: 0; }
+.auditoria-filtros input, .auditoria-filtros select { width: 100%; box-sizing: border-box; }
+.auditoria .auditoria-botones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.auditoria button, .auditoria summary { min-height: 44px; }
+.auditoria button:focus-visible, .auditoria summary:focus-visible { outline: 2px solid #24588c; outline-offset: 3px; }
+.auditoria .auditoria-tabla { table-layout: fixed; }
+.auditoria-tabla caption { text-align: left; font-weight: 600; margin-bottom: .75rem; }
+.auditoria-tabla th, .auditoria-tabla td { vertical-align: top; overflow-wrap: anywhere; }
+.auditoria-tabla th { background: #f1f5f9; color: #1e293b; }
+.auditoria-registro:hover { background: #f8fafc; }
+.auditoria-accion { display: inline-block; padding: .25rem .5rem; border-radius: .3rem; background: #eaf1f8; color: #193b60; font-weight: 600; }
+.auditoria .auditoria-fila-detalle > td { padding: 0; border: 1px solid #cbd5e1; }
+.auditoria-cambios { padding: 1rem; background: #f8fafc; min-width: 0; }
+.auditoria-cambios h3 { margin-top: 0; font-size: 1.1rem; }
+.auditoria-campos { display: grid; gap: .75rem; }
+.auditoria-campo { border: 1px solid #cbd5e1; border-radius: .35rem; background: white; padding: .75rem; min-width: 0; }
+.auditoria-campo h4 { margin: 0 0 .6rem; font-size: 1rem; }
+.auditoria-comparacion { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; margin: 0; }
+.auditoria-comparacion > div { min-width: 0; padding: .6rem; border-left: 3px solid #cbd5e1; background: #f8fafc; }
+.auditoria-comparacion > div:last-child { border-left-color: #24588c; }
+.auditoria-comparacion dt { font-size: .875rem; font-weight: 600; color: #475569; }
+.auditoria-comparacion dd { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.auditoria-tecnico { margin-top: 1rem; border-top: 1px solid #cbd5e1; padding-top: .5rem; }
+.auditoria-tecnico summary { display: list-item; cursor: pointer; padding: .5rem 0; color: #334155; }
+.auditoria-tecnico pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: .75rem; border: 1px solid #cbd5e1; background: white; max-height: 24rem; overflow-y: auto; }
+@media (max-width: 700px) {
+    .auditoria .auditoria-filtros { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
+    .auditoria .auditoria-tabla, .auditoria-tabla tbody { display: block; width: 100%; }
+    .auditoria-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .auditoria-tabla caption { display: block; }
+    .auditoria .auditoria-registro { display: block; border: 1px solid #cbd5e1; border-radius: .4rem; margin-top: .75rem; padding: .4rem; }
+    .auditoria .auditoria-registro > td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .5rem; border: 0; padding: .4rem; align-items: start; }
+    .auditoria-registro td::before { content: attr(data-label); font-weight: 600; color: #475569; }
+    .auditoria .auditoria-fila-detalle, .auditoria .auditoria-fila-detalle > td { display: block; }
+    .auditoria-cambios { padding: .75rem; }
+    .auditoria-comparacion { grid-template-columns: minmax(0, 1fr); }
+    .auditoria nav { flex-wrap: wrap; }
+}

@@ -1,5 +1,9 @@
 # Guía rápida del frontend
 
+## Lectura de Auditoría
+
+`pages/admin/Auditoria.jsx` conserva la consulta y los filtros existentes, pero presenta acciones y apartados con etiquetas legibles. «Ver cambios» abre una comparación de los campos modificados, incluidos los anidados; las altas y los eventos sin snapshots se explican por separado. Los códigos y JSON originales están en un desplegable técnico y se renderizan como texto. `pages/admin/auditoria.css` limita los estilos a esta pantalla y adapta cada registro a tarjeta en móvil. Esta presentación no altera ni descarta datos del historial.
+
 ## Anonimización de cuentas
 
 Usuarios reutiliza `useListado` y `Paginacion` para buscar nombre, apellidos, RUT o correo y combinar filtros de rol/estado sin descargar todas las cuentas. Muestra RUT y correo como «Retirado» si están anonimizados. Tras cambiar el estado o anonimizar, conserva los filtros y recarga desde la primera página. Auditoría utiliza `SelectorPaginado` sobre la misma API para buscar cualquier responsable, incluidas cuentas de páginas posteriores.

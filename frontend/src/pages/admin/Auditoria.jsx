@@ -3,34 +3,76 @@
  * Permite consultar y filtrar los registros; esta pantalla no modifica las operaciones del historial.
  */
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import useRegistro from '../../hooks/useRegistro';
 import SelectorPaginado from '../../components/SelectorPaginado';
+import '../alpha/alpha.css';
+import './auditoria.css';
 
 const filtrosVacios = { id_usuario: '', accion: '' };
 const limite = 20;
 
-// Muestra los valores guardados sin interpretar su contenido como HTML
-function Valores({ datos }) {
-    if (datos == null) return <span>Sin datos</span>;
-    if (typeof datos !== 'object') return <span>{String(datos)}</span>;
-    if (Object.keys(datos).length === 0) return <span>Sin datos</span>;
-    return (
-        <dl>
-            {Object.entries(datos).map(([campo, valor]) => (
-                <div key={campo}>
-                    <dt>{campo.replaceAll('_', ' ')}</dt>
-                    <dd>{valor == null ? 'Sin valor' : typeof valor === 'object'
-                        ? JSON.stringify(valor) : String(valor)}</dd>
-                </div>
-            ))}
-        </dl>
-    );
+const etiquetas={id:'ID',rut:'RUT',iva:'IVA',pmp:'PMP',password:'contraseña',nc:'nota de crédito',
+    razon_social:'Razón social',stock_actual:'Stock actual',stock_comprometido:'Stock comprometido',stock_minimo:'Stock mínimo',
+    id_usuario:'ID del usuario',id_rol:'ID del rol',id_obra:'ID de la obra',id_articulo:'ID del artículo',
+    id_operacion_offline:'Identificador de sincronización',id_operacion:'Identificador de operación',
+    precio_pmp:'Costo PMP',precio_lista:'Precio de lista',fecha_emision:'Fecha de emisión',descripcion:'Descripción',
+    justificacion:'Justificación',observacion:'Observación',telefono:'Teléfono',email:'Correo',
+    datos_personales_retirados:'Datos personales retirados'};
+const apartados={usuario:'Usuarios',cliente:'Clientes',proveedor:'Proveedores',articulo:'Artículos',
+    obra:'Obras',presupuesto:'Presupuestos',movimiento_cardex:'Cardex',hoja_de_servicio:'Hojas de servicio',
+    documento_tributario:'Documentos',pago_documento:'Pagos',recepcion_material:'Entregas a técnicos',
+    inventario_fisico:'Inventario físico',detalle_inventario_fisico:'Conteos de inventario',
+    tarea_servicio:'Tareas de servicio',categoria_servicio:'Categorías de servicio',categoria_articulo:'Categorías de artículos'};
+const acciones={GAMMA_SINCRONIZAR:'Sincronizar desde terreno',FACTURAR_CLIENTE:'Emitir factura de cliente',
+    NC_CLIENTE:'Emitir nota de crédito de cliente',CAMBIAR_PASSWORD:'Cambiar contraseña',ANONIMIZAR_USUARIO:'Anonimizar usuario'};
+function legible(texto='') {
+    if(etiquetas[texto])return etiquetas[texto];
+    const frase=String(texto).split('_').map(p=>etiquetas[p.toLowerCase()] || p.toLowerCase()).join(' ');
+    return frase.charAt(0).toUpperCase()+frase.slice(1);
+}
+// Recorre los campos anidados para comparar valores, sin depender del orden de las claves.
+function campos(datos,ruta=[],resultado=new Map()) {
+    if(datos && typeof datos==='object' && Object.keys(datos).length) {
+        Object.entries(datos).forEach(([clave,valor])=>campos(valor,[...ruta,Array.isArray(datos)?`Elemento ${Number(clave)+1}`:clave],resultado));
+    } else if(ruta.length || datos!=null) resultado.set(JSON.stringify(ruta),{ruta:ruta.length?ruta:['Valor'],valor:datos});
+    return resultado;
+}
+function valorLegible(campo) {
+    if(!campo)return 'Sin registro';
+    const valor=campo.valor;
+    if(valor==null || valor==='')return 'Sin valor';
+    if(typeof valor==='boolean')return valor?'Sí':'No';
+    if(typeof valor==='object')return Array.isArray(valor)?'Sin elementos':'Sin campos';
+    return String(valor);
+}
+function Cambios({registro:r}) {
+    const antes=campos(r.valores_anteriores),despues=campos(r.valores_nuevos);
+    const cambios=[...new Set([...antes.keys(),...despues.keys()])].filter(k=>JSON.stringify(antes.get(k)?.valor)!==JSON.stringify(despues.get(k)?.valor));
+    return <div className="auditoria-cambios" id={`cambios-auditoria-${r.id_auditoria}`}>
+        <h3>Cambios del registro #{r.id_registro_afectado}</h3>
+        {cambios.length ? <>
+            <p>{r.valores_anteriores==null?'Datos registrados en esta acción.':`${cambios.length} ${cambios.length===1?'campo modificado':'campos modificados'}. Los campos sin cambios se omiten.`}</p>
+            <div className="auditoria-campos">{cambios.map(k=><section className="auditoria-campo" key={k}>
+                <h4 title={(despues.get(k)||antes.get(k)).ruta.join('.')}>{(despues.get(k)||antes.get(k)).ruta.map(legible).join(' · ')}</h4>
+                <dl className="auditoria-comparacion">
+                    <div><dt>Antes</dt><dd>{valorLegible(antes.get(k))}</dd></div>
+                    <div><dt>Después</dt><dd>{valorLegible(despues.get(k))}</dd></div>
+                </dl>
+            </section>)}</div>
+        </> : <p>{!antes.size && !despues.size?'No se registraron valores para esta acción; se conserva su responsable y fecha.':'No hay diferencias entre los valores guardados.'}</p>}
+        <details className="auditoria-tecnico"><summary>Información técnica y datos originales</summary>
+            <p>Auditoría #{r.id_auditoria} · Usuario #{r.id_usuario} · <code>{r.accion}</code> · <code>{r.tabla_afectada}</code> #{r.id_registro_afectado}</p>
+            <h4>Antes, datos originales</h4><pre>{JSON.stringify(r.valores_anteriores??null,null,2)}</pre>
+            <h4>Después, datos originales</h4><pre>{JSON.stringify(r.valores_nuevos??null,null,2)}</pre>
+        </details>
+    </div>;
 }
 
 export default function Auditoria() {
     const [form, setForm] = useState(filtrosVacios);
     const [consulta, setConsulta] = useState({ pagina: 1, ...filtrosVacios });
+    const [abiertos,setAbiertos]=useState(new Set());
     const parametros = new URLSearchParams({ pagina: consulta.pagina, limite });
     if (consulta.id_usuario) parametros.set('id_usuario', consulta.id_usuario);
     if (consulta.accion) parametros.set('accion', consulta.accion);
@@ -42,34 +84,36 @@ export default function Auditoria() {
         e.preventDefault();
         setConsulta({ ...form, accion: form.accion.trim(), pagina: 1 });
         recargar();
+        setAbiertos(new Set());
     }
 
     function limpiar() {
         setForm(filtrosVacios);
         setConsulta({ ...filtrosVacios, pagina: 1 });
         recargar();
+        setAbiertos(new Set());
     }
 
     const paginas = Math.max(1, Math.ceil(total / limite));
 
     return (
-        <section>
+        <section className="alpha auditoria">
             <h2>Auditoría</h2>
             <p>Consulta las acciones registradas en el sistema, desde las más recientes.</p>
 
-            <form onSubmit={filtrar}>
+            <form className="auditoria-filtros" onSubmit={filtrar}>
                 <SelectorPaginado etiqueta="Responsable" ruta="/api/usuarios" campoId="id_usuario"
                     valor={form.id_usuario} obligatorio={false} placeholder="Todos"
                     nombre={u=>`${u.nombres} ${u.apellidos}${u.estado==='Anonimizado'?'':` (${u.email})`}`}
                     alCambiar={valor=>setForm({...form,id_usuario:valor})} />
                 <label>Acción
-                    <input value={form.accion} maxLength={20}
+                    <input value={form.accion} maxLength={20} placeholder="Por ejemplo: eliminar"
                         onChange={(e) => setForm({ ...form, accion: e.target.value })} />
                 </label>
-                <button type="submit" disabled={cargando}>Filtrar</button>
+                <div className="auditoria-botones"><button type="submit" disabled={cargando}>Filtrar</button>
                 <button type="button" onClick={limpiar} disabled={cargando}>Limpiar filtros</button>
                 <button type="button" onClick={recargar}
-                    disabled={cargando}>Actualizar</button>
+                    disabled={cargando}>Actualizar</button></div>
             </form>
 
             {error && <p role="alert">{error.message}</p>}
@@ -79,36 +123,35 @@ export default function Auditoria() {
                 <>
                     <p>{total} registros encontrados.</p>
                     {registros.length === 0 ? <p>No hay registros para mostrar.</p> : (
-                        <table>
+                        <table className="auditoria-tabla">
                             <caption>Historial de acciones</caption>
                             <thead>
                                 <tr>
                                     <th scope="col">Fecha y hora</th>
                                     <th scope="col">Responsable</th>
                                     <th scope="col">Acción</th>
-                                    <th scope="col">Tabla afectada</th>
+                                    <th scope="col">Apartado</th>
                                     <th scope="col">Registro afectado</th>
                                     <th scope="col">Detalle del cambio</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {registros.map((r) => (
-                                    <tr key={r.id_auditoria}>
-                                        <td>{r.fecha_hora ? new Date(r.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha'}</td>
-                                        <td>{[r.nombres, r.apellidos].filter(Boolean).join(' ') || 'Usuario no disponible'}</td>
-                                        <td>{r.accion}</td>
-                                        <td>{r.tabla_afectada}</td>
-                                        <td>{r.id_registro_afectado ?? 'Sin registro asociado'}</td>
-                                        <td>
-                                            <details>
-                                                <summary>Ver detalle</summary>
-                                                <h3>Antes</h3>
-                                                <Valores datos={r.valores_anteriores} />
-                                                <h3>Después</h3>
-                                                <Valores datos={r.valores_nuevos} />
-                                            </details>
+                                    <Fragment key={r.id_auditoria}><tr className="auditoria-registro">
+                                        <td data-label="Fecha y hora">{r.fecha_hora ? new Date(r.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha'}</td>
+                                        <td data-label="Responsable">{[r.nombres, r.apellidos].filter(Boolean).join(' ') || `Usuario #${r.id_usuario}`}</td>
+                                        <td data-label="Acción"><span className="auditoria-accion">{acciones[r.accion] || legible(r.accion)}</span></td>
+                                        <td data-label="Apartado">{apartados[r.tabla_afectada] || legible(r.tabla_afectada)}</td>
+                                        <td data-label="Registro">#{r.id_registro_afectado ?? 'Sin registro asociado'}</td>
+                                        <td data-label="Detalle">
+                                            <button type="button" aria-expanded={abiertos.has(r.id_auditoria)} aria-controls={`cambios-auditoria-${r.id_auditoria}`}
+                                                onClick={()=>setAbiertos(actual=>{const siguiente=new Set(actual);if(siguiente.has(r.id_auditoria))siguiente.delete(r.id_auditoria);else siguiente.add(r.id_auditoria);return siguiente;})}>
+                                                {abiertos.has(r.id_auditoria)?'Ocultar cambios':'Ver cambios'}
+                                            </button>
                                         </td>
                                     </tr>
+                                    {abiertos.has(r.id_auditoria) && <tr className="auditoria-fila-detalle"><td colSpan={6}><Cambios registro={r} /></td></tr>}
+                                    </Fragment>
                                 ))}
                             </tbody>
                         </table>
