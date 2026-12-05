@@ -95,6 +95,20 @@ export default function Resumen() {
                 <Indicador titulo="NC de clientes del mes" valor={clp(i.notas_credito_clientes_mes)} detalle="Rebajas con IVA emitidas en el mes, aunque correspondan a facturas de otro mes. Al actualizar." />
                 <Indicador titulo="Cobros recibidos" valor={clp(i.cobros_mes)} detalle="Abonos de clientes con fecha de pago en el mes, aunque la factura sea anterior. Al actualizar." />
             </div>
+            <h2>Resultado parcial de obras facturadas en el mes</h2>
+            <p>Valores netos. Descuenta todas las NC asociadas hasta el último refresco, aunque se hayan emitido después del mes consultado. No incluye mano de obra, transporte ni otros gastos; no es utilidad final.</p>
+            <div className="resumen-tarjetas">
+                <Indicador titulo="Venta neta facturada" valor={clp(i.venta_neta_obras_mes)} detalle="Obras cuya factura fue emitida en el mes seleccionado." />
+                <Indicador titulo="NC netas de esas facturas" valor={clp(i.nc_netas_obras_mes)} detalle="Todas sus notas de crédito registradas hasta el refresco." />
+                <Indicador titulo="Costo neto de materiales" valor={clp(i.costo_materiales_obras_mes)} detalle="Costos históricos de egresos, descontando reversas." />
+                <Indicador titulo="Resultado comercial parcial" valor={clp(i.resultado_parcial_obras_mes)} alerta={Number(i.resultado_parcial_obras_mes)<0} detalle="Venta neta menos NC netas y costo de materiales. Independiente de los pagos." />
+                <Indicador titulo="Obras con resultado negativo" valor={i.obras_resultado_negativo_mes} alerta={i.obras_resultado_negativo_mes>0} detalle="La venta neta tras NC no cubre sus materiales." />
+            </div>
+            <p>Hasta 10 obras, mostrando primero las de menor resultado. La exportación incluye todas dentro del límite del informe.</p>
+            <div className="alpha-tabla"><table><thead><tr><th>Obra</th><th>Cliente</th><th>Factura</th><th>Venta neta (CLP)</th><th>NC netas (CLP)</th><th>Costo materiales (CLP)</th><th>Resultado parcial (CLP)</th></tr></thead>
+                <tbody>{(datos.resultados_obras || []).map(o=><tr key={o.id_documento}><td><Link to={`/beta/obras/${o.id_obra}`}>Obra #{o.id_obra}</Link></td><td>{o.razon_social}</td>
+                    <td><Link to={`/beta/facturas-clientes/${o.id_documento}`}>{o.folio}</Link></td><td>{pesos(o.venta_neta)}</td><td>{pesos(o.notas_credito_netas)}</td><td>{pesos(o.costo_materiales_neto)}</td><td><strong>{pesos(o.resultado_comercial_parcial)}</strong></td></tr>)}</tbody></table></div>
+            {!datos.resultados_obras?.length && <p>No hay obras facturadas en el mes seleccionado.</p>}
             <h2>Situación actual</h2>
             <p>Saldos, vencimientos y estados corresponden a la última actualización guardada y no se limitan al mes seleccionado.</p>
             <div className="resumen-tarjetas">

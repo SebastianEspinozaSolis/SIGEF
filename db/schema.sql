@@ -904,20 +904,23 @@ WITH base AS (
                     CROSS JOIN LATERAL (SELECT p1.valor-ROUND(p1.valor*l.descuento_2/100,0) AS valor) p2
                     CROSS JOIN LATERAL (SELECT p2.valor-ROUND(p2.valor*l.descuento_3/100,0) AS valor) p3
                     WHERE l.id_documento=d.id_documento) lineas) generales) importes) END)
-            ELSE (SELECT neto+ROUND(neto*d.tasa_iva/100,0) FROM (
-    SELECT subtotal-ROUND(subtotal*d.descuento_general/100,0) AS neto FROM (
-        SELECT COALESCE(SUM(importe),0) AS subtotal FROM (
-            SELECT ROUND(s.cantidad*s.precio_neto_unitario,0) AS importe FROM detalle_presupuesto s
-                JOIN obra o ON o.id_presupuesto=s.id_presupuesto WHERE o.id_obra=d.id_obra
-            UNION ALL
-            SELECT ROUND(e.cantidad_neta*ROUND(e.precio_lista_vigente*100/119,0),0) FROM (
-                SELECT m.precio_lista_vigente,m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
-                    WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta
+            ELSE venta.neto+ROUND(venta.neto*d.tasa_iva/100,0) END AS total,
+        -- El resultado usa netos; los pagos solo cambian el saldo de cobranza.
+        CASE WHEN d.id_proveedor IS NULL THEN
+            CASE WHEN d.tipo_documento='nota_credito' THEN ROUND(d.monto_neto_correccion,0)
+                ELSE venta.neto END END AS venta_neta,
+        CASE WHEN d.id_proveedor IS NULL AND d.tipo_documento='factura' THEN
+            COALESCE((SELECT SUM(ROUND(nc.monto_neto_correccion,0)) FROM documento_tributario nc
+                WHERE nc.id_documento_referencia=d.id_documento AND nc.tipo_documento='nota_credito'),0)
+            END AS notas_credito_netas,
+        -- Cada egreso conserva su costo historico; las reversas reducen su cantidad efectiva.
+        CASE WHEN d.id_proveedor IS NULL AND d.tipo_documento='factura' THEN
+            COALESCE((SELECT SUM(ROUND(e.cantidad_neta*e.costo_unitario,0)) FROM (
+                SELECT m.costo_unitario,m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad))
+                    FROM movimiento_cardex v WHERE v.id_movimiento_revertido=m.id_movimiento
+                    AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta
                 FROM movimiento_cardex m WHERE m.id_obra=d.id_obra AND m.tipo_movimiento='EGRESO'
-            ) e WHERE e.cantidad_neta>0
-        ) lineas
-    ) subtotales
-) netos) END AS total,
+            ) e WHERE e.cantidad_neta>0),0) END AS costo_materiales_neto,
         COALESCE((SELECT SUM(ROUND(nc.monto_neto_correccion,0) + ROUND(ROUND(nc.monto_neto_correccion,0) * nc.tasa_iva / 100,0))
     FROM documento_tributario nc WHERE nc.id_documento_referencia=d.id_documento
     AND nc.tipo_documento='nota_credito'),0) AS total_notas_credito,
@@ -931,13 +934,31 @@ WITH base AS (
     LEFT JOIN obra o ON o.id_obra=d.id_obra
     LEFT JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto
     LEFT JOIN cliente c ON c.id_cliente=p.id_cliente
+    LEFT JOIN LATERAL (SELECT (SELECT neto FROM (
+    SELECT subtotal-ROUND(subtotal*d.descuento_general/100,0) AS neto FROM (
+        SELECT COALESCE(SUM(importe),0) AS subtotal FROM (
+            SELECT ROUND(s.cantidad*s.precio_neto_unitario,0) AS importe FROM detalle_presupuesto s
+                JOIN obra o ON o.id_presupuesto=s.id_presupuesto WHERE o.id_obra=d.id_obra
+            UNION ALL
+            SELECT ROUND(e.cantidad_neta*ROUND(e.precio_lista_vigente*100/119,0),0) FROM (
+                SELECT m.precio_lista_vigente,m.cantidad-COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
+                    WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta
+                FROM movimiento_cardex m WHERE m.id_obra=d.id_obra AND m.tipo_movimiento='EGRESO'
+            ) e WHERE e.cantidad_neta>0
+        ) lineas
+    ) subtotales
+) netos) AS neto) venta
+        ON d.id_proveedor IS NULL AND d.tipo_documento='factura'
     WHERE (d.id_proveedor IS NOT NULL AND d.tipo_documento='factura')
         OR (d.id_proveedor IS NULL AND d.id_obra IS NOT NULL AND d.tipo_documento IN ('factura','nota_credito'))
 )
-SELECT *,total-total_notas_credito-pagado AS saldo FROM base;
+SELECT *,total-total_notas_credito-pagado AS saldo,
+    CASE WHEN id_proveedor IS NULL AND tipo_documento='factura'
+        THEN venta_neta-notas_credito_netas-costo_materiales_neto END AS resultado_comercial_parcial
+FROM base;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_resumen_documentos ON mv_resumen_documentos(id_documento);
 COMMENT ON MATERIALIZED VIEW mv_resumen_documentos IS
-    'Finanzas guardadas de proveedores y clientes: facturacion, NC, abonos por mes y saldos. Solo cambian al refrescar.';
+    'Finanzas guardadas: facturacion, NC, cobranza y resultado comercial parcial neto de clientes. No incluye mano de obra, transporte ni otros gastos. Solo cambia al refrescar.';
 
 -- Lista artículos activos cuyo disponible está en el mínimo o por debajo.
 -- Disponible = stock_actual - stock_comprometido; diferencia = disponible - stock_minimo.

@@ -7,6 +7,12 @@ const ErrorHttp = require('../../utils/ErrorHttp');
 
 router.use(autenticar, autorizar(config.roles.ADMIN, config.roles.ADMINISTRACION));
 
+// GET /api/resumen/obras/:id: resultado parcial y cobranza de la copia guardada.
+router.get('/obras/:id', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await servicio.obtenerResultadoObra(req.params.id));
+});
+
 // POST /api/resumen/actualizar: refresco global, con un mínimo de cinco minutos.
 router.post('/actualizar', async (req, res) => {
     res.set('Cache-Control', 'no-store');

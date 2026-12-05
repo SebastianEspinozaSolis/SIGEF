@@ -416,3 +416,5 @@ Las obras suspendidas se muestran sin acceso a iniciar o continuar tareas. Sus h
 
 
 Resumen usa una unica copia materializada para actividad, finanzas, stock y estados. Consultar filtra el mes y pagina sin recalcular saldos; Actualizar refresca todo junto respetando cinco minutos. Facturado, NC y cobros usan el mes seleccionado; deudas y obras facturadas/sin factura usan todos los meses. Por vencer identifica facturas de proveedores con saldo que vencen hoy o en siete dias desde la fecha del refresco. PDF y Excel indican la misma fecha de actualizacion.
+
+`components/ResultadoComercialObra.jsx` muestra dos bloques en la obra facturada: resultado neto y cobranza con IVA, con la fecha de la copia y acceso al Resumen para refrescarla. Solo se monta para Administracion y Administrador General; no realiza consultas financieras desde Supervisor. Administracion accede a la ficha de obra en lectura, sin edicion o cambios de estado. Resumen agrega el resultado mensual y una tabla de hasta diez obras, primero las de menor resultado; no se presenta como utilidad final ni incluye RRHH, transporte u otros gastos.

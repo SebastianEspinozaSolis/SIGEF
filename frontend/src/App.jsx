@@ -76,7 +76,7 @@ export default function App() {
         <Route path="/beta/obras" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><Obras /></RutaProtegida>} />
         <Route path="/beta/obras/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra key="nuevo" /></RutaProtegida>} />
         <Route path="/beta/obras/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><EditorObra /></RutaProtegida>} />
-        <Route path="/beta/obras/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}><DetalleObra /></RutaProtegida>} />
+        <Route path="/beta/obras/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><DetalleObra /></RutaProtegida>} />
         <Route path="/beta/categorias-servicio" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ADMINISTRACION]}><CategoriasServicio /></RutaProtegida>} />
         {/* Los permisos de navegación acompañan las autorizaciones del backend. */}
         <Route path="/alpha/clientes" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.ADMINISTRACION]}><ListadoFichas key="clientes" tipo="clientes" /></RutaProtegida>} />

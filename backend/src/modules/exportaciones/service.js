@@ -90,6 +90,11 @@ function seccionesResumen(r) {
             ['Cuentas por pagar (CLP)', i.cuentas_por_pagar, 'Facturas de proveedores menos abonos y NC; al refrescar'],
             ['Stock crítico', i.stock_critico, 'Copia guardada'], ['Proveedores: por vencer', i.facturas_por_vencer, 'Con deuda; hoy y proximos siete dias; al refrescar'],
             ['Proveedores: vencidas', i.facturas_vencidas, 'Situación actual'], ['Obras en proceso', i.obras_en_proceso, 'Situación actual'],
+            ['Venta neta obras facturadas (CLP)', i.venta_neta_obras_mes, 'Facturas emitidas en el mes; netos guardados'],
+            ['NC netas de esas obras (CLP)', i.nc_netas_obras_mes, 'Todas sus NC, incluso posteriores al mes; hasta el refresco'],
+            ['Costo materiales de esas obras (CLP)', i.costo_materiales_obras_mes, 'Costo historico neto de egresos, descontando reversas'],
+            ['Resultado comercial parcial (CLP)', i.resultado_parcial_obras_mes, 'Venta neta menos NC netas y materiales; excluye mano de obra, transporte y otros gastos; no es utilidad final'],
+            ['Obras con resultado negativo', i.obras_resultado_negativo_mes, 'Obras facturadas en el mes cuya venta tras NC no cubre materiales'],
             ['Facturado a clientes (CLP)', i.ventas_mes, 'Facturas emitidas en el mes con IVA, sin restar NC; al refrescar'],
             ['NC de clientes del mes (CLP)', i.notas_credito_clientes_mes, 'Notas de credito emitidas en el mes con IVA; al refrescar'],
             ['Cobros recibidos (CLP)', i.cobros_mes, 'Abonos de clientes con fecha de pago en el mes; al refrescar'],
@@ -105,6 +110,7 @@ function seccionesResumen(r) {
         { nombre: 'Stock critico', columnas: ['Código', 'Artículo', 'Unidad', 'Disponible', 'Mínimo'], numericas: [3, 4], filas: r.stock_critico.map(x => [x.codigo_interno, x.nombre, x.unidad_medida, x.disponible, x.minimo]) },
         { nombre: 'Vencimientos', columnas: ['Proveedor', 'Folio', 'Vencimiento', 'Saldo (CLP)'], numericas: [3], monetarias: [3], filas: r.vencimientos.map(x => [x.razon_social, x.folio, fecha(x.fecha_vencimiento), x.saldo]) },
         { nombre: 'Por cobrar', columnas: ['Cliente','Folio','Vencimiento','Saldo (CLP)'], numericas: [3], monetarias: [3], filas: (r.cobros_pendientes || []).map(x=>[x.razon_social,x.folio,fecha(x.fecha_vencimiento),x.saldo]) },
+        { nombre: 'Resultado obras', columnas: ['Obra','Cliente','Folio','Venta neta (CLP)','NC netas (CLP)','Costo materiales (CLP)','Resultado parcial (CLP)'], numericas: [0,3,4,5,6], monetarias: [3,4,5,6], filas: (r.resultados_obras || []).map(x=>[x.id_obra,x.razon_social,x.folio,x.venta_neta,x.notas_credito_netas,x.costo_materiales_neto,x.resultado_comercial_parcial]) },
         { nombre: 'Materiales', columnas: ['Código', 'Artículo', 'Tipo', 'Cantidad neta', 'Unidad', 'Registros incluidos'], numericas: [3, 5], filas: r.materiales.registros.map(x => [x.codigo_interno, x.nombre, movimientos[x.tipo] || x.tipo, x.cantidad, x.unidad_medida, x.registros]) },
     ];
 }

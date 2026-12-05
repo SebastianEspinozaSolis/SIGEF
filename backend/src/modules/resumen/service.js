@@ -1,6 +1,6 @@
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
-const { filtrosListado } = require('../../utils/catalogos');
+const { filtrosListado, idPositivo } = require('../../utils/catalogos');
 
 async function obtener(filtros = {}, exportar = false) {
     const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
@@ -20,6 +20,7 @@ async function obtener(filtros = {}, exportar = false) {
         deudas AS (SELECT * FROM mv_resumen_documentos WHERE id_proveedor IS NOT NULL AND tipo_documento='factura'),
         facturas_cliente AS (SELECT * FROM mv_resumen_documentos WHERE id_proveedor IS NULL AND tipo_documento='factura'),
         cobros AS (SELECT * FROM facturas_cliente),
+        resultado_mes AS (SELECT d.* FROM facturas_cliente d CROSS JOIN fechas f WHERE d.fecha_emision>=f.inicio AND d.fecha_emision<f.fin),
         facturacion_obras AS (
             SELECT COALESCE(SUM(cantidad) FILTER (WHERE facturada),0)::int AS facturadas,
                 COALESCE(SUM(cantidad) FILTER (WHERE NOT facturada),0)::int AS sin_facturar
@@ -33,12 +34,17 @@ async function obtener(filtros = {}, exportar = false) {
         -- No construye ni transfiere el informe si supera el limite de filas.
         SELECT CASE WHEN $4::boolean AND (
             (SELECT COUNT(*) FROM materiales) + (SELECT COUNT(*) FROM criticos)
-            + (SELECT COUNT(*) FROM por_vencer) + (SELECT COUNT(*) FROM cobros WHERE saldo>0) > 10000
+            + (SELECT COUNT(*) FROM por_vencer) + (SELECT COUNT(*) FROM cobros WHERE saldo>0) + (SELECT COUNT(*) FROM resultado_mes) > 10000
         ) THEN NULL ELSE json_build_object(
             'actualizado_en',(SELECT actualizado_en FROM mv_resumen_control),
             'disponible_en',(SELECT actualizado_en+interval '5 minutes' FROM mv_resumen_control),
             'espera_segundos',(SELECT GREATEST(0,CEIL(EXTRACT(EPOCH FROM actualizado_en+interval '5 minutes'-clock_timestamp())))::int FROM mv_resumen_control),
             'indicadores',json_build_object(
+                'venta_neta_obras_mes',COALESCE((SELECT SUM(venta_neta) FROM resultado_mes),0)::text,
+                'nc_netas_obras_mes',COALESCE((SELECT SUM(notas_credito_netas) FROM resultado_mes),0)::text,
+                'costo_materiales_obras_mes',COALESCE((SELECT SUM(costo_materiales_neto) FROM resultado_mes),0)::text,
+                'resultado_parcial_obras_mes',COALESCE((SELECT SUM(resultado_comercial_parcial) FROM resultado_mes),0)::text,
+                'obras_resultado_negativo_mes',(SELECT COUNT(*)::int FROM resultado_mes WHERE resultado_comercial_parcial<0),
                 'ventas_mes',COALESCE((SELECT SUM(d.total) FROM facturas_cliente d CROSS JOIN fechas f WHERE d.fecha_emision>=f.inicio AND d.fecha_emision<f.fin),0)::text,
                 'notas_credito_clientes_mes',COALESCE((SELECT SUM(d.total)
                     FROM mv_resumen_documentos d CROSS JOIN fechas f WHERE d.tipo_documento='nota_credito' AND d.id_proveedor IS NULL
@@ -78,6 +84,10 @@ async function obtener(filtros = {}, exportar = false) {
             'cobros_pendientes',COALESCE((SELECT json_agg(x) FROM (
                 SELECT id_documento,folio,razon_social,fecha_vencimiento,saldo::text AS saldo
                 FROM cobros WHERE saldo>0 ORDER BY fecha_vencimiento,id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
+            'resultados_obras',COALESCE((SELECT json_agg(x) FROM (
+                SELECT id_documento,id_obra,folio,razon_social,venta_neta::text,notas_credito_netas::text,
+                    costo_materiales_neto::text,resultado_comercial_parcial::text
+                FROM resultado_mes ORDER BY resultado_comercial_parcial,id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
             'materiales',json_build_object('total',(SELECT COUNT(*)::int FROM materiales),
                 'registros',COALESCE((SELECT json_agg(x) FROM (
                     SELECT * FROM materiales ORDER BY nombre,id_articulo,tipo LIMIT $2 OFFSET $3) x),'[]'::json))
@@ -88,8 +98,22 @@ async function obtener(filtros = {}, exportar = false) {
         materiales: { ...datos.materiales, pagina, limite } };
 }
 
+// Consulta financiera autorizada por la ruta; nunca reconstruye los costos al abrir una obra.
+async function obtenerResultadoObra(idObra) {
+    const id = idPositivo(idObra);
+    const r = await pool.query(`SELECT c.actualizado_en,
+        (SELECT json_build_object('id_documento',d.id_documento,'folio',d.folio,
+            'venta_neta',d.venta_neta::text,'notas_credito_netas',d.notas_credito_netas::text,
+            'costo_materiales_neto',d.costo_materiales_neto::text,'resultado_comercial_parcial',d.resultado_comercial_parcial::text,
+            'total',d.total::text,'total_notas_credito',d.total_notas_credito::text,'pagado',d.pagado::text,'saldo',d.saldo::text)
+        FROM mv_resumen_documentos d WHERE d.id_obra=$1 AND d.id_proveedor IS NULL AND d.tipo_documento='factura'
+        ORDER BY d.id_documento LIMIT 1) AS factura
+        FROM mv_resumen_control c`,[id]).catch(errorVistas);
+    return r.rows[0];
+}
+
 function errorVistas(err) {
-    if (['42P01','55000','42703'].includes(err.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vistas_resumen.sql sin recrear las tablas.');
+    if (['42P01','55000','42703'].includes(err.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vistas_resultado_parcial.sql sin recrear las tablas.');
     throw err;
 }
 
@@ -134,4 +158,4 @@ async function actualizar() {
     }
 }
 
-module.exports = { obtener, actualizar };
+module.exports = { obtener, actualizar, obtenerResultadoObra };
