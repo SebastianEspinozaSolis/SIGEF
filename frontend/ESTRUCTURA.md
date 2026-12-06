@@ -1,5 +1,13 @@
 # Guía rápida del frontend
 
+## Interfaz integrada del ERP
+
+`components/Layout.jsx` mantiene un menú lateral por perfil, cabecera de sesión y contenido con carga diferida. En pantallas de hasta 991 px el lateral se abre con «Menú» y se cierra al navegar. El logo vuelve al inicio. `menu.js` centraliza secciones y accesos rápidos: conserva presupuestos y precios para Administración, presupuestos aprobados/checklists y técnicos para Supervisor, y entregas/recepciones para Bodega y Administrador General. Las rutas y el backend siguen comprobando permisos.
+
+`pages/Inicio.jsx` presenta saludo, fecha de Santiago, accesos rápidos y alertas. `AlertasInicio` conserva `useRegistro`, paginación, reintento y formato compartido de cantidades; añade contadores, actualización conjunta y tarjetas compactas sin pendientes. Los filtros de cliente/técnico y exportaciones existentes siguen disponibles en los listados.
+
+`main.jsx` carga Bootstrap, Bootstrap Icons y `Theme.css`, que define colores, lateral, login y estilos comunes del ERP. `pages/alpha/alpha.css` conserva las reglas específicas de contactos plegables, conteos, movimientos y tareas del presupuesto. Gamma mantiene su navegación, lógica offline y `gamma.css`; el tema del ERP limita sus reglas de contenido a `.erp-contenido`.
+
 Esta guía describe el funcionamiento actual. Los apartados de verificación y las métricas de compilación conservan resultados de entregas anteriores: no representan una nueva ejecución ni garantizan los conteos o advertencias actuales.
 
 ## Lectura de Auditoría
@@ -115,7 +123,7 @@ La pantalla permite consultar un mes, actualizar datos y paginar materiales. Inc
 | `pages/beta/CategoriasServicio.jsx` | Crear y editar nombres de categorías de servicio. |
 | `components/SelectorPaginado.jsx` | Selector general con búsqueda y paginación, compartido por Alpha y Beta. |
 
-Las rutas `/beta/...` se definen en `App.jsx` con `lazy` y permisos por pantalla. Administración y Administrador General gestionan presupuestos, catálogo comercial, facturación, cobranza y resumen. Supervisor consulta presupuestos aprobados, gestiona obras y modifica checklists; no decide presupuestos ni modifica precios. Administración consulta el detalle de obra sin editarla ni cambiar su estado. El menú está en `pages/Inicio.jsx`; el contrato está en [BETA.md](../backend/BETA.md).
+Las rutas `/beta/...` se definen en `App.jsx` con `lazy` y permisos por pantalla. Administración y Administrador General gestionan presupuestos, catálogo comercial, facturación, cobranza y resumen. Supervisor consulta presupuestos aprobados, gestiona obras y modifica checklists; no decide presupuestos ni modifica precios. Administración consulta el detalle de obra sin editarla ni cambiar su estado. El menú se define en `menu.js` y se muestra en `components/Layout.jsx`; el contrato está en [BETA.md](../backend/BETA.md).
 
 ### Presupuestos con tareas
 
@@ -144,7 +152,7 @@ Los presupuestos requieren una categoría de servicio y al menos una tarea, tant
 | `components/ErrorCarga.jsx` | Mensajes de carga fallida: distingue registros inexistentes (404), permite volver y ofrece reintentar errores temporales. |
 | `pages/NoEncontrada.jsx` | Pantalla para URL no definidas, con acceso al inicio mediante la ruta comodín de App. |
 | `components/AlertasInicio.jsx` | Tarjetas del inicio con alertas de stock y facturas, según rol; incluye consulta paginada, recarga y enlaces a registros. |
-| `components/Layout.jsx` | Cabecera común con SIGEF, usuario y opciones de sesión. Su `Outlet` muestra la página hija. |
+| `components/Layout.jsx` | Menú lateral por perfil y cabecera con usuario y sesión. Su `Outlet` muestra la página hija. |
 | `components/RutaProtegida.jsx` | Comprueba sesión y rol antes de mostrar una página; redirige si no corresponde acceder. |
 | `pages/` | Contiene las pantallas completas de la aplicación. |
 
@@ -153,7 +161,7 @@ Los presupuestos requieren una categoría de servicio y al menos una tarea, tant
 | Archivo en `pages/` | Qué muestra |
 |---|---|
 | `Login.jsx` | Formulario para iniciar sesión. |
-| `Inicio.jsx` | Menú principal con opciones según el rol del usuario. |
+| `Inicio.jsx` | Saludo, accesos rápidos según perfil y alertas. La navegación completa está en el lateral. |
 | `CambiarPassword.jsx` | Formulario para cambiar la contraseña propia ingresando la actual. |
 | `admin/Usuarios.jsx` | Listado, creación y activación/desactivación de usuarios. |
 | `admin/Auditoria.jsx` | Historial de acciones, filtros, paginación y detalle de cambios. |

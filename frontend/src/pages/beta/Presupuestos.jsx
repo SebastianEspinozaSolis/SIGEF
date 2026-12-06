@@ -24,9 +24,12 @@ export default function Presupuestos() {
     const [estado, setEstado] = useState('');
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(soloAprobados ? 'Aprobado' : estado)}&id_cliente=${encodeURIComponent(cliente)}`);
     return <section className="alpha">
-        <h1>{soloAprobados ? 'Presupuestos aprobados' : 'Presupuestos'}</h1>
+        <header className="encabezado-pagina">
+            <h1>{soloAprobados ? 'Presupuestos aprobados' : 'Presupuestos'}</h1>
+            {!soloAprobados && <Link className="boton-principal" to={`/beta/presupuestos/nuevo${cliente ? `?${new URLSearchParams({ id_cliente: cliente, cliente: nombreCliente })}` : ''}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Nuevo presupuesto</Link>}
+        </header>
         <p><Link to="/beta/categorias-servicio">{soloAprobados ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link></p>
-        <p><Link to="/">Menú principal</Link>{!soloAprobados && <> · <Link to={`/beta/presupuestos/nuevo${cliente ? `?${new URLSearchParams({ id_cliente: cliente, cliente: nombreCliente })}` : ''}`}>Nuevo presupuesto</Link></>}{gestionaObras && <> · <Link to="/beta/obras">Obras</Link></>}</p>
+        {gestionaObras && <p><Link to="/beta/obras">Obras</Link></p>}
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);

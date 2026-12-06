@@ -22,8 +22,11 @@ export default function Obras() {
     const navigate = useNavigate();
     const [estado, setEstado] = useState('');
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}&id_tecnico=${encodeURIComponent(tecnico)}`);
-    return <section className="alpha"><h1>Obras</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/obras/nuevo">Nueva obra</Link> · <Link to="/beta/presupuestos">{usuario.rol === ROLES.SUPERVISOR ? 'Presupuestos aprobados' : 'Presupuestos'}</Link> · <Link to="/beta/tecnicos">Técnicos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+    return <section className="alpha">
+        <header className="encabezado-pagina"><h1>Obras</h1>
+            <Link to="/beta/obras/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva obra</Link>
+        </header>
+        <p><Link to="/beta/presupuestos">{usuario.rol === ROLES.SUPERVISOR ? 'Presupuestos aprobados' : 'Presupuestos'}</Link> · <Link to="/beta/tecnicos">Técnicos</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);

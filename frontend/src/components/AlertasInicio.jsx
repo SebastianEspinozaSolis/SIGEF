@@ -20,28 +20,39 @@ const alertas = [
     { tipo: 'presupuestos-pendientes', titulo: 'Presupuestos pendientes de aprobación', descripcion: 'Presupuestos pendientes de revisión y decisión.' },
 ];
 
+const UNIDADES = { stock: ['artículo', 'artículos'], 'obras-por-cerrar': ['obra', 'obras'], 'presupuestos-pendientes': ['presupuesto', 'presupuestos'] };
+
 export default function AlertasInicio({ rol }) {
+    const [recarga, setRecarga] = useState(0);
     if (![ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.BODEGA, ROLES.SUPERVISOR].includes(rol)) return null;
     const visibles = alertas.filter(a => a.tipo === 'presupuestos-pendientes'
         ? [ROLES.ADMIN, ROLES.ADMINISTRACION].includes(rol)
         : a.tipo === 'obras-por-cerrar' ? [ROLES.ADMIN, ROLES.SUPERVISOR].includes(rol)
         : rol === ROLES.ADMIN || rol === ROLES.ADMINISTRACION || (rol === ROLES.BODEGA && a.tipo === 'stock'));
-    return <section aria-labelledby="titulo-alertas"><h2 id="titulo-alertas">Alertas</h2>
+    return <section aria-labelledby="titulo-alertas">
+        <div className="alpha-alertas-titulo"><h2 id="titulo-alertas">Alertas</h2>
+            <button type="button" onClick={() => setRecarga(r => r + 1)}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Actualizar</button>
+        </div>
         <div className="alpha-alertas">{visibles
-            .map(a => <TarjetaAlerta key={`${rol}-${a.tipo}`} {...a} rol={rol} />)}</div>
+            .map(a => <TarjetaAlerta key={`${rol}-${a.tipo}-${recarga}`} {...a} rol={rol} />)}</div>
     </section>;
 }
 
 function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
     const [pagina, setPagina] = useState(1);
     const { datos, error, cargando, recargar } = useRegistro(`/api/alertas/${tipo}?${new URLSearchParams({ pagina })}`);
-    return <article className="alpha-alerta">
-        <h3>{titulo}</h3><p>{descripcion}</p>
+    const total = !cargando && !error ? datos?.total : null;
+    return <article className={`alpha-alerta${total === 0 ? ' alpha-alerta-vacia' : ''}`}>
+        <header className="alpha-alerta-encabezado"><h3>{titulo}</h3>
+            {total != null && <span className={`alpha-alerta-contador${total ? ' alpha-alerta-pendiente' : ''}`}>
+                {total} {UNIDADES[tipo]?.[total === 1 ? 0 : 1] ?? (total === 1 ? 'factura' : 'facturas')}
+            </span>}
+        </header>
+        {total !== 0 && <p>{descripcion}</p>}
         {cargando ? <p role="status">Cargando alertas…</p> : error
             ? <p role="alert">{error.message}<button onClick={recargar}>Reintentar</button></p>
             : <>
-                <p className={datos.total ? 'alpha-critico' : undefined}><strong>{datos.total}</strong> {tipo === 'stock' ? 'artículos' : tipo === 'obras-por-cerrar' ? 'obras' : tipo === 'presupuestos-pendientes' ? 'presupuestos' : 'facturas'}</p>
-                {!datos.total && <p>No hay alertas de este tipo.</p>}
+                {!datos.total && <p className="alpha-alerta-ok"><i className="bi bi-check-circle-fill" aria-hidden="true" /> Todo al día</p>}
                 <ul>{datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
                         <Link to={`/beta/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
@@ -66,7 +77,6 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
                     <span>Página {pagina}</span>
                     <button disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
                 </nav>}
-                <button type="button" onClick={() => { setPagina(1); recargar(); }}>Actualizar</button>
             </>}
     </article>;
 }

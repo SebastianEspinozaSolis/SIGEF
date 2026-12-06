@@ -18,8 +18,10 @@ export default function FacturasCliente(){
     const cliente = parametros.get('id_cliente') || '';
     const nombreCliente = parametros.get('cliente') || `#${cliente}`;
     const {datos,error,cargando,recargar,q,buscar,pagina,setPagina}=useListado(`/api/facturas-cliente?id_cliente=${encodeURIComponent(cliente)}&estado=${estado}`);
-    return <section className="alpha"><h1>Facturas de clientes</h1>
-        <p><Link to="/">Menú principal</Link> · <Link to="/beta/facturas-clientes/nuevo">Nueva factura</Link></p>
+    return <section className="alpha">
+        <header className="encabezado-pagina"><h1>Facturas de clientes</h1>
+            <Link to="/beta/facturas-clientes/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva factura</Link>
+        </header>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);
