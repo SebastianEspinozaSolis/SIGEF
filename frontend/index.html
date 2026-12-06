@@ -2,7 +2,26 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/src/assets/logo-fyag.png" />
+    <link id="icono-sitio" rel="icon" type="image/png" href="/src/assets/logo-fyag.png" />
+    <script>
+      // El teléfono identifica Gamma antes de cargar React, incluida su pantalla de arranque.
+      if (/^\/gamma(?:\/|$)/.test(location.pathname)) {
+        const icono = document.getElementById('icono-sitio');
+        icono.dataset.erp = icono.getAttribute('href');
+        icono.href = '/gamma-icon-192-v2.png';
+        for (const [id, rel, href] of [
+          ['gamma-manifest', 'manifest', '/gamma.webmanifest'],
+          ['gamma-apple-icon', 'apple-touch-icon', '/gamma-icon-180-v2.png'],
+        ]) {
+          const enlace = document.createElement('link');
+          Object.assign(enlace, { id, rel, href });
+          document.head.append(enlace);
+        }
+        const tema = document.createElement('meta');
+        Object.assign(tema, { id: 'gamma-theme', name: 'theme-color', content: '#34376e' });
+        document.head.append(tema);
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Frio y Agroindustria SpA</title>
   </head>
