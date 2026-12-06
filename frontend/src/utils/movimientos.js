@@ -12,6 +12,12 @@ export const tiposMovimiento = [
 
 export const nombresMovimiento = Object.fromEntries(tiposMovimiento);
 
+// Traduce los códigos solo para mostrarlos; las solicitudes conservan la unidad original.
+const unidadesVisibles = { UN: 'Unidades', M: 'Metros', M2: 'Metros cuadrados', M3: 'Metros cúbicos', KG: 'Kilogramos', L: 'Litros', servicio: 'Servicio' };
+export function nombreUnidad(codigo) {
+    return unidadesVisibles[codigo] || codigo;
+}
+
 // Solo presentación: no utilizar el resultado en campos numéricos ni solicitudes a la API.
 const formatoCantidad = new Intl.NumberFormat('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 export function cantidadVisible(valor) {

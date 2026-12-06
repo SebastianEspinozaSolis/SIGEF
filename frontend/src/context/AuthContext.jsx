@@ -31,7 +31,8 @@ function ProveedorSesion({ children, configuracion }) {
     useEffect(() => { if (area === 'gamma') return prepararPwaGamma(); }, [area]);
     const [usuario, setUsuario] = useState(null); // Guarda infromacion del usuario logeado
     // Solo espera la validación inicial si hay una sesión guardada.
-    const [cargando, setCargando] = useState(() => Boolean(localStorage.getItem(claveToken)));
+    const [cargando, setCargando] = useState(() => Boolean(localStorage.getItem(claveToken) || (area === 'gamma' && localStorage.getItem('token'))));
+    const [volverAlErp, setVolverAlErp] = useState(false);
     const [mensajeSesion, setMensajeSesion] = useState('');
 
     // Borra la sesion local. useCallback mantiene estable la funcion entre renders
@@ -134,12 +135,15 @@ function ProveedorSesion({ children, configuracion }) {
     // cambia a cargando false cuando termina, para que la app se muestre
     useEffect(() => {
         let vigente = true;
+        let gammaValida = false;
         const token = localStorage.getItem(claveToken);
-        if (!token) return;
-        api('/api/auth/me', { sesion: area })
+        const validacion = token ? api('/api/auth/me', { sesion: area }) : Promise.resolve(null);
+        validacion
         .then((datos) => {
+            if (!datos) return;
             if (!vigente || localStorage.getItem(claveToken) !== token) return;
             if (area === 'gamma' && datos.rol !== ROLES.TECNICO) { cerrarSesionActual(); return; }
+            gammaValida = area === 'gamma';
             localStorage.setItem(claveUsuario, JSON.stringify(datos));
             setUsuario(datos);
         })
@@ -151,11 +155,26 @@ function ProveedorSesion({ children, configuracion }) {
                 try {
                     const identidad = identidadToken(token);
                     const guardado = JSON.parse(localStorage.getItem(claveUsuario));
-                    if (identidad && guardado?.id_usuario === identidad.id_usuario && guardado.rol === ROLES.TECNICO) setUsuario(guardado);
+                    if (identidad && guardado?.id_usuario === identidad.id_usuario && guardado.rol === ROLES.TECNICO) {
+                        gammaValida = true;
+                        setUsuario(guardado);
+                    }
                 } catch { /* Sin identidad local válida se conserva el login. */ }
             }
         })
-        .finally(() => { if (vigente) setCargando(false); });
+        .finally(async () => {
+            // Sin sesión de terreno, devuelve al ERP a los perfiles de oficina ya autenticados.
+            const tokenErp = localStorage.getItem('token');
+            if (vigente && area === 'gamma' && !gammaValida && tokenErp) {
+                try {
+                    const oficina = await api('/api/auth/me', { sesion: 'erp' });
+                    if (vigente && localStorage.getItem('token') === tokenErp) {
+                        setVolverAlErp(Boolean(oficina?.rol && oficina.rol !== ROLES.TECNICO));
+                    }
+                } catch { /* Sin sesión de oficina verificada se muestra el acceso de terreno. */ }
+            }
+            if (vigente) setCargando(false);
+        });
         return () => { vigente = false; };
     }, [area, claveToken, claveUsuario, cerrarSesionActual]);
 
@@ -171,7 +190,7 @@ function ProveedorSesion({ children, configuracion }) {
 
     // Provee el estado de autenticacion y funciones de login/logout a los componentes hijos
     return (
-        <AuthContext.Provider value={{ usuario, cargando, login, logout, mensajeSesion }}>
+        <AuthContext.Provider value={{ usuario, cargando, login, logout, mensajeSesion, volverAlErp }}>
         {children}
         </AuthContext.Provider>
     );

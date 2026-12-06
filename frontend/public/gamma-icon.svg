@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="90" fill="#173b62"/><text x="256" y="300" text-anchor="middle" font-family="Arial,sans-serif" font-size="150" font-weight="bold" fill="white">SG</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>SIGEF Terreno: frío e industria</title>
+  <defs>
+    <rect id="diente" x="237" y="96" width="38" height="55" rx="7"/>
+    <path id="copo" d="M256 256V178M256 204l-23-16M256 204l23-16"/>
+  </defs>
+  <path fill="#34376e" d="M0 0h512v512H0z"/>
+  <circle cx="256" cy="256" r="186" fill="#3c407b"/>
+  <g fill="#fff">
+    <use href="#diente"/><use href="#diente" transform="rotate(45 256 256)"/>
+    <use href="#diente" transform="rotate(90 256 256)"/><use href="#diente" transform="rotate(135 256 256)"/>
+    <use href="#diente" transform="rotate(180 256 256)"/><use href="#diente" transform="rotate(225 256 256)"/>
+    <use href="#diente" transform="rotate(270 256 256)"/><use href="#diente" transform="rotate(315 256 256)"/>
+  </g>
+  <circle cx="256" cy="256" r="124" fill="#34376e" stroke="#fff" stroke-width="28"/>
+  <g fill="none" stroke="#12c5ef" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#copo"/><use href="#copo" transform="rotate(60 256 256)"/>
+    <use href="#copo" transform="rotate(120 256 256)"/><use href="#copo" transform="rotate(180 256 256)"/>
+    <use href="#copo" transform="rotate(240 256 256)"/><use href="#copo" transform="rotate(300 256 256)"/>
+  </g>
+  <circle cx="256" cy="256" r="12" fill="#fff"/>
+</svg>

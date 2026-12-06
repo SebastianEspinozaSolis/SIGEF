@@ -103,3 +103,72 @@ body:has(.gamma) { margin: 0; background: #edf2f7; }
 .gamma .gamma-volver:active { background: var(--gamma-aviso); }
 
 .gamma fieldset.gamma-panel { padding: 1rem; border: 1px solid var(--gamma-borde); }
+
+/* Jerarquía de obras y tareas conservando el contraste de terreno. */
+.gamma-fila { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.gamma-fila h2, .gamma-fila h3 { margin: 0; }
+.gamma-etiqueta { display: inline-block; padding: .25rem .6rem; border: 1px solid var(--gamma-borde); border-radius: .4rem; font-size: 1rem; font-weight: 600; background: var(--gamma-aviso); }
+.gamma-obra-tarjeta .gamma-fila > strong { flex: 1 1 220px; font-size: 1.25rem; }
+.gamma-progreso { display: grid; gap: .5rem; margin-top: .75rem; font-size: 1rem; }
+.gamma-progreso progress { width: 100%; height: .65rem; accent-color: var(--gamma-azul); }
+.gamma-emergencia { font-weight: 700; padding: .5rem .75rem; border-left: 4px solid currentColor; color: var(--gamma-error); }
+.gamma-obra-cabecera { margin: .5rem 0 1.5rem; }
+.gamma-obra-cabecera p { margin: .5rem 0; }
+.gamma-panel > .gamma-fila { margin-bottom: 1rem; }
+.gamma .gamma-tarea-fila { flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.gamma-tarea-fila > div { display: grid; gap: .5rem; }
+.gamma-tarea-fila > div:first-child { flex: 1 1 230px; }
+.gamma-tarea-accion { font-weight: 700; color: var(--gamma-azul); }
+.gamma-presupuesto-acceso { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-block: 1rem; }
+.gamma-presupuesto-acceso a { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: .65rem 1rem; background: var(--gamma-panel); border: 1px solid var(--gamma-borde); border-radius: .6rem; font-weight: 600; text-decoration: none; }
+.gamma-presupuesto-acceso a:hover { background: var(--gamma-hover); }
+.gamma-entrega > p { margin-bottom: 0; }
+.gamma-entrega .gamma-tarjeta { margin-top: 1rem; border-color: var(--gamma-azul); font-weight: 700; }
+.gamma-recepciones-cantidad { font-weight: 600; }
+.gamma-recepcion-detalle { border: 1px solid var(--gamma-borde); border-radius: .6rem; padding: 1rem; margin-block: 1rem; }
+.gamma-recepcion-materiales { list-style: none; padding: 0; margin: .75rem 0 0; }
+.gamma-recepcion-materiales li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .75rem; padding: .85rem 0; border-top: 1px solid var(--gamma-borde); }
+.gamma-recepcion-materiales li > div { display: grid; gap: .35rem; flex: 1 1 220px; }
+.gamma-envio .gamma-fila h3 { font-size: 1.15rem; flex: 1 1 240px; }
+.gamma-envio p { margin: .5rem 0; }
+.gamma-envios-rechazados .gamma-envio { border-left: 4px solid var(--gamma-error); }
+.gamma-envio .gamma-envio-errores { margin-bottom: 0; }
+.gamma-materiales-lista { display: grid; gap: .75rem; }
+.gamma-material-fila { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 0; }
+.gamma-material-fila > div:first-child { flex: 1 1 230px; }
+.gamma-material-fila h3 { margin: 0; font-size: 1.15rem; }
+.gamma-material-fila p { margin: .35rem 0 0; }
+.gamma-material-cantidad { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; padding: .5rem .75rem; background: var(--gamma-aviso); border-radius: .4rem; }
+.gamma-material-cantidad strong { font-size: 1.5rem; }
+.gamma-hoja-seccion { border-top: 1px solid var(--gamma-borde); margin-top: 1.5rem; padding-top: 1.25rem; }
+.gamma-hoja-seccion > h3, .gamma-hoja-seccion > .gamma-fila { margin: 0 0 1rem; }
+.gamma-hoja-seccion h3 { font-size: 1.2rem; }
+.gamma-hoja .gamma-hoja-comprobacion { margin-top: 1rem; padding: 1rem; }
+.gamma-hoja-comprobacion legend { font-weight: 600; padding: 0 .4rem; max-width: 100%; overflow-wrap: anywhere; }
+.gamma-hoja-comprobacion .gamma-campos label { margin-bottom: .5rem; }
+.gamma-hoja-guardar { border-top: 2px solid var(--gamma-borde); margin-top: 1.5rem; padding-top: .5rem; }
+.gamma-hoja-agregar { margin-top: 1.25rem; padding-top: .5rem; }
+.gamma-tiempo-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.gamma-presupuesto-catalogo { margin-block: 1.25rem; }
+.gamma-presupuesto-seleccion { margin-block: 1.5rem 1rem; }
+.gamma-presupuesto-seleccion h3 { font-size: 1.2rem; }
+.gamma-presupuesto-tarea legend { font-weight: 600; padding-inline: .4rem; }
+.gamma-presupuesto-tarea-nombre { margin: 0 0 1rem; overflow-wrap: anywhere; }
+.gamma-presupuesto-totales { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--gamma-borde); border-radius: .6rem; background: var(--gamma-aviso); }
+.gamma-presupuesto-totales > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .5rem 0; }
+.gamma-presupuesto-totales dd { margin: 0 0 0 auto; font-variant-numeric: tabular-nums; }
+.gamma-presupuesto-totales > div:last-child { border-top: 1px solid var(--gamma-borde); margin-top: .5rem; padding-top: 1rem; font-size: 1.25rem; font-weight: 700; }
+
+/* El resumen compartido hereda la paleta de terreno, también en modo oscuro. */
+.gamma .resumen-trabajo { --sigef-superficie: var(--gamma-aviso); --sigef-borde: var(--gamma-borde); --sigef-secundario: var(--gamma-secundario); color: var(--gamma-texto); }
+.gamma .resumen-trabajo .resumen-trabajo-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.gamma .resumen-trabajo-indicadores > div { min-width: 0; padding: .85rem 1rem; background: var(--gamma-aviso); color: var(--gamma-texto); border-color: var(--gamma-borde); }
+.gamma .resumen-trabajo-indicadores dt { color: var(--gamma-secundario); }
+.gamma .resumen-trabajo-indicadores dd { font-size: 1.25rem; }
+.gamma .resumen-trabajo-tarea { padding: 0; border-color: var(--gamma-borde); }
+.gamma .resumen-trabajo-tarea summary { padding: 1rem; font-size: 1rem; }
+.gamma .resumen-trabajo-tarea summary .resumen-trabajo-nombre { display: inline; margin-right: 0; }
+.gamma .resumen-trabajo-tarea summary .resumen-trabajo-nombre::after { content: ''; display: block; margin-bottom: .75rem; }
+.gamma .resumen-trabajo-tarea summary > span:last-child { display: inline-block; white-space: nowrap; margin: .25rem 0; }
+.gamma .resumen-trabajo-estado { background: var(--gamma-aviso); color: var(--gamma-texto); border: 1px solid var(--gamma-borde); font-size: .9rem; }
+.gamma .resumen-trabajo-completada { font-weight: 700; }

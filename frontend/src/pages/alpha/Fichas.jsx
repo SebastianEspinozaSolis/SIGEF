@@ -56,6 +56,12 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
     const [contactosCliente, setContactosCliente] = useState(() => Object.fromEntries(areasCliente.map(([lista]) => [lista, (registroInicial?.[lista] || []).map((c) => ({ ...c, clave: `${lista}-${c.id_contacto}` }))])));
     const siguienteEjecutivo = useRef(0);
     const [editando, setEditando] = useState(registroInicial?.[id] ?? null);
+    const [categoriaEnEdicion, setCategoriaEnEdicion] = useState(null);
+    const nombreCategoria = useRef(null);
+    const idCategoriaEnEdicion = categoriaEnEdicion?.id;
+    useEffect(() => {
+        if (idCategoriaEnEdicion) nombreCategoria.current?.focus();
+    }, [idCategoriaEnEdicion]);
     const [busqueda, setBusqueda] = useState('');
     const [pagina, setPagina] = useState(1);
     const [datos, setDatos] = useState({ registros: [], total: 0 });
@@ -147,6 +153,22 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
         finally { setGuardando(false); }
     }
 
+    // La edición de categorías permanece junto a la fila, sin usar el formulario de creación.
+    async function guardarCategoria(e) {
+        e.preventDefault();
+        setGuardando(true); setOk('');
+        try {
+            await api(`/api/categorias/${categoriaEnEdicion.id}`, {
+                method: 'PUT', body: { nombre_categoria: categoriaEnEdicion.nombre },
+            });
+            setCategoriaEnEdicion(null);
+            setOk('Categoría actualizada');
+            setVersion(v => v + 1);
+        } catch (err) {
+            setCategoriaEnEdicion(anterior => ({ ...anterior, error: err.errores?.nombre_categoria || err.message }));
+        } finally { setGuardando(false); }
+    }
+
     async function guardar(e) {
         e.preventDefault();
         if (tipo !== 'categorias' && !ubicacionValida) { setError('Selecciona una región y una comuna válidas'); return; }
@@ -178,17 +200,6 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
         } catch (err) {
             setError(err.message); setErrores(err.errores || {});
         } finally { setGuardando(false); }
-    }
-
-    function editar(registro) {
-        setComunas({ region: '', lista: [] }); setErrorComunas(''); setVersionComunas((v) => v + 1);
-        setEditando(registro[id]);
-        setForm(Object.fromEntries(campos.map(([campo]) => [campo, registro[campo] ?? ''])));
-        setEjecutivos((registro.ejecutivos || []).map((e) => ({ ...e, clave: `guardado-${e.id_ejecutivo}` })));
-        setCuentasBancarias((registro.cuentas_bancarias || []).map((c) => ({ ...c, clave: `cuenta-${c.id_datos_bancarios}` })));
-        setContactosCliente(Object.fromEntries(areasCliente.map(([lista]) => [lista,
-            (registro[lista] || []).map((c) => ({ ...c, clave: `${lista}-${c.id_contacto}` }))])));
-        setErrores({}); setError(''); setOk('');
     }
 
     function agregarEjecutivo() {
@@ -232,15 +243,15 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
 
     return (
         <section className="alpha">
-            <div>{soloFormulario ? <button type="button" disabled={guardando} onClick={volver}>Volver al listado</button> : <Link to="/">Volver al inicio</Link>}</div>
-            {tipo === 'categorias' && [ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p><Link to="/alpha/articulos">Volver a artículos</Link></p>}
+            {tipo !== 'categorias' && <div>{soloFormulario ? <button type="button" disabled={guardando} onClick={volver}>Volver al listado</button> : <Link className="boton" to="/">Volver al inicio</Link>}</div>}
+            {tipo === 'categorias' && [ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p><Link className="boton" to="/alpha/articulos">Volver a artículos</Link></p>}
             <h1>{titulo}</h1>
             <p>Los campos con * son obligatorios.</p>
             {errorRegiones && <p role="alert">No se pudo cargar el listado de regiones: {errorRegiones}
                 <button type="button" onClick={() => setVersionRegiones((valor) => valor + 1)}>Reintentar</button></p>}
             {errorComunas && regionSeleccionada && <p role="alert">No se pudo cargar el listado de comunas: {errorComunas}
                 <button type="button" onClick={() => setVersionComunas((valor) => valor + 1)}>Reintentar</button></p>}
-            <h2>{editando === null ? 'Nuevo registro' : 'Editar registro'}</h2>
+            <h2>{tipo === 'categorias' ? 'Crear categoría' : editando === null ? 'Nuevo registro' : 'Editar registro'}</h2>
             <form onSubmit={guardar} onChangeCapture={() => { modificado.current = true; }}>
                 <fieldset disabled={guardando} className="alpha-campos">
                     {campos.map(([campo, etiqueta, maximo, requerido]) => (
@@ -278,11 +289,12 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
                                     <input type={campo === 'email_pagos' ? 'email' : 'text'} value={cuenta[campo]} required maxLength={maximo}
                                         inputMode={campo === 'numero_cuenta' ? 'numeric' : undefined}
                                         pattern={campo === 'numero_cuenta' ? '[0-9]+' : undefined}
-                                        title={campo === 'numero_cuenta' ? 'Solo números, sin puntos, espacios ni guiones' : undefined}
+                                        title={campo === 'numero_cuenta' ? 'Escribe solo números, sin puntos, espacios ni guiones. Conserva los ceros iniciales.' : undefined}
                                         aria-invalid={Boolean(errores[claveError])}
-                                        aria-describedby={errores[claveError] ? `error-${cuenta.clave}-${campo}` : undefined}
-                                        onChange={(e) => cambiarCuenta(cuenta.clave, campo, e.target.value)} />
-                                    {campo === 'numero_cuenta' && <small>Solo números, sin puntos, espacios ni guiones. Conserva los ceros iniciales.</small>}
+                                        aria-describedby={[campo === 'numero_cuenta' && `ayuda-${cuenta.clave}-${campo}`, errores[claveError] && `error-${cuenta.clave}-${campo}`].filter(Boolean).join(' ') || undefined}
+                                        onInvalid={campo === 'numero_cuenta' ? e => e.currentTarget.setCustomValidity(e.currentTarget.validity.patternMismatch ? 'Escribe solo números, sin puntos, espacios ni guiones. Conserva los ceros iniciales.' : '') : undefined}
+                                        onChange={(e) => { e.currentTarget.setCustomValidity(''); cambiarCuenta(cuenta.clave, campo, e.target.value); }} />
+                                    {campo === 'numero_cuenta' && <small className="alpha-ayuda-cuenta" id={`ayuda-${cuenta.clave}-${campo}`}>Solo números. Ejemplo: 001248954102. Conserva los ceros iniciales.</small>}
                                     {errores[claveError] && <small id={`error-${cuenta.clave}-${campo}`}>{errores[claveError]}</small>}
                                 </label>;
                             })}</div>
@@ -359,8 +371,8 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
             {tipo === 'categorias' && !soloFormulario && <>
             <h2>Registros</h2>
             <label>Buscar por nombre
-                <input type="search" maxLength={150} value={busqueda}
-                    onChange={(e) => { setBusqueda(e.target.value); setPagina(1); setCargando(true); }} />
+                <input type="search" maxLength={150} value={busqueda} disabled={guardando}
+                    onChange={(e) => { setCategoriaEnEdicion(null); setBusqueda(e.target.value); setPagina(1); setCargando(true); }} />
             </label>
             {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado}
                 <button onClick={() => setVersion((valor) => valor + 1)}>Reintentar</button></p>}
@@ -369,16 +381,29 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
                 <div className="alpha-tabla"><table>
                     <thead><tr>{campos.map(([campo, etiqueta]) => <th key={campo}>{etiqueta}</th>)}<th>Acciones</th></tr></thead>
                     <tbody>{datos.registros.map((registro) => <tr key={registro[id]}>
+                        {categoriaEnEdicion?.id === registro[id] ? <td colSpan={campos.length + 1}>
+                            <form onSubmit={guardarCategoria}>
+                                <label>Nombre de la categoría *
+                                    <input ref={nombreCategoria} required maxLength={80} value={categoriaEnEdicion.nombre} disabled={guardando}
+                                        aria-invalid={Boolean(categoriaEnEdicion.error)} aria-describedby={categoriaEnEdicion.error ? 'error-editar-categoria' : undefined}
+                                        onChange={e => setCategoriaEnEdicion({ ...categoriaEnEdicion, nombre: e.target.value, error: '' })} />
+                                </label>
+                                {categoriaEnEdicion.error && <p id="error-editar-categoria" role="alert">{categoriaEnEdicion.error}</p>}
+                                <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+                                <button type="button" disabled={guardando} onClick={() => setCategoriaEnEdicion(null)}>Cancelar</button>
+                            </form>
+                        </td> : <>
                         {campos.map(([campo]) => <td key={campo}>{registro[campo] || '—'}</td>)}
-                        <td><button disabled={guardando} onClick={() => editar(registro)}>Editar</button>
+                        <td><button disabled={guardando} onClick={() => { setCategoriaEnEdicion({ id: registro[id], nombre: registro.nombre_categoria, error: '' }); setOk(''); }}>Editar</button>
                             <button type="button" disabled={guardando} onClick={() => eliminarCategoria(registro)}>Eliminar</button></td>
+                        </>}
                     </tr>)}</tbody>
                 </table></div>
                 {datos.registros.length === 0 && <p>No hay registros para esta búsqueda.</p>}
                 <nav aria-label="Paginación">
-                    <button disabled={pagina <= 1} onClick={() => { setCargando(true); setPagina((valor) => valor - 1); }}>Anterior</button>
+                    <button disabled={guardando || pagina <= 1} onClick={() => { setCategoriaEnEdicion(null); setCargando(true); setPagina((valor) => valor - 1); }}>Anterior</button>
                     <span>Página {pagina}</span>
-                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => { setCargando(true); setPagina((valor) => valor + 1); }}>Siguiente</button>
+                    <button disabled={guardando || pagina * datos.limite >= datos.total} onClick={() => { setCategoriaEnEdicion(null); setCargando(true); setPagina((valor) => valor + 1); }}>Siguiente</button>
                 </nav>
             </>}
             </>}

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/cliente';
+import '../alpha/alpha.css';
 
 const vacio = { rut: '', nombres: '', apellidos: '', email: '', password: '', id_rol: '' };
 
@@ -47,41 +48,48 @@ export default function CrearUsuario() {
             setGuardando(false);
         }
     }
-    return <section>
-        <h2>Crear usuario</h2>
+    return <section className="alpha alpha-crear-usuario">
+        <p><Link className="boton" to="/admin/usuarios"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a usuarios</Link></p>
+        <header className="encabezado-pagina"><h1>Crear usuario</h1></header>
         {errorRoles && <p role="alert">No se pudieron cargar los roles: {errorRoles}
             <button type="button" onClick={() => setVersion((v) => v + 1)}>Reintentar</button></p>}
             <form onSubmit={crear}>
-                <fieldset disabled={guardando || !roles.length || Boolean(errorRoles)}>
-                <input name="rut" maxLength={12} placeholder="RUT (ej: 12345678-5)" value={form.rut} onChange={cambiar} required />
-                {errores.rut && <small>{errores.rut}</small>}
+                <fieldset className="alpha-usuario-formulario" disabled={guardando || !roles.length || Boolean(errorRoles)}>
+                <fieldset className="alpha-campos"><legend>Datos personales</legend>
+                <label>RUT *<input name="rut" maxLength={12} placeholder="Ej.: 12345678-5" value={form.rut} onChange={cambiar} required />
+                {errores.rut && <small>{errores.rut}</small>}</label>
 
-                <input name="nombres" maxLength={80} placeholder="Nombres" value={form.nombres} onChange={cambiar} required />
-                {errores.nombres && <small>{errores.nombres}</small>}
+                <label>Nombres *<input name="nombres" autoComplete="given-name" maxLength={80} value={form.nombres} onChange={cambiar} required />
+                {errores.nombres && <small>{errores.nombres}</small>}</label>
 
-                <input name="apellidos" maxLength={80} placeholder="Apellidos" value={form.apellidos} onChange={cambiar} required />
-                {errores.apellidos && <small>{errores.apellidos}</small>}
+                <label>Apellidos *<input name="apellidos" autoComplete="family-name" maxLength={80} value={form.apellidos} onChange={cambiar} required />
+                {errores.apellidos && <small>{errores.apellidos}</small>}</label>
+                </fieldset>
+                <fieldset className="alpha-campos"><legend>Acceso al sistema</legend>
 
-                <input name="email" type="email" maxLength={120} placeholder="Correo" value={form.email} onChange={cambiar} required />
-                {errores.email && <small>{errores.email}</small>}
+                <label>Correo electrónico *<input name="email" type="email" autoComplete="off" maxLength={120} value={form.email} onChange={cambiar} required />
+                {errores.email && <small>{errores.email}</small>}</label>
 
-                <input autoComplete="new-password" name="password" type="password" maxLength={72} placeholder="Contraseña (mín. 8, letra y número)" value={form.password} onChange={cambiar} required minLength={8} />
-                {errores.password && <small>{errores.password}</small>}
+                <label>Contraseña *<input autoComplete="new-password" name="password" type="password" maxLength={72} value={form.password} onChange={cambiar} required minLength={8} aria-describedby="usuario-password-ayuda" />
+                <span className="alpha-usuario-ayuda" id="usuario-password-ayuda">Al menos 8 caracteres, con una letra y un número.</span>
+                {errores.password && <small>{errores.password}</small>}</label>
 
-                <select name="id_rol" value={form.id_rol} onChange={cambiar} required>
+                <label>Rol *<select name="id_rol" value={form.id_rol} onChange={cambiar} required>
                     <option value="">Selecciona un rol</option>
                     {roles.map((r) => (
                         <option key={r.id_rol} value={r.id_rol}>{r.nombre_rol}</option>
                     ))}
                 </select>
-                {errores.id_rol && <small>{errores.id_rol}</small>}
-
+                {errores.id_rol && <small>{errores.id_rol}</small>}</label>
+                </fieldset>
+                <div className="alpha-tarea-acciones">
                 <button type="submit">{guardando ? 'Creando…' : 'Crear usuario'}</button>
+                <button type="button" onClick={() => navigate('/admin/usuarios')}>Cancelar</button>
+                </div>
                 </fieldset>
             </form>
 
 
         {error && <p role="alert">{error}</p>}
-        {!guardando && <Link to="/admin/usuarios">Volver al listado</Link>}
     </section>;
 }

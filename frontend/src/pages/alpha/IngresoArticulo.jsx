@@ -16,7 +16,7 @@ import FormularioMovimiento from './FormularioMovimiento';
 export default function IngresoArticulo({ disponible, idArticulo, unidad, onConfirmado }) {
     const [asociar, setAsociar] = useState(false);
     return <div>
-        <label><span><input type="checkbox" checked={asociar} onChange={(e)=>setAsociar(e.target.checked)} /> Asociar a una compra pendiente</span></label>
+        <label className="alpha-movimiento-opcion"><input type="checkbox" checked={asociar} onChange={(e)=>setAsociar(e.target.checked)} /> Asociar a una compra pendiente</label>
         {asociar ? <ComprasPendientes idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
             : <FormularioMovimiento disponible={disponible} tipo="INGRESO" idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />}
     </div>;
@@ -25,7 +25,7 @@ function ComprasPendientes({ idArticulo, unidad, onConfirmado }) {
     const listado = useListado(`/api/recepciones-compra/articulos/${idArticulo}/pendientes`);
     const [seleccion,setSeleccion]=useState(null);
     return <div>
-        <SelectorListado listado={listado} etiqueta="Compra y material pendiente" obligatorio={false}
+        <SelectorListado compacto listado={listado} etiqueta="Compra y material pendiente" obligatorio={false}
             busqueda="Buscar compra por documento o proveedor" placeholder="Selecciona una compra"
             vacio="No hay compras pendientes de este artículo para esta búsqueda."
             valor={seleccion?.id_detalle_documento ?? ''} opcionActual={seleccion} campoId="id_detalle_documento"

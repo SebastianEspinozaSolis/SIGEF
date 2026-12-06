@@ -16,3 +16,14 @@
 .resumen-grafico-datos table { box-shadow: none; font-size: .875rem; }
 .resumen-grafico-datos th[scope="row"] { font-weight: normal; }
 .resumen .alpha-filtros { align-items: end; }
+
+/* Jerarquía visual sin repetir las definiciones dentro de cada indicador. */
+.erp-contenido section.resumen > form.alpha-filtros { max-width: none; }
+.resumen-actualizacion { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding: .85rem 1rem; background: var(--sigef-primario-suave); border-radius: var(--sigef-radio); color: var(--sigef-primario-oscuro); }
+.erp-contenido .resumen-indicador-ayuda { margin: .5rem 0 0; padding: 0; border: 0; background: transparent; }
+.resumen-indicador-ayuda summary { font-size: .85rem; font-weight: 500; }
+.resumen-indicador-ayuda p { margin: .5rem 0 0; }
+.resumen-subtitulo { color: var(--sigef-secundario); }
+.resumen-limite { padding: .75rem 1rem; background: var(--sigef-primario-suave); border-left: 3px solid var(--sigef-primario); border-radius: var(--sigef-radio); }
+.resumen h2[id] { scroll-margin-top: 5rem; padding-top: .5rem; }
+.resumen .encabezado-pagina nav { margin: 0; }

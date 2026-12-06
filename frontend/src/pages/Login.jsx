@@ -10,7 +10,7 @@ import logo from '../assets/logo-fyag.png';
 
 // Página de login que permite a los usuarios autenticarse en la aplicación
 export default function Login({ terreno = false }) {
-    const { usuario, login, mensajeSesion } = useAuth();
+    const { usuario, cargando, login, mensajeSesion, volverAlErp } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -19,6 +19,8 @@ export default function Login({ terreno = false }) {
     const envioEnCurso = useRef(false);
 
     // Si ya hay sesión, no tiene sentido ver el login
+    if (cargando) return <p>Cargando...</p>;
+    if (volverAlErp) return <Navigate to="/" replace />;
     if (usuario) return <Navigate to={terreno ? '/gamma/' : '/'} replace />;
 
     async function enviar(e) {

@@ -20,7 +20,7 @@ export default function FacturasCliente(){
     const {datos,error,cargando,recargar,q,buscar,pagina,setPagina}=useListado(`/api/facturas-cliente?id_cliente=${encodeURIComponent(cliente)}&estado=${estado}`);
     return <section className="alpha">
         <header className="encabezado-pagina"><h1>Facturas de clientes</h1>
-            <Link to="/beta/facturas-clientes/nuevo" className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva factura</Link>
+            <Link to={`/beta/facturas-clientes/nuevo${cliente ? `?${new URLSearchParams({id_cliente:cliente,cliente:nombreCliente})}` : ''}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva factura</Link>
         </header>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
@@ -32,7 +32,7 @@ export default function FacturasCliente(){
         {cargando && <p role="status">Cargando…</p>}{error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Facturas y notas de crédito registradas</caption>
             <thead><tr><th>Tipo</th><th>Folio</th><th>Cliente</th><th>Obra</th><th>Vencimiento</th><th>Total (CLP)</th><th>NC (CLP)</th><th>Cobrado (CLP)</th><th>Saldo (CLP)</th><th>Acciones</th></tr></thead>
-            <tbody>{datos.registros.map(d=><tr key={d.id_documento}><td>{d.tipo_documento==='factura'?'Factura':'Nota de crédito'}</td><td>{d.folio}</td><td>{d.razon_social}</td><td>{d.nombre_obra}</td><td>{d.fecha_vencimiento?String(d.fecha_vencimiento).slice(0,10):'—'}</td><td>{pesos(d.total)}</td><td>{pesos(d.total_notas_credito)}</td><td>{pesos(d.total_pagado)}</td><td>{pesos(d.saldo_pendiente)}</td><td><Link to={`/beta/facturas-clientes/${d.id_documento}`}>Ver comprobante</Link></td></tr>)}</tbody>
+            <tbody>{datos.registros.map(d=><tr key={d.id_documento}><td>{d.tipo_documento==='factura'?'Factura':'Nota de crédito'}</td><td>{d.folio}</td><td>{d.razon_social}</td><td>{d.nombre_obra}</td><td>{d.fecha_vencimiento?String(d.fecha_vencimiento).slice(0,10):'—'}</td><td>{pesos(d.total)}</td><td>{pesos(d.total_notas_credito)}</td><td>{pesos(d.total_pagado)}</td><td>{pesos(d.saldo_pendiente)}</td><td><Link className="boton" to={`/beta/facturas-clientes/${d.id_documento}`}>Ver comprobante</Link></td></tr>)}</tbody>
         </table></div>{!datos.total && <p>No hay documentos registrados.</p>}<Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} /></>}
     </section>;
 }

@@ -1,21 +1,27 @@
 .comprobante-acciones { flex-wrap: wrap; margin-bottom: 1rem; }
-.comprobante-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.comprobante-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; padding: 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
 .comprobante-datos dt { font-weight: 600; }
 .comprobante-documento dd { margin: .25rem 0 0; }
-.comprobante-totales { max-width: 600px; margin-left: auto; }
-.comprobante-totales > div { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #ccc; }
-.comprobante-totales dd { text-align: right; white-space: nowrap; }
-.comprobante-totales > div:last-child { font-weight: bold; font-size: 1.15em; }
 .comprobante-observacion { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comprobante-observacion-material { margin-top: .5rem; padding-left: .65rem; border-left: 2px solid var(--sigef-borde); max-width: 40ch; white-space: normal; overflow-wrap: anywhere; }
+.comprobante-observacion-material > span { color: var(--sigef-secundario); font-size: .8rem; font-weight: 600; }
+.comprobante-observacion-material p { white-space: pre-wrap; font-size: .9rem; }
 .comprobante-documento td { overflow-wrap: anywhere; }
-.comprobante-desglose { margin: 0; min-width: 220px; }
-.comprobante-desglose > div { display: flex; justify-content: space-between; gap: 1rem; }
-.comprobante-desglose dd { text-align: right; white-space: nowrap; }
+.comprobante-descuentos-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: .5rem 0; }
+.comprobante-descuentos-fila > div { min-width: 0; }
+.comprobante-descuentos-fila dd { font-variant-numeric: tabular-nums; }
+.erp-contenido .comprobante-enlace-descuentos { min-height: 0; margin: .5rem 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--sigef-primario); font-weight: 500; }
+.erp-contenido .comprobante-enlace-descuentos:hover:enabled { background: transparent; color: var(--sigef-primario-oscuro); text-decoration: underline; text-underline-offset: .2em; }
+.comprobante-subtitulo { color: var(--sigef-secundario); }
+.comprobante-relacionados { margin: 1.25rem 0; }
+.comprobante-relacionados ul { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; padding: 0; }
+.erp-contenido .comprobante-relacionados .boton { margin: 0; }
+.erp-contenido .comprobante-relacionados .boton:hover { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); text-decoration: none; }
 
 @media print {
     /* Imprime el comprobante sin las acciones ni la cabecera de sesión. */
     body:has(.comprobante-documento) .erp-encabezado,
-    .comprobante-acciones { display: none; }
+    .comprobante-acciones, .comprobante-regreso { display: none; }
     .comprobante-documento { max-width: none; margin: 0; padding: 0; color: #000; font-size: 9pt; }
     .comprobante-documento .alpha-tabla { overflow: visible; }
     .comprobante-documento table { table-layout: fixed; }
@@ -23,4 +29,5 @@
     .comprobante-documento th:first-child { width: 25%; }
     .comprobante-documento thead { display: table-header-group; }
     .comprobante-documento tr, .comprobante-totales { break-inside: avoid; }
+    .comprobante-resumen { display: block; }
 }

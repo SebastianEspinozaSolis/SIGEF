@@ -100,7 +100,6 @@ export default function App() {
         <Route path="/alpha/recepciones-compra/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><RecepcionesCompra /></RutaProtegida>} />
         <Route path="/alpha/articulos/nuevo" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><EditorArticulo key="nuevo" /></RutaProtegida>} />
         <Route path="/alpha/articulos/:id/editar" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><EditorArticulo key=":id/editar" /></RutaProtegida>} />
-        <Route path="/alpha/articulos/:id/cardex" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><Cardex /></RutaProtegida>} />
         <Route path="/alpha/articulos/:id/movimientos" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><Cardex /></RutaProtegida>} />
         <Route path="/alpha/inventario-fisico" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><InventarioFisico /></RutaProtegida>} />
         <Route path="/alpha/inventario-fisico/:id" element={<RutaProtegida roles={[ROLES.ADMIN, ROLES.BODEGA]}><ConteoInventario /></RutaProtegida>} />

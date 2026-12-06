@@ -28,7 +28,7 @@ export default function InventarioFisico() {
     }
 
     return <section className="alpha">
-        <Link to="/">Volver al inicio</Link>
+        <Link className="boton" to="/"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver al inicio</Link>
         <h1>Inventario físico</h1>
         <p>Cuenta los materiales de bodega, excluyendo lo asignado a técnicos. Finalizar el conteo no cambia las existencias.</p>
         <button disabled={creando} onClick={crear}>{creando ? 'Creando…' : 'Crear conteo'}</button>
@@ -45,7 +45,7 @@ export default function InventarioFisico() {
                 <tbody>{datos.registros.map((i) => <tr key={i.id_inventario}>
                     <td>#{i.id_inventario}</td><td>{new Date(i.fecha_conteo).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</td><td>{i.estado}</td>
                     <td>{i.total_contados ?? 0}</td><td>{i.total_con_diferencia ?? 0}</td>
-                    <td><Link to={`/alpha/inventario-fisico/${i.id_inventario}`}>{i.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
+                    <td><Link className="boton" to={`/alpha/inventario-fisico/${i.id_inventario}`}>{i.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
                 </tr>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>No hay conteos para este filtro.</p>}

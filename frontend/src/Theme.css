@@ -51,7 +51,7 @@ body {
     overflow-y: auto;
     transition: transform .2s ease;
 }
-.erp-marca { display: block; margin: 1rem; padding: .6rem; background: #fff; border-radius: var(--sigef-radio); text-align: center; }
+.erp-marca { display: block; margin: 1rem; padding: .6rem; text-align: center; }
 .erp-marca img { height: 52px; max-width: 100%; object-fit: contain; }
 
 .erp-nav { flex: 1; padding: 0 .75rem; }
@@ -156,6 +156,8 @@ body {
     transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
 }
 .erp-contenido button:hover:enabled { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); color: var(--sigef-primario-oscuro); }
+.erp-contenido a.boton { text-decoration: none; }
+.erp-contenido a.boton:hover { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); color: var(--sigef-primario-oscuro); text-decoration: none; }
 .erp-contenido button:active:enabled { transform: translateY(1px); }
 .erp-contenido button:disabled { opacity: .55; cursor: not-allowed; }
 
@@ -170,7 +172,7 @@ body {
 .boton-principal:hover { background: var(--sigef-primario-oscuro); border-color: var(--sigef-primario-oscuro); color: #fff; text-decoration: none; }
 
 /* Botones dentro de tablas: más compactos */
-.erp-contenido td button { min-height: 34px; padding: .3rem .7rem; font-size: .875rem; }
+.erp-contenido td button, .erp-contenido td .boton { min-height: 34px; padding: .3rem .7rem; font-size: .875rem; }
 
 /* Barras de opciones de una pantalla: los enlaces se ven como botones */
 .erp-contenido section > nav:not(.alpha-menu) a,

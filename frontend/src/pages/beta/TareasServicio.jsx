@@ -7,27 +7,31 @@ import { ROLES } from '../../roles';
 
 import '../alpha/alpha.css';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import useListado from '../../hooks/useListado';
 import Paginacion from '../../components/Paginacion';
 import { pesos } from '../../utils/importes';
 
 export default function TareasServicio() {
+    const [parametros] = useSearchParams();
+    const categoria = parametros.get('categoria');
+    // El catálogo se abre desde una categoría; no consulta todas las tareas.
+    if (!categoria) return <Navigate to="/beta/categorias-servicio" replace />;
+    return <ListadoTareas key={categoria} categoria={categoria} nombre={parametros.get('nombre')} />;
+}
+
+function ListadoTareas({ categoria, nombre }) {
     const navigate = useNavigate();
     const { usuario } = useAuth();
     const comercial = usuario.rol !== ROLES.SUPERVISOR;
-    const [parametros] = useSearchParams();
-    const categoria = parametros.get('categoria');
-    const nombre = parametros.get('nombre');
-    const contexto = categoria ? `?${new URLSearchParams({categoria,...(nombre ? {nombre} : {})})}` : '';
-    const filtros = new URLSearchParams();
-    if (categoria) filtros.set('id_categoria_servicio',categoria);
+    const contexto = `?${new URLSearchParams({categoria,...(nombre ? {nombre} : {})})}`;
+    const filtros = new URLSearchParams({ id_categoria_servicio: categoria });
     const [activo, setActivo] = useState('');
     if (activo) filtros.set('activo',activo);
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/tareas-servicio?${filtros}`);
     return <section className="alpha">
-        <Link to="/beta/categorias-servicio"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a categorías de servicio</Link>
-        <header className="encabezado-pagina"><h1>Tareas de servicio{categoria && nombre ? `: ${nombre}` : ''}</h1>
+        <Link className="boton" to="/beta/categorias-servicio"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a categorías de servicio</Link>
+        <header className="encabezado-pagina"><h1>Tareas de servicio{nombre ? `: ${nombre}` : ''}</h1>
             {comercial && <Link to={`/beta/tareas-servicio/nuevo${contexto}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva tarea</Link>}
         </header>
         <h2>Registros</h2><div className="alpha-filtros">

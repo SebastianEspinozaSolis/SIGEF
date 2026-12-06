@@ -9,7 +9,7 @@
 .auditoria button, .auditoria summary { min-height: 44px; }
 .auditoria button:focus-visible, .auditoria summary:focus-visible { outline: 2px solid #24588c; outline-offset: 3px; }
 .auditoria .auditoria-tabla { table-layout: fixed; }
-.auditoria-tabla caption { text-align: left; font-weight: 600; margin-bottom: .75rem; }
+.auditoria-tabla caption { text-align: left; font-weight: 600; margin-bottom: .75rem; padding: 1rem 1.25rem; }
 .auditoria-tabla th, .auditoria-tabla td { vertical-align: top; overflow-wrap: anywhere; }
 .auditoria-tabla th { background: #f1f5f9; color: #1e293b; }
 .auditoria-registro:hover { background: #f8fafc; }

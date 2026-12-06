@@ -5,7 +5,7 @@
 
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import { fechaSantiago } from '../../utils/fechas';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -13,9 +13,21 @@ import SelectorPaginado from '../../components/SelectorPaginado';
 import useListado from '../../hooks/useListado';
 import { tiposDocumento } from './configuracionFichas';
 import './alpha.css';
+import { cantidadVisible } from '../../utils/movimientos';
+
+const unidadesLegibles = { UN: 'Unidades', M: 'Metros', M2: 'Metros cuadrados', M3: 'Metros cúbicos', KG: 'Kilogramos', L: 'Litros' };
+const nombreUnidad = codigo => unidadesLegibles[codigo] || codigo;
 
 function hoy() {
     return fechaSantiago();
+}
+
+function TotalesRegistrados({ documento }) {
+    return <section className="alpha-panel-totales"><h2>Importes registrados</h2>
+        <p className="alpha-documento-ayuda">Corresponden al documento guardado. Los cambios se reflejarán al guardar de nuevo.</p>
+        <dl className="alpha-totales">{[['Subtotal', documento.subtotal], ['Total neto', documento.total_neto], ['IVA', documento.iva], ['Total', documento.total]].map(([etiqueta, valor]) =>
+            <div key={etiqueta}><dt>{etiqueta}</dt><dd>{pesos(valor)} CLP</dd></div>)}</dl>
+    </section>;
 }
 export default function EditorDocumentoProveedor() {
     const { proveedor, id } = useParams();
@@ -49,6 +61,8 @@ function FormularioDocumento({ proveedor, documento }) {
         id_documento_referencia: documento?.id_documento_referencia || '', descuento_general: documento?.descuento_general || '0',
         descuento_pronto_pago: documento?.descuento_pronto_pago || '0', tasa_iva: documento?.tasa_iva || '19', monto_neto_correccion: documento?.monto_neto_correccion || '' }));
     const [lineas, setLineas] = useState(() => (documento?.detalles || []).map((d, i) => ({ ...d, clave: `guardado-${i}` })));
+    const [lineaEditando, setLineaEditando] = useState(null);
+    const [capturando, setCapturando] = useState(false);
     const [facturarGuias, setFacturarGuias] = useState(Boolean(documento?.es_factura_guias));
     const [guias, setGuias] = useState([]);
     const esBoleta = form.tipo_documento === 'boleta';
@@ -63,15 +77,14 @@ function FormularioDocumento({ proveedor, documento }) {
     const [errores, setErrores] = useState({});
     const regreso = `/alpha/proveedores/${proveedor.id_proveedor}/documentos`;
     function cambiar(e) { if (e.target.name === 'folio' && !/^[0-9]{0,10}$/.test(e.target.value)) return; if (e.target.name === 'tipo_documento') { setFacturarGuias(false); setGuias([]); setFacturaOriginal(null); } setForm((f) => ({ ...f, [e.target.name]: e.target.value, ...(e.target.name === 'tipo_documento' && { id_documento_referencia: '' }) })); }
-    function cambiarLinea(clave, campo, valor) { setLineas((lista) => lista.map((d) => d.clave === clave ? { ...d, [campo]: valor } : d)); }
-    function agregar(a) {
+    function agregar(linea) {
         siguiente.current += 1;
-        setLineas((lista) => lista.some(d => String(d.id_articulo) === String(a.id_articulo)) ? lista : [...lista, { clave: `nuevo-${siguiente.current}`, id_articulo: a.id_articulo, articulo: a.nombre,
-            unidad_medida: a.unidad_medida, cantidad: '', costo_neto: '', costo_bruto: '', precio_lista: a.precio_lista,
-            descuento_1: '0', descuento_2: '0', descuento_3: '0', observaciones: '' }]);
+        setLineas((lista) => lista.some(d => String(d.id_articulo) === String(linea.id_articulo)) ? lista : [...lista, { ...linea, clave: `nuevo-${siguiente.current}` }]);
     }
     async function guardar(e) {
-        e.preventDefault(); setGuardando(true); setError(''); setErrores({});
+        e.preventDefault();
+        if (capturando || lineaEditando) return;
+        setGuardando(true); setError(''); setErrores({});
         try {
             if (esNota && (!rebaja || excedeSaldo)) throw new Error('Revisa el monto neto: debe ser mayor que cero y su total con IVA no puede superar el saldo pendiente de la factura.');
             const guardado = await api(`/api/documentos-proveedor/${proveedor.id_proveedor}${documento ? `/${documento.id_documento}` : ''}`, {
@@ -87,74 +100,78 @@ function FormularioDocumento({ proveedor, documento }) {
         } catch(err) { setError(err.message); setErrores(err.errores || {}); }
         finally { setGuardando(false); }
     }
-    return <section className="alpha"><h1>{documento ? 'Editar documento de proveedor' : 'Crear documento de proveedor'}</h1>
-        <p>{proveedor.rut_proveedor} — {proveedor.razon_social}</p>
-        {!esNota && <p>Registrar el documento no modifica existencias. Bodega confirmará por separado los materiales recibidos.</p>}
+    return <section className="alpha alpha-editor-documento">
+        <p><Link className="boton" to={regreso}><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a documentos</Link></p>
+        <header className="encabezado-pagina"><h1>{documento ? `Editar ${tiposDocumento.find(([codigo]) => codigo === documento.tipo_documento)?.[1].toLowerCase() || 'documento'} · Folio ${documento.folio}` : 'Nuevo documento de proveedor'}</h1>
+            {documento && <Link className="boton" to={`${regreso}/${documento.id_documento}/comprobante`}>Ver comprobante</Link>}
+        </header>
+        <div className="alpha-cardex-articulo"><div><p>Proveedor · {proveedor.rut_proveedor}</p><h2>{proveedor.razon_social}</h2></div></div>
+        {!esNota && <details><summary>Registro del documento y recepción de materiales</summary><p>Registrar el documento no modifica existencias. Bodega confirmará por separado los materiales recibidos.</p></details>}
         {esNotaRegistrada && <p role="status">La nota de crédito registrada no admite edición.</p>}
         {tienePagos && <p role="status">El documento tiene pagos registrados y no admite edición.</p>}
+        {bloqueado && !tienePagos && !esNotaRegistrada && <p role="status">Solo puedes editar folio, fechas y observaciones. Los materiales e importes están protegidos por sus recepciones o documentos asociados.</p>}
         <form onSubmit={guardar}><fieldset disabled={guardando || tienePagos || esNotaRegistrada}>
+            <h2>Datos del documento</h2>
             <div className="alpha-campos">
-                <label>Tipo de documento *<select name="tipo_documento" disabled={bloqueado} value={form.tipo_documento} onChange={cambiar}>{tiposDocumento.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></label>
+                <label>Tipo de documento *<select name="tipo_documento" disabled={bloqueado || capturando || Boolean(lineaEditando)} value={form.tipo_documento} onChange={cambiar}>{tiposDocumento.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></label>
                 <label>Número de documento *<input name="folio" inputMode="numeric" pattern="[1-9][0-9]{0,9}" title="Entre 1 y 10 dígitos, sin ceros iniciales" maxLength={10} value={form.folio} onChange={cambiar} required /></label>
                 <label>Fecha de emisión *<input type="date" name="fecha_emision" value={form.fecha_emision} onChange={cambiar} required /></label>
                 {form.tipo_documento === 'factura' && <label>Fecha de vencimiento *
                     <input type="date" name="fecha_vencimiento" min={form.fecha_emision || undefined} value={form.fecha_vencimiento} onChange={cambiar} required={form.tipo_documento === 'factura'} />
-                    <small>Indica la fecha límite de pago. Para facturas al contado puede coincidir con la fecha de emisión.</small>
+                    <span className="alpha-documento-ayuda">Puede coincidir con la emisión si la factura es al contado.</span>
                 </label>}
-                {documento && <p>Fecha de registro del documento: {new Date(documento.fecha_ingreso).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
-                <label>{esNota ? 'Observaciones / Motivo *' : 'Observaciones'}<textarea name="observaciones" maxLength={5000} value={form.observaciones} onChange={cambiar} required={esNota} /></label>
+                <label className="alpha-ejecutivos">{esNota ? 'Observaciones / Motivo *' : 'Observaciones (opcional)'}<textarea rows={2} name="observaciones" maxLength={5000} value={form.observaciones} onChange={cambiar} required={esNota} /></label>
                 {esNota && <SelectorDocumentoOriginal proveedor={proveedor.id_proveedor} valor={form.id_documento_referencia} disabled={esNotaRegistrada}
                     alCambiar={valor => setForm(f => ({ ...f, id_documento_referencia: valor }))} alCargar={setFacturaOriginal} />}
             </div>
-            {form.tipo_documento === 'factura' && !documento && <label><input type="checkbox" checked={facturarGuias} onChange={e => { setFacturarGuias(e.target.checked); setGuias([]); }} /> Facturar guías de despacho</label>}
-            {facturarGuias && <><p>Los materiales se reciben desde las guías. Esta factura no genera una segunda recepción.</p>
+            {documento && <p className="alpha-documento-ayuda">Registrado el {new Date(documento.fecha_ingreso).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}.</p>}
+            {form.tipo_documento === 'factura' && !documento && <div className="alpha-documento-opcion"><label><span><input type="checkbox" disabled={capturando || Boolean(lineaEditando)} checked={facturarGuias} onChange={e => { setFacturarGuias(e.target.checked); setGuias([]); }} /> Facturar guías de despacho existentes</span></label></div>}
+            {facturarGuias && <section><h2>Guías de despacho asociadas</h2><p>Los materiales se reciben desde las guías. Esta factura no genera una segunda recepción.</p>
                 {!documento && <SelectorGuias proveedor={proveedor.id_proveedor} seleccionadas={guias} cambiar={setGuias} />}
-                {documento && <p>Subtotal: {pesos(documento.subtotal)} CLP. Neto: {pesos(documento.total_neto)} CLP. IVA: {pesos(documento.iva)} CLP. Total: {pesos(documento.total)} CLP.</p>}
-                {documento?.guias?.map(g => <p key={g.id_documento}><Link to={`${regreso}/${g.id_documento}/comprobante`}>Guía {g.folio}</Link></p>)}
-            </>}
+                {Boolean(documento?.guias?.length) && <nav aria-label="Guías asociadas">{documento.guias.map(g => <Link className="boton" key={g.id_documento} to={`${regreso}/${g.id_documento}/comprobante`}><i className="bi bi-truck" aria-hidden="true" /> Guía · Folio {g.folio}</Link>)}</nav>}
+            </section>}
             {esNota && <section><h2>Rebaja de la factura</h2>
                 <label>Monto neto de descuento o corrección (CLP) *<input name="monto_neto_correccion" type="number" min="1" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={form.monto_neto_correccion} onChange={cambiar} /></label>
-                {rebaja && <dl><dt>Neto a rebajar</dt><dd>{pesos(form.monto_neto_correccion)} CLP</dd><dt>IVA ({Number(tasaRebaja)} %)</dt><dd>{pesos(rebaja.iva)} CLP</dd><dt>Total a rebajar</dt><dd>{pesos(rebaja.total)} CLP</dd></dl>}
+                {rebaja && <section className="alpha-panel-totales"><h2>Importe de la corrección</h2><dl className="alpha-totales"><div><dt>Neto a rebajar</dt><dd>{pesos(form.monto_neto_correccion)} CLP</dd></div><div><dt>IVA ({Number(tasaRebaja)} %)</dt><dd>{pesos(rebaja.iva)} CLP</dd></div><div><dt>Total a rebajar</dt><dd>{pesos(rebaja.total)} CLP</dd></div></dl></section>}
                 {facturaOriginal && <p>Saldo pendiente de la factura: {pesos(facturaOriginal.saldo_pendiente)} CLP.</p>}
                 {excedeSaldo && <p role="alert">El total a rebajar supera el saldo pendiente de la factura.</p>}
             </section>}
             {esBoleta && <p>Ingresa precios brutos en pesos enteros, con IVA incluido. La boleta queda pagada al registrarse.</p>}
             {!esNota && <fieldset disabled={bloqueado || facturarGuias} hidden={facturarGuias}>
-            <h2>Materiales</h2>{!bloqueado && <BuscadorArticulo agregar={agregar} seleccionados={lineas.map(d => String(d.id_articulo))} />}
-            {lineas.map((d, i) => <fieldset key={d.clave}><legend>{d.articulo} ({d.unidad_medida})</legend>
-                <div className="alpha-campos">
-                    {[['cantidad','Cantidad'],[esBoleta ? 'costo_bruto' : 'costo_neto', esBoleta ? 'Costo bruto unitario (IVA incluido)' : 'Costo neto unitario (sin IVA)']].map(([campo, nombre]) => <label key={campo}>{nombre} *
-                        <input type="number" min={campo === 'cantidad' ? (d.unidad_medida === 'UN' ? '1' : '0.001') : '0'}
-                            step={campo === 'cantidad' ? (d.unidad_medida === 'UN' ? '1' : '0.001') : '1'}
-                            inputMode={campo === 'cantidad' ? 'decimal' : 'numeric'} onWheel={campo === 'cantidad' ? undefined : evitarCambioConRueda}
-                            value={d[campo] ?? ''} onChange={(e) => cambiarLinea(d.clave, campo, e.target.value)} required />
-                        {errores[`detalles.${i}.${campo}`] && <small>{errores[`detalles.${i}.${campo}`]}</small>}
-                    </label>)}
-                    <label>Observaciones<textarea maxLength={2000} value={d.observaciones || ''} onChange={(e) => cambiarLinea(d.clave, 'observaciones', e.target.value)} /></label>
-                </div>
-                <Descuentos key={`descuentos-${d.clave}`} campos={['descuento_1', 'descuento_2', 'descuento_3']}
-                    valores={d} cambiar={(valores) => setLineas((lista) => lista.map((l) => l.clave === d.clave ? { ...l, ...valores } : l))} />
-                <p>Precio de lista unitario (IVA incluido): {pesos(d.precio_lista)} CLP.</p>
-                <Margen linea={d} esBoleta={esBoleta} />
-                <button type="button" onClick={() => setLineas((lista) => lista.filter((l) => l.clave !== d.clave))}>Quitar material</button>
-            </fieldset>)}
-            <h2>Descuentos y totales</h2><p>Los tres descuentos por producto se aplican sucesivamente. Después se aplica el descuento general y luego el de pronto pago.</p>
+            <h2>Materiales del documento</h2>
+            {!bloqueado && <details className="alpha-documento-buscador"><summary>Buscar y agregar materiales</summary>
+                <BuscadorArticulo agregar={agregar} seleccionados={lineas.map(d => String(d.id_articulo))} esBoleta={esBoleta} alCapturar={setCapturando} disabled={Boolean(lineaEditando)} />
+            </details>}
+            {!lineas.length && <p>Agrega los materiales del documento desde el buscador.</p>}
+            {lineas.length > 0 && <div className="alpha-tabla"><table>
+                <caption>Materiales añadidos al documento</caption>
+                <thead><tr><th>Material</th><th>Cantidad</th><th>{esBoleta ? 'Costo bruto unitario (CLP)' : 'Costo neto unitario (CLP)'}</th>{!bloqueado && <th>Acciones</th>}</tr></thead>
+                <tbody>{lineas.map(d => <Fragment key={d.clave}><tr>
+                    <td>{d.articulo}</td><td>{cantidadVisible(d.cantidad)} {nombreUnidad(d.unidad_medida).toLowerCase()}</td><td>{pesos(esBoleta ? d.costo_bruto : d.costo_neto)}</td>
+                    {!bloqueado && <td><button type="button" disabled={capturando || Boolean(lineaEditando)} onClick={() => setLineaEditando(d.clave)}>Editar</button>
+                        <button type="button" disabled={capturando || Boolean(lineaEditando)} onClick={() => setLineas(lista => lista.filter(l => l.clave !== d.clave))}>Quitar</button></td>}
+                </tr>{lineaEditando === d.clave && <tr><td colSpan={4}>
+                    <EditorMaterial key={d.clave} inicial={d} esBoleta={esBoleta} editar
+                        confirmar={linea => { setLineas(lista => lista.map(l => l.clave === d.clave ? linea : l)); setLineaEditando(null); }}
+                        cancelar={() => setLineaEditando(null)} />
+                </td></tr>}</Fragment>)}</tbody>
+            </table></div>}
+            <h2>Descuentos del documento</h2>
+            <details><summary>Cómo se aplican los descuentos</summary><p>Los tres descuentos por producto se aplican sucesivamente. Después se aplica el descuento general y luego el de pronto pago, sobre el conjunto del documento.</p></details>
             <div className="alpha-campos">
                 {[['descuento_general', 'Descuento general (%)'], ['descuento_pronto_pago', 'Descuento por pago anticipado (%)']].map(([campo, etiqueta]) => <label key={campo}>
                     {etiqueta}<input name={campo} type="number" min="0" max="100" step="0.01" value={form[campo]} onChange={cambiar} required />
                 </label>)}
             </div>
-            <p>Estos descuentos se aplican al conjunto del documento, después de los descuentos de cada material.</p>
             <p>IVA: {esNota ? Number(tasaRebaja) : '19'} % {esBoleta ? "incluido en los precios" : form.tipo_documento === "guia_despacho" ? "referencial; la guía no genera deuda" : "sobre el neto"}.</p>
-            <p>Los totales se calculan desde los materiales, descuentos y tasa de IVA.</p>
-            {documento && <p>Totales del documento: subtotal {pesos(documento.subtotal)}, neto {pesos(documento.total_neto)}, IVA {pesos(documento.iva)}, total {pesos(documento.total)} CLP.</p>}
+            <p className="alpha-documento-ayuda">El comprobante guardado mostrará el desglose de importes y el total definitivo.</p>
             </fieldset>}
-            {bloqueado && <p>Este documento tiene recepciones, notas de crédito o está vinculado a una factura. Solo puedes editar número, fechas de emisión y vencimiento y observaciones generales.</p>}
+            {documento && !esNota && <TotalesRegistrados documento={documento} />}
             {Object.entries(errores).map(([campo, mensaje]) => <p role="alert" key={campo}>{campo}: {mensaje}</p>)}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={esNota ? !rebaja || !form.id_documento_referencia || !facturaOriginal || excedeSaldo : facturarGuias ? !documento && !guias.length : !lineas.length || lineas.length > 100}>{guardando ? 'Guardando…' : documento ? 'Guardar cambios' : 'Registrar documento'}</button>
+            <div className="alpha-documento-acciones"><button type="submit" disabled={capturando || Boolean(lineaEditando) || (esNota ? !rebaja || !form.id_documento_referencia || !facturaOriginal || excedeSaldo : facturarGuias ? !documento && !guias.length : !lineas.length || lineas.length > 100)}>{guardando ? 'Guardando…' : documento ? 'Guardar cambios' : 'Registrar documento'}</button>
+                <button type="button" onClick={() => navigate(regreso)}>Cancelar</button></div>
         </fieldset></form>
-        {!guardando && <Link to={regreso}>Cancelar</Link>}
     </section>;
 }
 function Margen({ linea, esBoleta }) {
@@ -162,24 +179,66 @@ function Margen({ linea, esBoleta }) {
     const ventaNeta = Number(linea.precio_lista) / 1.19;
     return <p>Margen estimado sobre venta neta, tras descuentos de producto: {ventaNeta > 0 && Number.isFinite(costo) && (esBoleta ? linea.costo_bruto : linea.costo_neto) !== '' ? `${((ventaNeta - costo) / ventaNeta * 100).toFixed(2)} %` : '—'}. No incluye descuentos generales.</p>;
 }
-function BuscadorArticulo({ agregar, seleccionados }) {
+function EditorMaterial({ inicial, esBoleta, confirmar, cancelar, editar = false }) {
+    const [linea, setLinea] = useState(() => ({ ...inicial }));
+    const campos = useRef(null);
+    useEffect(() => { campos.current?.querySelector('input')?.focus(); }, []);
+    function aceptar() {
+        // Valida solo esta captura; no exige completar todavía las fechas del documento.
+        for (const campo of campos.current.querySelectorAll('input,textarea,select')) {
+            if (!campo.checkValidity()) {
+                const desplegable = campo.closest('details');
+                if (desplegable) desplegable.open = true;
+                campo.reportValidity(); return;
+            }
+        }
+        confirmar(linea);
+    }
+    return <fieldset ref={campos} className="alpha-documento-material" onKeyDown={e => {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); aceptar(); }
+    }}>
+        <legend>{linea.articulo}</legend>
+        <div className="alpha-campos">
+            <label>Cantidad ({nombreUnidad(linea.unidad_medida).toLowerCase()}) *<input required type="number" min={linea.unidad_medida === 'UN' ? '1' : '0.001'} step={linea.unidad_medida === 'UN' ? '1' : '0.001'} inputMode="decimal"
+                value={linea.cantidad} onChange={e => setLinea({ ...linea, cantidad: e.target.value })} /></label>
+            <label>{esBoleta ? 'Costo bruto unitario (IVA incluido)' : 'Costo neto unitario (sin IVA)'} *
+                <input required type="number" min="0" step="1" inputMode="numeric" onWheel={evitarCambioConRueda}
+                    value={(esBoleta ? linea.costo_bruto : linea.costo_neto) ?? ''} onChange={e => setLinea({ ...linea, [esBoleta ? 'costo_bruto' : 'costo_neto']: e.target.value })} /></label>
+            <label className="alpha-ejecutivos">Observaciones del material (opcional)<textarea rows={2} maxLength={2000} value={linea.observaciones || ''} onChange={e => setLinea({ ...linea, observaciones: e.target.value })} /></label>
+        </div>
+        <Descuentos campos={['descuento_1','descuento_2','descuento_3']} valores={linea} cambiar={valores => setLinea(actual => ({ ...actual, ...valores }))} />
+        <details><summary>Precio de lista y margen estimado</summary><p>Precio de lista unitario (IVA incluido): {pesos(linea.precio_lista)} CLP.</p><Margen linea={linea} esBoleta={esBoleta} /></details>
+        <div className="alpha-documento-acciones"><button type="button" className="boton-principal" onClick={aceptar}>{editar ? 'Guardar material' : 'Añadir al documento'}</button>
+            <button type="button" onClick={cancelar}>Cancelar</button></div>
+    </fieldset>;
+}
+
+function BuscadorArticulo({ agregar, seleccionados, esBoleta, alCapturar, disabled }) {
+    const [seleccionado, setSeleccionado] = useState(null);
+    function cerrar() { setSeleccionado(null); alCapturar(false); }
+    function seleccionar(a) {
+        setSeleccionado({ id_articulo: a.id_articulo, articulo: a.nombre, unidad_medida: a.unidad_medida, precio_lista: a.precio_lista,
+            cantidad: '', costo_neto: '', costo_bruto: '', descuento_1: '0', descuento_2: '0', descuento_3: '0', observaciones: '' });
+        alCapturar(true);
+    }
     const { q, buscar, pagina, setPagina, datos, error, cargando, recargar } = useListado('/api/documentos-proveedor/articulos');
-    return <div><label>Buscar artículo<input type="search" maxLength={150} value={q} onChange={(e) => { buscar(e.target.value); }} /></label>
-        <small>Filtra por código o nombre. Sin búsqueda se muestran los artículos activos.</small>
+    return <fieldset disabled={disabled}><label>Busca por código o nombre del artículo<input type="search" maxLength={150} value={q} onChange={(e) => { cerrar(); buscar(e.target.value); }} /></label>
         {cargando ? <p role="status">Cargando artículos…</p> : error ? <p role="alert">{error.message}<button type="button" onClick={recargar}>Reintentar</button></p> : <>
             <div className="alpha-tabla"><table>
                 <caption>Artículos disponibles</caption>
                 <thead><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th>Acciones</th></tr></thead>
-                <tbody>{datos.registros.map((a) => <tr key={a.id_articulo}>
-                    <td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{a.unidad_medida}</td>
-                    <td><button type="button" disabled={seleccionados.includes(String(a.id_articulo))} onClick={() => agregar(a)} aria-label={`Agregar ${a.nombre}`}>{seleccionados.includes(String(a.id_articulo)) ? 'Agregado' : 'Agregar'}</button></td>
-                </tr>)}</tbody>
+                <tbody>{datos.registros.map((a) => <Fragment key={a.id_articulo}><tr>
+                    <td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{nombreUnidad(a.unidad_medida)}</td>
+                    <td><button type="button" disabled={seleccionados.includes(String(a.id_articulo))} aria-expanded={seleccionado?.id_articulo === a.id_articulo} onClick={() => seleccionar(a)} aria-label={`Agregar ${a.nombre}`}>{seleccionados.includes(String(a.id_articulo)) ? 'Añadido' : 'Agregar'}</button></td>
+                </tr>{seleccionado?.id_articulo === a.id_articulo && <tr><td colSpan={4}>
+                    <EditorMaterial key={a.id_articulo} inicial={seleccionado} esBoleta={esBoleta} confirmar={linea => { agregar(linea); cerrar(); }} cancelar={cerrar} />
+                </td></tr>}</Fragment>)}</tbody>
             </table></div>
             {!datos.registros.length && <p>No hay artículos activos para esta búsqueda.</p>}
-            <button type="button" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>Anterior</button>
-            <button type="button" disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina((p) => p + 1)}>Siguiente</button>
+            <button type="button" disabled={pagina <= 1} onClick={() => { cerrar(); setPagina((p) => p - 1); }}>Anterior</button>
+            <button type="button" disabled={pagina * datos.limite >= datos.total} onClick={() => { cerrar(); setPagina((p) => p + 1); }}>Siguiente</button>
         </>}
-    </div>;
+    </fieldset>;
 }
 
 // Los descuentos no visibles se envían como cero, conservando el contrato de la API.
@@ -191,10 +250,9 @@ function Descuentos({ campos, valores, cambiar }) {
         cambiar(Object.fromEntries(campos.map((campo, i) => [campo, anteriores[i] ?? '0'])));
         setVisibles((cantidad) => cantidad - 1);
     }
-    return <div>
-        <h3>Descuentos del material</h3>
+    return <details><summary>Descuentos del material{visibles ? ` (${visibles})` : ' (sin descuentos)'}</summary>
         {!visibles && <p>Sin descuentos.</p>}
-        {campos.slice(0, visibles).map((campo, i) => <div key={campo}>
+        {campos.slice(0, visibles).map((campo, i) => <div className="alpha-documento-descuento" key={campo}>
             <label>Descuento {i + 1} (%)
                 <input type="number" min="0" max="100" step="0.01" required value={valores[campo]}
                     onChange={(e) => cambiar({ [campo]: e.target.value })} />
@@ -205,8 +263,8 @@ function Descuentos({ campos, valores, cambiar }) {
             cambiar({ [campos[visibles]]: '0' });
             setVisibles((cantidad) => cantidad + 1);
         }}>Agregar descuento</button>
-        <small>Hasta {campos.length} descuentos aplicados sucesivamente.</small>
-    </div>;
+        <p className="alpha-documento-ayuda">Hasta {campos.length} descuentos aplicados sucesivamente.</p>
+    </details>;
 }
 
 // Cada guía conserva su detalle y recepción; la selección solo crea el vínculo de facturación.
@@ -234,9 +292,9 @@ function SelectorGuias({ proveedor, seleccionadas, cambiar }) {
             <button type="button" disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
         </>}
         {cargandoDetalle && <p role="status">Cargando materiales de la guía…</p>}{errorDetalle && <p role="alert">{errorDetalle}</p>}
-        {seleccionadas.map(g => <section key={g.id_documento}><h3>Guía {g.folio}</h3><Link to={`/alpha/proveedores/${proveedor}/documentos/${g.id_documento}/comprobante`}>Ver comprobante de la guía</Link>
+        {seleccionadas.map(g => <section key={g.id_documento}><h3>Guía {g.folio}</h3><Link className="boton" to={`/alpha/proveedores/${proveedor}/documentos/${g.id_documento}/comprobante`}>Ver comprobante de la guía</Link>
             <div className="alpha-tabla"><table><thead><tr><th>Material</th><th>Cantidad</th><th>Costo neto unitario</th><th>Total neto del material</th></tr></thead><tbody>
-                {g.detalles.map(d => <tr key={d.id_detalle_documento}><td>{d.articulo}</td><td>{d.cantidad} {d.unidad_medida}</td><td>{pesos(d.costo_neto)}</td><td>{pesos(d.desglose.total_neto)}</td></tr>)}
+                {g.detalles.map(d => <tr key={d.id_detalle_documento}><td>{d.articulo}</td><td>{cantidadVisible(d.cantidad)} {nombreUnidad(d.unidad_medida).toLowerCase()}</td><td>{pesos(d.costo_neto)}</td><td>{pesos(d.desglose.total_neto)}</td></tr>)}
             </tbody></table></div><p>Subtotal: {pesos(g.subtotal)} · Neto: {pesos(g.total_neto)} · IVA: {pesos(g.iva)} · Total: {pesos(g.total)} CLP.</p>
             <button type="button" onClick={() => cambiar(lista => lista.filter(x => x.id_documento !== g.id_documento))}>Quitar guía {g.folio}</button>
         </section>)}

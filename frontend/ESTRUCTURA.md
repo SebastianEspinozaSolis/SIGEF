@@ -2,6 +2,8 @@
 
 ## Interfaz integrada del ERP
 
+El resultado parcial del Resumen identifica cada obra por su nombre y número en una misma celda, también en PDF/Excel. `nombre_obra` procede de `mv_resumen_documentos`, por lo que refleja la última actualización del conjunto. Para bases existentes, ejecutar `db/actualizar_vista_resumen_nombre_obra.sql` antes de desplegar esta versión; no ejecutar `schema.sql` sobre datos guardados.
+
 `components/Layout.jsx` mantiene un menú lateral por perfil, cabecera de sesión y contenido con carga diferida. En pantallas de hasta 991 px el lateral se abre con «Menú» y se cierra al navegar. El logo vuelve al inicio. `menu.js` centraliza secciones y accesos rápidos: conserva presupuestos y precios para Administración, presupuestos aprobados/checklists y técnicos para Supervisor, y entregas/recepciones para Bodega y Administrador General. Las rutas y el backend siguen comprobando permisos.
 
 `pages/Inicio.jsx` presenta saludo, fecha de Santiago, accesos rápidos y alertas. `AlertasInicio` conserva `useRegistro`, paginación, reintento y formato compartido de cantidades; añade contadores, actualización conjunta y tarjetas compactas sin pendientes. Los filtros de cliente/técnico y exportaciones existentes siguen disponibles en los listados.
@@ -192,7 +194,7 @@ Página o AuthContext → api/cliente.js → API del backend → datos o error
 
 Rutas: `/alpha/clientes`, `/alpha/proveedores`, `/alpha/categorias` y `/alpha/articulos`. Comparten Layout. Clientes y proveedores: Administrador General y Administración. Categorías, artículos, Cardex e inventario físico: Administrador General y Bodega. Administración consulta alertas mínimas de stock sin acceso al catálogo ni movimientos; dispone de presupuestos, catálogo comercial, facturación, cobranza y resumen.
 
-El inicio de Bodega ofrece Artículos, Entregas a técnicos, Recepción de compras e Inventario físico. Administrador General también dispone de esos accesos. Desde Artículos se crean o editan artículos, se mantienen categorías y se consultan movimientos en `/alpha/articulos/:id/movimientos`; `/alpha/articulos/:id/cardex` abre la misma pantalla.
+El inicio de Bodega ofrece Artículos, Entregas a técnicos, Recepción de compras e Inventario físico. Administrador General también dispone de esos accesos. Desde Artículos se crean o editan artículos, se mantienen categorías y se consultan movimientos en `/alpha/articulos/:id/movimientos`.
 
 Inventario físico está disponible para Bodega y Administrador General en `/alpha/inventario-fisico`. Permite filtrar conteos, crear uno y abrir `/alpha/inventario-fisico/:id`. Allí se buscan artículos por nombre/código mediante `/api/inventario-fisico/articulos`, se cuenta cada artículo y se ven referencia, cantidad física y diferencia. Se puede corregir mientras está en proceso y finalizar con confirmación. Un conteo cerrado es de consulta. Ninguna de estas acciones cambia stock, Cardex ni PMP. Registrar ajuste abre Movimientos desde un conteo finalizado; requiere revisión y confirmación separadas.
 
@@ -238,7 +240,7 @@ Unidad de medida del artículo: selector de Unidad (UN), Metro (M), Metro cuadra
 
 ### Acceso a movimientos por artículo
 
-El botón Movimientos en `Articulos.jsx` abre `/alpha/articulos/:id/movimientos`, para Bodega y Administrador General. Se conserva `/alpha/articulos/:id/cardex`. `Cardex.jsx` muestra historial, filtros de fechas, exportación y Generar movimiento; `IngresoArticulo.jsx` y `FormularioMovimiento.jsx` registran los tipos habilitados. Las correcciones se hacen mediante reversas.
+El botón Movimientos en `Articulos.jsx` abre `/alpha/articulos/:id/movimientos`, para Bodega y Administrador General. `Cardex.jsx` muestra historial, filtros de fechas, exportación y Generar movimiento; `IngresoArticulo.jsx` y `FormularioMovimiento.jsx` registran los tipos habilitados. Las correcciones se hacen mediante reversas.
 
 Las cantidades de artículos UN deben ser enteras (se acepta 2.000 como 2, sin redondear fracciones). Stock mínimo y conteos lo validan en backend; en conteos se consulta la unidad del artículo bajo bloqueo. Los campos del frontend usan paso 1 para UN y 0.001 para las demás unidades, incluidos los formularios de movimientos. No cambia el tipo NUMERIC ni se modifican datos existentes.
 
@@ -440,3 +442,7 @@ Resumen usa una unica copia materializada para actividad, finanzas, stock y esta
 `components/ResultadoComercialObra.jsx` muestra dos bloques en la obra facturada: resultado neto y cobranza con IVA, con la fecha de la copia y acceso al Resumen para refrescarla. Solo se monta para Administracion y Administrador General; no realiza consultas financieras desde Supervisor. Administracion accede a la ficha de obra en lectura, sin edicion o cambios de estado. Resumen agrega el resultado mensual y una tabla de hasta diez obras, primero las de menor resultado; no se presenta como utilidad final ni incluye RRHH, transporte u otros gastos.
 
 `components/BotonExcel.jsx` comparte descarga, estado y mensaje de error. Los botones de existencias, Cardex, proveedores por pagar y documentos de clientes envian los filtros actuales y descargan todas las paginas hasta 10.000 filas. Cardex agrega rango de fechas para consulta/exportacion; documentos de clientes agrega filtro de cobranza y muestra total, abonos, NC y saldo. El Excel del Resumen ofrece tablas para analisis, diferenciando actividad mensual y saldos globales guardados; PDF conserva su presentacion de informe.
+
+Las tareas de servicio nuevas se crean desde una categoría del catálogo; el formulario recibe esa categoría y no ofrece cambiarla. Abrir `/beta/tareas-servicio/nuevo` sin una categoría válida redirige a categorías de servicio. El listado también requiere categoría. Las hojas de Gamma se abren con su número de unidad explícito.
+
+Los ajustes se abren desde el último conteo finalizado que incluye al artículo y tiene diferencia pendiente. El enlace lleva `?conteo=ID`; Movimientos consulta `/api/movimientos/:idArticulo/conteo/:idInventario` para mostrar sistema al contar, físico, diferencia original, ajustado vigente, pendiente y disponible vigente. Propone lo pendiente y permite parciales del mismo sentido, sin excederlo y con justificación. Las reversas restituyen la parte pendiente. El backend vuelve a calcular este límite bajo el bloqueo del artículo, por lo que los movimientos simultáneos esperan y comprueban el saldo actualizado. La FK relaciona Cardex con el detalle del conteo y la auditoría conserva la acción; no se ofrece AJUSTE como movimiento común. Al guardar se vuelve al conteo, que muestra el saldo pendiente o diferencia resuelta. Antes de usar esta versión con una base existente, ejecutar completo `db/actualizar_fk_ajuste_conteo.sql`; no ejecutar `schema.sql` sobre datos existentes. Estos límites no requieren otra migración después de instalar la FK.

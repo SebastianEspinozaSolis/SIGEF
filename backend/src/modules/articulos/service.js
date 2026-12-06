@@ -180,7 +180,7 @@ async function listarCardex(idArticulo, filtros = {}, exportar = false) {
 // Selector de obras para el borrador de egreso; no modifica obras ni movimientos.
 async function listarObras(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
-    // Las mermas mantienen su selector; solo los egresos exigen obra activa con materiales.
+    // El selector de egresos exige obra activa con materiales.
     const soloEgreso = filtros.para_egreso === 'true';
     const where = `(o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1)${soloEgreso ? " AND o.estado = 'En proceso' AND o.sin_materiales = FALSE" : ''}`;
     const total = await pool.query(`SELECT COUNT(*) AS total FROM obra o JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto JOIN cliente c ON c.id_cliente=p.id_cliente WHERE ${where}`, [patron]);

@@ -31,11 +31,21 @@ export function prepararPwaGamma() {
     enlace.rel = 'manifest';
     enlace.href = '/gamma.webmanifest';
     document.head.append(enlace);
+    const iconoApple = document.createElement('link');
+    iconoApple.rel = 'apple-touch-icon';
+    iconoApple.href = '/gamma-icon-180-v2.png';
+    document.head.append(iconoApple);
+    const colorTema = document.createElement('meta');
+    colorTema.name = 'theme-color';
+    colorTema.content = '#34376e';
+    document.head.append(colorTema);
     navigator.serviceWorker.register('/gamma-sw.js', { scope: '/' }).catch(error => {
         console.warn('No se pudo preparar el acceso sin conexión de terreno:', error.message);
     });
     return () => {
         enlace.remove();
+        iconoApple.remove();
+        colorTema.remove();
         window.removeEventListener('beforeinstallprompt', ofrecer);
         window.removeEventListener('appinstalled', instalada);
         actualizarSolicitud(null);

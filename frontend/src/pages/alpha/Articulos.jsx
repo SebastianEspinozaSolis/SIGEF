@@ -5,7 +5,7 @@ import { cantidadVisible } from '../../utils/movimientos';
  */
 
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
@@ -23,8 +23,15 @@ const camposTexto = [
 ];
 
 // Los códigos se validan también en el backend; las cantidades usan esta unidad.
-const unidades = [['UN', 'Unidad'], ['M', 'Metro'], ['M2', 'Metro cuadrado'],
-    ['M3', 'Metro cúbico'], ['KG', 'Kilogramo'], ['L', 'Litro']];
+const unidades = [['UN', 'Unidad', 'unidades'], ['M', 'Metro', 'metros'], ['M2', 'Metro cuadrado', 'metros cuadrados'],
+    ['M3', 'Metro cúbico', 'metros cúbicos'], ['KG', 'Kilogramo', 'kilogramos'], ['L', 'Litro', 'litros']];
+
+// Los códigos se conservan al guardar; las cantidades se presentan con nombres legibles.
+function cantidadConUnidad(cantidad, codigo) {
+    const unidad = unidades.find(([valor]) => valor === codigo);
+    const nombre = unidad ? (Number(cantidad) === 1 ? unidad[1].toLowerCase() : unidad[2]) : codigo;
+    return `${cantidadVisible(cantidad)} ${nombre}`;
+}
 
 async function cargarCategorias() {
     const primera = await api('/api/categorias?limite=100');
@@ -41,9 +48,14 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
     const { usuario } = useAuth();
     const mostrarFormulario = soloFormulario;
     const tituloFormulario = useRef(null);
-    const [form, setForm] = useState(() => registroInicial ? Object.fromEntries(Object.keys(vacio).map((campo) => [campo, registroInicial[campo] ?? vacio[campo]])) : vacio);
+    const [form, setForm] = useState(() => registroInicial ? Object.fromEntries(Object.keys(vacio).map((campo) => {
+        const valor = registroInicial[campo] ?? vacio[campo];
+        // NUMERIC llega como texto con escala fija; el campo editable no necesita ceros sobrantes.
+        return [campo, campo === 'stock_minimo' ? String(Number(valor)) : valor];
+    })) : vacio);
     const editando = registroInicial?.id_articulo ?? null;
     const [categorias, setCategorias] = useState([]);
+    const [detalleAbierto, setDetalleAbierto] = useState(null);
     const [errorCategorias, setErrorCategorias] = useState('');
     const [filtros, setFiltros] = useState(location.state?.filtros || { q: '', id_categoria: '', activo: '', critico: '' });
     const [pagina, setPagina] = useState(location.state?.pagina || 1);
@@ -109,15 +121,17 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
 
     return <section className="alpha">
         {soloFormulario ? <button type="button" disabled={guardando} onClick={() => volver()}>Volver al catálogo</button>
-            : <Link to="/">Volver al inicio</Link>}<h1>{soloFormulario ? 'Ficha del artículo' : 'Catálogo de artículos'}</h1>
+            : <Link className="boton" to="/">Volver al inicio</Link>}<h1>{soloFormulario ? 'Ficha del artículo' : 'Catálogo de artículos'}</h1>
         {!soloFormulario && <>
-        <p>Consulta las existencias y abre los movimientos de cada artículo para ver sus movimientos.</p>
+        <p>Consulta las existencias y el historial de movimientos de cada artículo.</p>
         <nav aria-label="Opciones de artículos">
-            <Link to="/alpha/articulos/informe">Informe de bodega</Link>
+            <Link className="boton" to="/alpha/articulos/informe">Informe de bodega</Link>
             <BotonExcel ruta={`/api/articulos/excel?${new URLSearchParams(filtros)}`} nombre="existencias.xlsx" disabled={cargando} />
             <button disabled={guardando} onClick={() => navigate('/alpha/articulos/nuevo', { state: { retorno: { filtros, pagina } } })}>Crear artículo</button>
-            {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <Link to="/alpha/categorias">Categorías</Link>}
         </nav>
+        {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p>
+            <Link className="boton" to="/alpha/categorias"><i className="bi bi-tags" aria-hidden="true" /> Crear o editar categorías</Link>
+        </p>}
         </>}
         {errorCategorias && <p role="alert">No se pudieron cargar las categorías: {errorCategorias}. Recarga la página para reintentar.</p>}
         {!errorCategorias && categorias.length === 0 && <p>Debe existir una categoría antes de registrar artículos.</p>}
@@ -138,7 +152,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                         <option value="">Selecciona una unidad</option>
                         {form.unidad_medida && !unidades.some(([codigo]) => codigo === form.unidad_medida)
                             && <option value={form.unidad_medida} disabled>{form.unidad_medida} — selecciona una unidad válida</option>}
-                        {unidades.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre} ({codigo})</option>)}
+                        {unidades.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
                     </select>
                     {errores.unidad_medida && <small>{errores.unidad_medida}</small>}
                 </label>
@@ -188,20 +202,47 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado}
             <button onClick={() => setVersion((valor) => valor + 1)}>Reintentar</button></p>}
         {cargando ? <p role="status">Cargando…</p> : !errorListado && <>
-            <p>{datos.total} artículos encontrados. Disponible = actual − comprometido.</p>
+            <p>{datos.total} artículos encontrados.</p>
             <div className="alpha-tabla"><table>
-                <thead><tr>{['Código', 'Barras', 'Artículo', 'Categoría', 'Unidad', 'Ubicación', 'Bodega o sector', 'Descripción', 'Actual', 'Comprometido', 'Disponible', 'Mínimo', 'Costo PMP (CLP)', 'Último costo de compra (CLP)', 'Precio de lista (CLP)', 'Actualización precio de lista', 'Estado', 'Alerta', 'Acciones'].map((titulo) => <th key={titulo}>{titulo}</th>)}</tr></thead>
-                <tbody>{datos.registros.map((articulo) => <tr key={articulo.id_articulo}>
-                    <td>{articulo.codigo_interno}</td><td>{articulo.codigo_barras || '—'}</td><td>{articulo.nombre}</td>
-                    <td>{articulo.nombre_categoria || 'Sin categoría'}</td><td>{unidades.find(([codigo]) => codigo === articulo.unidad_medida)?.[1] || articulo.unidad_medida}</td><td>{articulo.ubicacion_bodega || '—'}</td>
-                    <td>{articulo.bodega_sector}</td><td>{articulo.descripcion || '—'}</td>
-                    <td>{cantidadVisible(articulo.stock_actual)}</td><td>{cantidadVisible(articulo.stock_comprometido)}</td><td>{cantidadVisible(articulo.stock_disponible)}</td><td>{cantidadVisible(articulo.stock_minimo)}</td>
-                    <td>{pesos(articulo.precio_pmp)}</td><td>{articulo.ultimo_costo_compra == null ? 'Sin compras registradas' : pesos(articulo.ultimo_costo_compra)}</td>
-                    <td>{pesos(articulo.precio_lista)}</td><td>{articulo.fecha_actualizacion_precio ? new Date(articulo.fecha_actualizacion_precio).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</td><td>{articulo.activo ? 'Activo' : 'Inactivo'}</td>
-                    <td>{articulo.stock_critico ? <span className="alpha-critico">Stock en mínimo o inferior</span> : '—'}</td>
-                    <td><button disabled={guardando} onClick={() => editar(articulo)}>Editar</button>
-                        <button type="button" disabled={guardando || !articulo.activo} title={!articulo.activo ? 'Artículo inactivo' : undefined} onClick={() => navigate(`/alpha/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button></td>
-                </tr>)}</tbody>
+                <thead><tr>{['Artículo', 'Categoría', 'Ubicación', 'Disponible', 'Mínimo', 'Acciones'].map((titulo) => <th key={titulo} scope="col">
+                    {titulo}
+                    {titulo === 'Disponible' && <details className="alpha-ayuda-disponible">
+                        <summary aria-label="Qué significa disponible">ⓘ</summary>
+                        <p>Cantidad en bodega que puedes utilizar; excluye lo asignado a técnicos.</p>
+                    </details>}
+                </th>)}</tr></thead>
+                <tbody>{datos.registros.map((articulo) => <Fragment key={articulo.id_articulo}>
+                    <tr>
+                        <td><strong>{articulo.nombre}</strong><p>{articulo.codigo_interno}{!articulo.activo && ' · Inactivo'}</p>
+                            {articulo.stock_critico && <span className="alpha-critico">Stock bajo o en mínimo</span>}</td>
+                        <td>{articulo.nombre_categoria || 'Sin categoría'}</td>
+                        <td>{articulo.bodega_sector || '—'}<p>{articulo.ubicacion_bodega || '—'}</p></td>
+                        <td>{cantidadConUnidad(articulo.stock_disponible, articulo.unidad_medida)}</td>
+                        <td>{cantidadConUnidad(articulo.stock_minimo, articulo.unidad_medida)}</td>
+                        <td><button type="button" disabled={guardando || !articulo.activo} title={!articulo.activo ? 'Artículo inactivo' : undefined} onClick={() => navigate(`/alpha/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button>
+                            <button type="button" disabled={guardando} onClick={() => editar(articulo)}>Editar</button>
+                            <button type="button" aria-expanded={detalleAbierto === articulo.id_articulo} aria-controls={`detalle-articulo-${articulo.id_articulo}`}
+                                onClick={() => setDetalleAbierto(detalleAbierto === articulo.id_articulo ? null : articulo.id_articulo)}>
+                                {detalleAbierto === articulo.id_articulo ? 'Ocultar detalle' : 'Ver detalle'}
+                            </button></td>
+                    </tr>
+                    {detalleAbierto === articulo.id_articulo && <tr id={`detalle-articulo-${articulo.id_articulo}`}>
+                        <td colSpan={6}>
+                            <dl className="alpha-articulo-detalle" aria-label={`Detalle de ${articulo.nombre}`}>
+                                <div><dt>Descripción</dt><dd>{articulo.descripcion || 'Sin descripción'}</dd></div>
+                                <div><dt>Código de barras</dt><dd>{articulo.codigo_barras || '—'}</dd></div>
+                                <div><dt>Unidad de medida</dt><dd>{unidades.find(([codigo]) => codigo === articulo.unidad_medida)?.[1] || articulo.unidad_medida}</dd></div>
+                                <div><dt>Stock actual</dt><dd>{cantidadConUnidad(articulo.stock_actual, articulo.unidad_medida)}</dd></div>
+                                <div><dt>Stock comprometido</dt><dd>{cantidadConUnidad(articulo.stock_comprometido, articulo.unidad_medida)}</dd></div>
+                                <div><dt>Costo PMP (CLP)</dt><dd>{pesos(articulo.precio_pmp)}</dd></div>
+                                <div><dt>Último costo de compra (CLP)</dt><dd>{articulo.ultimo_costo_compra == null ? 'Sin compras registradas' : pesos(articulo.ultimo_costo_compra)}</dd></div>
+                                <div><dt>Precio de lista (CLP)</dt><dd>{pesos(articulo.precio_lista)}</dd></div>
+                                <div><dt>Actualización del precio de lista</dt><dd>{articulo.fecha_actualizacion_precio ? new Date(articulo.fecha_actualizacion_precio).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</dd></div>
+                                <div><dt>Estado</dt><dd>{articulo.activo ? 'Activo' : 'Inactivo'}</dd></div>
+                            </dl>
+                        </td>
+                    </tr>}
+                </Fragment>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>No hay artículos para estos filtros.</p>}
             <nav aria-label="Paginación"><button disabled={pagina <= 1} onClick={() => { setCargando(true); setPagina((valor) => valor - 1); }}>Anterior</button>

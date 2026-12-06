@@ -6,7 +6,7 @@
 import { evitarCambioConRueda, pesos } from '../../utils/importes';
 import '../alpha/alpha.css';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/cliente';
 import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -23,6 +23,14 @@ function subtotalLinea(detalle) {
     if (!/^\d+(?:\.\d{1,3})?$/.test(cantidad) || !/^\d+(?:\.0+)?$/.test(precio)) return 0n;
     const [entero, fraccion = ''] = cantidad.split('.');
     return (BigInt(entero + fraccion.padEnd(3, '0')) * BigInt(precio.split('.')[0]) + 500n) / 1000n;
+}
+
+function TotalesPresupuesto({ subtotal, iva }) {
+    return <section className="alpha-panel-totales"><h2>Totales del presupuesto</h2><dl className="alpha-totales">
+        <div><dt>Subtotal neto</dt><dd>{pesos(subtotal)} CLP</dd></div>
+        <div><dt>IVA (19 %)</dt><dd>{pesos(iva)} CLP</dd></div>
+        <div className="presupuesto-total"><dt>Total</dt><dd>{pesos(subtotal + iva)} CLP</dd></div>
+    </dl></section>;
 }
 
 function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
@@ -50,7 +58,7 @@ function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
         } catch (err) { setErrorNueva(err.message); }
         finally { envioEnCurso.current = false; setCreando(false); alCreando(false); }
     }
-    return <fieldset className="alpha-ejecutivos"><legend>Agregar tareas</legend>
+    return <fieldset className="alpha-campos alpha-presupuesto-catalogo"><legend>Agregar tareas</legend>
         <label>Buscar tarea <input type="search" maxLength={150} value={q} onChange={e => buscar(e.target.value)} /></label>
         <button type="button" aria-expanded={nueva} aria-controls="nueva-tarea-presupuesto" disabled={nueva} onClick={() => setNueva(true)}>Nueva tarea</button>
         {nueva && <fieldset id="nueva-tarea-presupuesto" className="alpha-ejecutivos" disabled={creando}
@@ -103,13 +111,13 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
 
     async function guardar(e) {
         e.preventDefault();
-        if (creandoTarea) return;
+        if (creandoTarea || guardando || (registro && !modificado)) return;
         setGuardando(true); setError(null);
         try {
             const r = await api(`/api/presupuestos${registro ? `/${registro.id_presupuesto}` : ''}`, {
                 method: registro ? 'PUT' : 'POST', body: { id_cliente: cliente, id_categoria_servicio: categoria, detalles: detalles.map(({ id_tarea, descripcion, cantidad, precio_neto_unitario }) => ({ id_tarea, descripcion, cantidad, precio_neto_unitario })) },
             });
-            navigate(registro ? '/beta/presupuestos' : `/beta/presupuestos/${r.id_presupuesto}`, { replace: true });
+            navigate(registro ? '/beta/presupuestos' : `/beta/presupuestos/${r.id_presupuesto}`, { replace: true, state: { mensaje: 'Presupuesto guardado correctamente.' } });
         } catch (err) { setError(err); }
         finally { setGuardando(false); }
     }
@@ -124,46 +132,61 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         finally { setGuardando(false); }
     }
 
-    if (usuario.rol === ROLES.SUPERVISOR) return <>
-        <p>Cliente: {registro?.razon_social} · Categoría: {registro?.nombre_servicio} · Estado: {registro?.estado}</p>
-        <div className="alpha-tabla"><table><thead><tr><th>Tarea</th><th>Cantidad</th><th>Precio neto (CLP)</th></tr></thead>
-            <tbody>{detalles.map(d => <tr key={d.id_tarea}><td>{d.descripcion}</td><td>{d.cantidad}</td><td>{pesos(d.precio_neto_unitario)}</td></tr>)}</tbody></table></div>
-        <p>Total: {pesos(subtotal + iva)} CLP</p>
-        {registro?.estado === 'Aprobado' && <p>{registro.id_obra
-            ? <Link to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
-            : <Link to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
+    if (!editable) return <>
+        <dl className="presupuesto-datos">
+            <div><dt>Cliente</dt><dd>{registro?.razon_social || '—'}</dd></div>
+            <div><dt>Servicio</dt><dd>{registro?.nombre_servicio || '—'}</dd></div>
+            <div><dt>Estado</dt><dd>{registro?.estado}</dd></div>
+            <div><dt>Origen</dt><dd>{registro?.origen || '—'}</dd></div>
+            <div><dt>Fecha de emisión</dt><dd>{registro?.fecha_emision ? new Date(registro.fecha_emision).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</dd></div>
+        </dl>
+        <h2>Tareas contratadas</h2>
+        <div className="alpha-tabla"><table><thead><tr><th>Tarea</th><th>Cantidad</th><th>Precio neto unitario (CLP)</th><th>Subtotal neto (CLP)</th></tr></thead>
+            <tbody>{detalles.map(d => <tr key={d.id_tarea}><td>{d.descripcion}</td><td>{Number(d.cantidad)}</td><td>{pesos(d.precio_neto_unitario)}</td><td>{pesos(subtotalLinea(d))}</td></tr>)}</tbody></table></div>
+        <TotalesPresupuesto subtotal={subtotal} iva={iva} />
+        {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
+            ? <Link className="boton-principal" to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
+            : <Link className="boton-principal" to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
     </>;
     return <>
-        {registro && <p>Estado: {registro.estado} · Origen: {registro.origen} · Fecha de emisión: {new Date(registro.fecha_emision).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
-        <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || creandoTarea || !editable}>
-            <SelectorPaginado etiqueta="Cliente" ruta="/api/presupuestos/clientes" valor={cliente} seleccionado={registro?.razon_social || nombreClienteInicial}
+        {registro && <dl className="presupuesto-datos">
+            <div><dt>Estado</dt><dd>{registro.estado}</dd></div><div><dt>Origen</dt><dd>{registro.origen}</dd></div>
+            <div><dt>Fecha de emisión</dt><dd>{new Date(registro.fecha_emision).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>
+        </dl>}
+        <form onSubmit={guardar}><fieldset className="alpha-presupuesto-formulario" disabled={guardando || creandoTarea || !editable}>
+            <fieldset className="alpha-campos"><legend>Cliente y servicio</legend>
+            <SelectorPaginado compacto etiqueta="Cliente" ruta="/api/presupuestos/clientes" valor={cliente} seleccionado={registro?.razon_social || nombreClienteInicial}
                 alCambiar={setCliente} campoId="id_cliente" nombre={c => `${c.razon_social} — ${c.rut_cliente}`} />
-                <SelectorPaginado etiqueta="Categoría de servicio" ruta="/api/categorias-servicio" valor={categoria} seleccionado={registro?.nombre_servicio}
+                <SelectorPaginado compacto etiqueta="Categoría de servicio" ruta="/api/categorias-servicio" valor={categoria} seleccionado={registro?.nombre_servicio}
                     alCambiar={cambiarCategoria} campoId="id_categoria_servicio" nombre={c => c.nombre_servicio} />
+            </fieldset>
                 {editable && categoria && <TareasDisponibles key={categoria} categoria={categoria} detalles={detalles} alCreando={setCreandoTarea} agregar={t => setDetalles(actuales => actuales.some(d => String(d.id_tarea) === String(t.id_tarea)) ? actuales : [...actuales, { id_tarea: t.id_tarea, descripcion: t.nombre_tarea, cantidad: '1', precio_neto_unitario: String(Number(t.precio_neto)) }])} />}
-                <h2>Tareas del presupuesto</h2>
+            <div className="alpha-campos">
+                <h2 className="alpha-ejecutivos">Tareas del presupuesto</h2>
                 {!detalles.length && <p>Agrega al menos una tarea.</p>}
                 {detalles.map((d, i) => <fieldset className="alpha-ejecutivos" key={d.id_tarea}><legend>Tarea {i + 1}</legend><div className="alpha-campos">
                     <label>Descripción * <input required maxLength={255} value={d.descripcion} onChange={e => cambiarDetalle(i, 'descripcion', e.target.value)} /></label>
                     <label>Cantidad * <input required type="number" min="1" max="100" step="1" inputMode="numeric" value={Number.isInteger(Number(d.cantidad)) ? String(Number(d.cantidad)) : d.cantidad} onChange={e => cambiarDetalle(i, 'cantidad', e.target.value)} /></label>
                     <label>Precio neto unitario (CLP) * <input required type="number" min="0" max="999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={d.precio_neto_unitario} onChange={e => cambiarDetalle(i, 'precio_neto_unitario', e.target.value)} /></label>
-                    <p>Subtotal neto: ${pesos(subtotalLinea(d))}</p>
+                    <dl className="alpha-presupuesto-subtotal alpha-ejecutivos"><div><dt>Subtotal neto</dt><dd>{pesos(subtotalLinea(d))} CLP</dd></div></dl>
                     {editable && <button type="button" onClick={() => setDetalles(actuales => actuales.filter((_, indice) => indice !== i))}>Quitar tarea</button>}
                 </div></fieldset>)}
-                <dl><dt>Subtotal neto</dt><dd>${pesos(subtotal)}</dd><dt>IVA (19 %)</dt><dd>${pesos(iva)}</dd><dt>Total</dt><dd>${pesos(subtotal + iva)}</dd></dl>
-            {editable && <button type="submit" disabled={!detalles.length}>{guardando ? 'Guardando…' : 'Guardar presupuesto'}</button>}
+                <TotalesPresupuesto subtotal={subtotal} iva={iva} />
+            {editable && <button type="submit" disabled={!detalles.length || Boolean(registro && !modificado)}>{guardando ? 'Guardando…' : registro ? modificado ? 'Guardar cambios' : 'Sin cambios pendientes' : 'Guardar presupuesto'}</button>}
+            </div>
         </fieldset></form>
         {modificado && <p>Guarda los cambios antes de aprobar o rechazar.</p>}
-        {editable && registro?.estado === 'Pendiente' && <p>Decidir sobre el presupuesto guardado: <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></p>}
+        {editable && registro?.estado === 'Pendiente' && <section className="presupuesto-decision"><h2>Decisión del presupuesto</h2><p>La decisión se aplica a la versión guardada y cierra su edición.</p><button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></section>}
         {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
-            ? <Link to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
-            : <Link to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
+            ? <Link className="boton" to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
+            : <Link className="boton" to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
         {error && <div role="alert"><p>{error.message}</p>{Object.entries(error.errores || {}).map(([campo, mensaje]) => <p key={campo}>{mensaje}</p>)}</div>}
     </>;
 }
 
 export default function EditorPresupuesto() {
     const { id } = useParams();
+    const ubicacion = useLocation();
     const [parametros] = useSearchParams();
     // El cliente del listado solo preselecciona presupuestos nuevos; nunca reemplaza el de uno existente.
     const entrada = parametros.get('id_cliente') || '';
@@ -173,8 +196,10 @@ export default function EditorPresupuesto() {
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/presupuestos/${id}` : null);
     if (cargando) return <p role="status">Cargando presupuesto…</p>;
     if (error) return <ErrorCarga error={error} noEncontrado="Presupuesto no encontrado" volver="/beta/presupuestos" reintentar={recargar} />;
-    return <section className="alpha"><h1>{id ? `Presupuesto #${id}` : 'Nuevo presupuesto'}</h1>
-        <p><Link to={`/beta/presupuestos${filtro}`}>Volver a presupuestos</Link></p>
+    return <section className="alpha alpha-presupuesto">
+        <p><Link className="boton" to={`/beta/presupuestos${filtro}`}>Volver a presupuestos</Link></p>
+        <header className="encabezado-pagina"><h1>{id ? `Presupuesto #${id}` : 'Nuevo presupuesto'}</h1></header>
+        {ubicacion.state?.mensaje && <p role="status">{ubicacion.state.mensaje}</p>}
         {(!id || datos) && <Formulario key={id || `nuevo-${clienteInicial}`} registro={datos} clienteInicial={clienteInicial} nombreClienteInicial={nombreClienteInicial} />}
     </section>;
 }

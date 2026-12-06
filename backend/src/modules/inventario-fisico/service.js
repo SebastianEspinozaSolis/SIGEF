@@ -2,6 +2,7 @@ const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
 const { idPositivo, filtrosListado, comprobarErrores } = require('../../utils/catalogos');
+const { totalAjustadoConteoSql } = require('../movimientos/service');
 
 // Los resúmenes se calculan desde los detalles, sin mantener columnas duplicadas.
 function resumen(alias) {
@@ -49,7 +50,15 @@ async function obtener(idInventario) {
                AND a.accion = 'FINALIZAR_INVENTARIO') AS fecha_finalizacion,
             COALESCE((
             SELECT json_agg(fila ORDER BY fila.id_articulo) FROM (
-                SELECT d.*, (d.stock_fisico - d.stock_sistema)::numeric(12,3) AS diferencia, a.codigo_interno, a.nombre, a.unidad_medida
+                SELECT d.*, (d.stock_fisico - d.stock_sistema)::numeric(12,3) AS diferencia, a.codigo_interno, a.nombre, a.unidad_medida,
+                    ${totalAjustadoConteoSql}::numeric(12,3) AS total_ajustado,
+                    (d.stock_fisico-d.stock_sistema-${totalAjustadoConteoSql})::numeric(12,3) AS diferencia_pendiente,
+                    (d.id_inventario=(SELECT reciente.id_inventario FROM detalle_inventario_fisico rd
+                        JOIN inventario_fisico reciente USING(id_inventario)
+                        WHERE rd.id_articulo=d.id_articulo AND reciente.estado='Finalizado'
+                        ORDER BY COALESCE((SELECT MAX(ra.fecha_hora) FROM registro_auditoria ra
+                            WHERE ra.tabla_afectada='inventario_fisico' AND ra.id_registro_afectado=reciente.id_inventario
+                            AND ra.accion='FINALIZAR_INVENTARIO'),reciente.fecha_conteo) DESC,reciente.id_inventario DESC LIMIT 1)) AS es_ultimo_conteo
                 FROM detalle_inventario_fisico d JOIN articulo a ON a.id_articulo = d.id_articulo
                 WHERE d.id_inventario = i.id_inventario
             ) fila

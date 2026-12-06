@@ -18,6 +18,11 @@ router.get('/:idArticulo/referencias', async (req, res) => {
     res.json(referencias);
 });
 
+// GET /api/movimientos/:idArticulo/conteo/:idInventario: referencia vigente para ajuste.
+router.get('/:idArticulo/conteo/:idInventario', async (req, res) => {
+    res.json(await servicio.referenciaConteo(req.params.idArticulo,req.params.idInventario));
+});
+
 // POST /api/movimientos/:idArticulo
 router.post('/:idArticulo', async (req, res) => {
     const movimiento = await servicio.registrar(req.params.idArticulo, req.body || {}, req.user.id_usuario);

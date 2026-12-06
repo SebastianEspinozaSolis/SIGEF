@@ -14,18 +14,28 @@ const limite = 20;
 
 const etiquetas={id:'ID',rut:'RUT',iva:'IVA',pmp:'PMP',password:'contraseña',nc:'nota de crédito',
     razon_social:'Razón social',stock_actual:'Stock actual',stock_comprometido:'Stock comprometido',stock_minimo:'Stock mínimo',
-    id_usuario:'ID del usuario',id_rol:'ID del rol',id_obra:'ID de la obra',id_articulo:'ID del artículo',
+    id_usuario:'Usuario (número)',id_rol:'Rol (número)',id_obra:'Obra (número)',id_articulo:'Artículo (número)',
     id_operacion_offline:'Identificador de sincronización',id_operacion:'Identificador de operación',
     precio_pmp:'Costo PMP',precio_lista:'Precio de lista',fecha_emision:'Fecha de emisión',descripcion:'Descripción',
     justificacion:'Justificación',observacion:'Observación',telefono:'Teléfono',email:'Correo',
-    datos_personales_retirados:'Datos personales retirados'};
+    datos_personales_retirados:'Datos personales retirados',respuesta:'Resultado del envío',tipo:'Tipo de registro',
+    id_registro:'Registro creado (número)',id_presupuesto:'Presupuesto (número)',id_recepcion:'Entrega (número)',
+    id_detalle_presupuesto:'Tarea presupuestada (número)',numero_unidad:'Unidad de la tarea',
+    revision_pendiente:'Pendiente de revisión en oficina',repetida:'Envío ya recibido anteriormente',
+    fecha_servicio:'Fecha del servicio',horas_trabajadas:'Horas trabajadas',sin_materiales:'Obra sin materiales',
+    conteo_referencia:'Conteo que respalda el ajuste',id_inventario:'Conteo (número)',id_detalle_inventario:'Detalle del conteo (número)',stock_sistema:'Sistema al contar',stock_fisico:'Cantidad contada',stock_disponible:'Disponible en bodega'};
 const apartados={usuario:'Usuarios',cliente:'Clientes',proveedor:'Proveedores',articulo:'Artículos',
     obra:'Obras',presupuesto:'Presupuestos',movimiento_cardex:'Cardex',hoja_de_servicio:'Hojas de servicio',
     documento_tributario:'Documentos',pago_documento:'Pagos',recepcion_material:'Entregas a técnicos',
     inventario_fisico:'Inventario físico',detalle_inventario_fisico:'Conteos de inventario',
     tarea_servicio:'Tareas de servicio',categoria_servicio:'Categorías de servicio',categoria_articulo:'Categorías de artículos'};
 const acciones={GAMMA_SINCRONIZAR:'Sincronizar desde terreno',FACTURAR_CLIENTE:'Emitir factura de cliente',
-    NC_CLIENTE:'Emitir nota de crédito de cliente',CAMBIAR_PASSWORD:'Cambiar contraseña',ANONIMIZAR_USUARIO:'Anonimizar usuario'};
+    NC_CLIENTE:'Emitir nota de crédito de cliente',CAMBIAR_PASSWORD:'Cambiar contraseña',ANONIMIZAR_USUARIO:'Anonimizar usuario',
+    ENVIAR_REVISION:'Enviar trabajo a revisión',ESTADO_OBRA:'Cambiar estado de la obra'};
+// Estos datos siguen disponibles en los originales, fuera de la lectura cotidiana.
+function campoTecnico(campo) {
+    return campo.ruta.some(clave => ['solicitud_digest','id_operacion_offline','id_operacion','operacion_base'].includes(clave));
+}
 function legible(texto='') {
     if(etiquetas[texto])return etiquetas[texto];
     const frase=String(texto).split('_').map(p=>etiquetas[p.toLowerCase()] || p.toLowerCase()).join(' ');
@@ -44,11 +54,13 @@ function valorLegible(campo) {
     if(valor==null || valor==='')return 'Sin valor';
     if(typeof valor==='boolean')return valor?'Sí':'No';
     if(typeof valor==='object')return Array.isArray(valor)?'Sin elementos':'Sin campos';
+    if(campo.ruta?.at(-1)==='tipo') return ({HOJA:'Hoja de servicio',CIERRE:'Entrega del trabajo',FIRMA_RECEPCION:'Confirmación de recepción',PRESUPUESTO:'Presupuesto'})[valor] || String(valor);
     return String(valor);
 }
 function Cambios({registro:r}) {
     const antes=campos(r.valores_anteriores),despues=campos(r.valores_nuevos);
-    const cambios=[...new Set([...antes.keys(),...despues.keys()])].filter(k=>JSON.stringify(antes.get(k)?.valor)!==JSON.stringify(despues.get(k)?.valor));
+    const diferencias=[...new Set([...antes.keys(),...despues.keys()])].filter(k=>JSON.stringify(antes.get(k)?.valor)!==JSON.stringify(despues.get(k)?.valor));
+    const cambios=diferencias.filter(k=>!campoTecnico(despues.get(k)||antes.get(k)));
     return <div className="auditoria-cambios" id={`cambios-auditoria-${r.id_auditoria}`}>
         <h3>Cambios del registro #{r.id_registro_afectado}</h3>
         {cambios.length ? <>
@@ -60,7 +72,7 @@ function Cambios({registro:r}) {
                     <div><dt>Después</dt><dd>{valorLegible(despues.get(k))}</dd></div>
                 </dl>
             </section>)}</div>
-        </> : <p>{!antes.size && !despues.size?'No se registraron valores para esta acción; se conserva su responsable y fecha.':'No hay diferencias entre los valores guardados.'}</p>}
+        </> : <p>{!antes.size && !despues.size?'No se registraron valores para esta acción; se conserva su responsable y fecha.':diferencias.length?'Solo se registraron cambios técnicos. Puedes consultarlos en el detalle inferior.':'No hay diferencias entre los valores guardados.'}</p>}
         <details className="auditoria-tecnico"><summary>Información técnica y datos originales</summary>
             <p>Auditoría #{r.id_auditoria} · Usuario #{r.id_usuario} · <code>{r.accion}</code> · <code>{r.tabla_afectada}</code> #{r.id_registro_afectado}</p>
             <h4>Antes, datos originales</h4><pre>{JSON.stringify(r.valores_anteriores??null,null,2)}</pre>

@@ -638,6 +638,7 @@ CREATE TABLE movimiento_cardex (
   id_movimiento_revertido  INT REFERENCES movimiento_cardex(id_movimiento),
   id_movimiento_origen     INT REFERENCES movimiento_cardex(id_movimiento), -- Asignación consumida o ingreso devuelto.
   id_detalle_documento     INT REFERENCES detalle_documento(id_detalle_documento),
+  id_detalle_inventario    INT, -- FK declarada después de crear el detalle del conteo.
   tipo_movimiento          VARCHAR(30) NOT NULL
                            CHECK (tipo_movimiento IN (
                              'INGRESO', 'EGRESO', 'MERMA', 'DEVOLUCION_PROVEEDOR',
@@ -652,6 +653,10 @@ CREATE TABLE movimiento_cardex (
   CONSTRAINT chk_datos_egreso CHECK (
     tipo_movimiento <> 'EGRESO'
     OR (id_obra IS NOT NULL AND precio_lista_vigente IS NOT NULL)
+  ),
+  CONSTRAINT chk_ajuste_conteo CHECK (
+    (tipo_movimiento = 'AJUSTE' AND id_detalle_inventario IS NOT NULL)
+    OR (tipo_movimiento <> 'AJUSTE' AND id_detalle_inventario IS NULL)
   ),
   CONSTRAINT chk_recepcion_material CHECK (
     (tipo_movimiento = 'USO_INTERNO' AND id_recepcion IS NOT NULL)
@@ -682,7 +687,7 @@ COMMENT ON COLUMN movimiento_cardex.id_usuario IS
 COMMENT ON COLUMN movimiento_cardex.id_recepcion IS
   'Recepción del técnico: CHECK la exige en USO_INTERNO, la permite en EGRESO y exige NULL en otros tipos. Bodega la crea al técnico de la obra en egresos directos; los consumos Gamma no crean otra.';
 COMMENT ON COLUMN movimiento_cardex.id_obra IS
-  'Obra asociada: admite NULL; obligatoria para EGRESO mediante CHECK y opcional para MERMA. Las reversas conservan la original.';
+  'Obra asociada: obligatoria para EGRESO mediante CHECK. Las nuevas mermas son de bodega, sin obra; se conserva la asociación histórica y las reversas conservan la original.';
 COMMENT ON COLUMN movimiento_cardex.id_movimiento_revertido IS
   'FK autorreferencial al movimiento corregido por REVERSA; admite correcciones parciales sin exceder su saldo, nunca otra reversa.';
 COMMENT ON COLUMN movimiento_cardex.id_movimiento_origen IS
@@ -742,6 +747,15 @@ COMMENT ON COLUMN detalle_inventario_fisico.stock_sistema IS
   'Disponible en bodega al primer conteo: stock_actual - stock_comprometido; se conserva al corregir.';
 COMMENT ON COLUMN detalle_inventario_fisico.stock_fisico IS
   'Cantidad contada en bodega, sin asignaciones a técnicos; admite cero y exige enteros para UN.';
+
+-- El ajuste conserva su respaldo; no se elimina un conteo usado por Cardex.
+ALTER TABLE movimiento_cardex ADD CONSTRAINT fk_cardex_detalle_inventario
+  FOREIGN KEY (id_detalle_inventario)
+  REFERENCES detalle_inventario_fisico(id_detalle_inventario) ON DELETE RESTRICT;
+CREATE INDEX idx_cardex_detalle_inventario ON movimiento_cardex(id_detalle_inventario)
+  WHERE id_detalle_inventario IS NOT NULL;
+COMMENT ON COLUMN movimiento_cardex.id_detalle_inventario IS
+  'Detalle del artículo contado que respalda el ajuste. Sin UNIQUE: admite varios ajustes justificados; los demás movimientos no lo utilizan.';
 
 -- ---------- GAMMA ----------
 CREATE TABLE item_checklist (
@@ -877,7 +891,7 @@ COMMENT ON MATERIALIZED VIEW mv_resumen_movimientos IS
 -- Incluye facturas de proveedores y facturas/NC de clientes; las boletas no generan deuda aqui.
 CREATE MATERIALIZED VIEW IF NOT EXISTS mv_resumen_documentos AS
 WITH base AS (
-    SELECT d.id_documento,d.id_proveedor,d.id_obra,p.id_cliente,d.folio,d.tipo_documento,
+    SELECT d.id_documento,d.id_proveedor,d.id_obra,o.nombre_obra,p.id_cliente,d.folio,d.tipo_documento,
         d.fecha_emision,d.fecha_vencimiento,COALESCE(pr.razon_social,c.razon_social) AS razon_social,
         CASE WHEN d.tipo_documento='nota_credito'
             THEN ROUND(d.monto_neto_correccion,0)+ROUND(ROUND(d.monto_neto_correccion,0)*d.tasa_iva/100,0)

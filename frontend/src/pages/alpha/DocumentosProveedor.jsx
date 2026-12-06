@@ -4,7 +4,7 @@
  */
 
 import { pesos } from '../../utils/importes';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
@@ -14,6 +14,7 @@ import { tiposDocumento } from './configuracionFichas';
 export default function DocumentosProveedor() {
     const { proveedor } = useParams();
     const [pagina, setPagina] = useState(1);
+    const [detalleAbierto, setDetalleAbierto] = useState(null);
     // La ficha no se vuelve a descargar al cambiar la página de documentos.
     const ficha = useRegistro(`/api/proveedores/${proveedor}`);
     const listado = useRegistro(`/api/documentos-proveedor/${proveedor}?pagina=${pagina}`);
@@ -21,23 +22,33 @@ export default function DocumentosProveedor() {
     const error = ficha.error || listado.error;
     function reintentar() { ficha.recargar(); listado.recargar(); }
     return <section className="alpha">
-        <Link to="/alpha/proveedores">Volver a proveedores</Link><h1>Documentos del proveedor</h1>
-        {cargando ? <p role="status">Cargando…</p> : error ? <ErrorCarga error={error} noEncontrado="Proveedor no encontrado."
+        <Link className="boton" to="/alpha/proveedores">Volver a proveedores</Link>
+        <header className="encabezado-pagina"><h1>Documentos del proveedor</h1>
+            {!cargando && !error && <Link className="boton-principal" to={`/alpha/proveedores/${proveedor}/documentos/nuevo`}><i className="bi bi-plus-lg" aria-hidden="true" /> Nuevo documento</Link>}
+        </header>
+        {cargando ? <p role="status">Cargando…</p> : error ? <ErrorCarga mostrarVolver={false} error={error} noEncontrado="Proveedor no encontrado."
             volver="/alpha/proveedores" etiqueta="Volver a proveedores" reintentar={reintentar} /> : <>
-            <Link to={`/alpha/proveedores/${proveedor}/documentos/nuevo`}>Crear documento</Link>
-            <h2>{ficha.datos.razon_social} — {ficha.datos.rut_proveedor}</h2>
-            <table><thead><tr><th>Fecha de registro</th><th>Tipo</th><th>Número</th><th>Total</th><th>Pagado</th><th>Notas de crédito</th><th>Saldo pendiente</th><th>Estado de pago</th><th>Acciones</th></tr></thead>
-                <tbody>{listado.datos.registros.map((d) => <tr key={d.id_documento}>
-                    <td>{new Date(d.fecha_ingreso).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</td><td>{tiposDocumento.find(([valor]) => valor === d.tipo_documento)?.[1] || d.tipo_documento}</td>
-                    <td>{d.folio}{d.es_factura_guias && <small> · Factura de guías</small>}</td><td>{pesos(d.total)}</td>
-                    <td>{d.tipo_documento === 'guia_despacho' ? '—' : d.saldo_pendiente === null ? '—' : pesos(d.total_pagado)}</td><td>{Number(d.total_notas_credito) > 0 ? pesos(d.total_notas_credito) : '—'}</td><td>{d.tipo_documento === 'guia_despacho' ? '—' : pesos(d.saldo_pendiente)}</td><td>{d.tipo_documento === 'boleta' ? 'Pagada (pago incluido)' : d.tipo_documento === 'guia_despacho' ? 'Sin deuda' : d.estado_pago}</td>
-                    <td><Link to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/comprobante`}>Ver comprobante</Link>{' · '}
-                        {d.tipo_documento !== 'nota_credito' && Number(d.total_pagado) === 0 && <Link to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/editar`}>Editar documento</Link>}
-                        {d.tipo_documento === 'factura' && <> · <Link to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/pagos`}>Pagos</Link></>}</td>
-                </tr>)}</tbody></table>
+            <div className="alpha-cardex-articulo"><div><p>RUT {ficha.datos.rut_proveedor}</p><h2>{ficha.datos.razon_social}</h2></div></div>
+            <p>{listado.datos.total} documentos registrados.</p>
+            <div className="alpha-tabla"><table><thead><tr><th>Documento</th><th>Registrado</th><th>Total (CLP)</th><th>Saldo pendiente (CLP)</th><th>Estado de pago</th><th>Acciones</th></tr></thead>
+                <tbody>{listado.datos.registros.map((d) => <Fragment key={d.id_documento}><tr>
+                    <td><strong>{tiposDocumento.find(([valor]) => valor === d.tipo_documento)?.[1] || d.tipo_documento} · {d.folio}</strong>{d.es_factura_guias && <p>Factura de guías</p>}</td>
+                    <td>{new Date(d.fecha_ingreso).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}</td>
+                    <td>{pesos(d.total)}</td><td>{d.tipo_documento === 'guia_despacho' || d.saldo_pendiente == null ? '—' : pesos(d.saldo_pendiente)}</td>
+                    <td>{d.tipo_documento === 'boleta' ? 'Pagada (pago incluido)' : d.tipo_documento === 'guia_despacho' ? 'Sin deuda' : d.estado_pago}</td>
+                    <td><div className="alpha-acciones-ficha"><Link className="boton" to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/comprobante`}>Ver comprobante</Link>
+                        {d.tipo_documento !== 'nota_credito' && Number(d.total_pagado) === 0 && <Link className="boton" to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/editar`}>Editar</Link>}
+                        {d.tipo_documento === 'factura' && <Link className="boton" to={`/alpha/proveedores/${proveedor}/documentos/${d.id_documento}/pagos`}>Pagos</Link>}
+                        <div className="alpha-acciones-detalle"><button type="button" aria-expanded={detalleAbierto === d.id_documento} aria-controls={`detalle-documento-${d.id_documento}`} onClick={() => setDetalleAbierto(detalleAbierto === d.id_documento ? null : d.id_documento)}>{detalleAbierto === d.id_documento ? 'Ocultar detalle' : 'Ver detalle'}</button></div>
+                    </div></td>
+                </tr>{detalleAbierto === d.id_documento && <tr id={`detalle-documento-${d.id_documento}`}><td colSpan={6}><dl className="alpha-articulo-detalle">
+                    <div><dt>Fecha y hora de registro</dt><dd>{new Date(d.fecha_ingreso).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>
+                    <div><dt>Pagado (CLP)</dt><dd>{d.tipo_documento === 'guia_despacho' || d.saldo_pendiente == null ? 'No aplica' : pesos(d.total_pagado)}</dd></div>
+                    <div><dt>Notas de crédito aplicadas (CLP)</dt><dd>{pesos(d.total_notas_credito || 0)}</dd></div>
+                </dl></td></tr>}</Fragment>)}</tbody></table></div>
             {!listado.datos.registros.length && <p>No hay documentos registrados.</p>}
-            <nav aria-label="Páginas de documentos"><button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * listado.datos.limite >= listado.datos.total} onClick={() => setPagina((p) => p + 1)}>Siguiente</button></nav>
+            <nav aria-label="Páginas de documentos"><button disabled={pagina <= 1} onClick={() => { setDetalleAbierto(null); setPagina((p) => p - 1); }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * listado.datos.limite >= listado.datos.total} onClick={() => { setDetalleAbierto(null); setPagina((p) => p + 1); }}>Siguiente</button></nav>
         </>}
     </section>;
 }

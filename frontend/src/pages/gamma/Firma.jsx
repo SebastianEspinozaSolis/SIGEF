@@ -126,7 +126,7 @@ export default function Firma({ value = '', onChange, onEstadoChange, label = 'F
     }
     return <div className="gamma-firma">
         <span id={id}>{label}</span>
-        <p id={`${id}-ayuda`}>Dibuja con el dedo, lápiz o ratón. Puedes limpiar y volver a firmar.</p>
+        <p className="gamma-ayuda" id={`${id}-ayuda`}>Firma dentro del recuadro.</p>
         <canvas ref={canvas} width="600" height="200" role="img" aria-labelledby={id} aria-describedby={`${id}-ayuda`} />
         <button type="button" disabled={disabled || (!value && !estado.error)} onClick={limpiar}>Limpiar firma</button>
         <span className="gamma-ayuda" role="status">{estado.procesando ? 'Guardando firma…' : value ? 'Firma capturada.' : 'Sin firma.'}</span>

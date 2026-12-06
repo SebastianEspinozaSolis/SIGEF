@@ -5,6 +5,38 @@
  */
 
 .alpha { width: 100%; }
+/* Comentarios generales del documento, con el mismo formato para clientes y proveedores. */
+.alpha-nota-documento { margin: 1.25rem 0; padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.erp-contenido .alpha-nota-documento h2, .erp-contenido .alpha-nota-documento h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .6rem; font-size: .95rem; color: var(--sigef-secundario); }
+.alpha-tabla .alpha-nota-documento { min-width: 0; max-width: 100%; }
+.alpha-tabla .alpha-nota-documento p { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
+.erp-contenido .alpha-nota-documento p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+/* Entregas: estado visible y separación entre materiales y comprobante de recepción. */
+.alpha-entrega-estado { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem; border-radius: .4rem; background: var(--sigef-primario-suave); color: var(--sigef-primario-oscuro); font-size: .85rem; font-weight: 600; }
+.alpha-entrega-confirmada { background: #e7f5ec; color: #22623d; }
+.alpha-entrega-fecha { font-size: .85rem; color: var(--sigef-secundario); }
+.alpha-entrega-datos dt { color: var(--sigef-secundario); font-size: .85rem; margin-bottom: .4rem; }
+.alpha-entrega-datos dd { margin: 0; font-weight: 600; }
+.alpha-entrega-bloque { margin-top: 1.5rem; }
+.alpha-entrega-bloque > h2 { margin-top: 0; }
+/* Identificación compacta del material, sin dar el mismo peso al código y al nombre. */
+.alpha-recepcion-material { display: flex; flex-direction: column; gap: .3rem; min-width: 180px; max-width: 360px; }
+.alpha-recepcion-nombre { font-weight: 600; line-height: 1.4; }
+.alpha-recepcion-referencia { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; color: var(--sigef-secundario); font-size: .8rem; line-height: 1.4; }
+.alpha-recepcion-referencia > span + span { border-left: 1px solid var(--sigef-borde-fuerte); padding-left: .65rem; }
+.alpha-presupuesto-formulario { border: 0; margin: 0; padding: 0; min-width: 0; }
+.alpha-presupuesto-formulario > .alpha-presupuesto-catalogo { display: block; }
+.alpha-presupuesto-catalogo > legend { float: none; width: auto; }
+.alpha-presupuesto-subtotal { margin: .75rem 0; padding: .75rem 1rem; border-top: 1px solid var(--sigef-borde); background: var(--sigef-primario-suave); border-radius: var(--sigef-radio); }
+.alpha-presupuesto-subtotal > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
+.alpha-presupuesto-subtotal dt { font-weight: 500; }
+.alpha-presupuesto-subtotal dd { margin: 0 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.alpha-crear-usuario { max-width: 960px; }
+.alpha-usuario-formulario { border: 0; padding: 0; margin: 0; min-width: 0; }
+.alpha-crear-usuario .alpha-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+.alpha-crear-usuario .alpha-campos > label:first-of-type { grid-column: 1 / -1; }
+.alpha-usuario-ayuda { color: var(--sigef-secundario); font-size: .9rem; font-weight: 400; }
+@media (max-width: 600px) { .alpha-crear-usuario .alpha-campos { grid-template-columns: minmax(0, 1fr); } }
 .alpha label { display: flex; flex-direction: column; gap: .35rem; }
 .alpha small, .alpha .alpha-error { color: var(--sigef-error); }
 .alpha nav { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; margin: .75rem 0; }
@@ -40,7 +72,18 @@
 .alpha-tabla { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .alpha-tabla table { min-width: 640px; }
 
+/* Los datos secundarios del artículo se consultan sin ensanchar el catálogo. */
+.alpha-articulo-detalle, .alpha-movimiento-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem 1.5rem; margin: .5rem 0; }
+.alpha-articulo-detalle > div, .alpha-movimiento-detalle > div { min-width: 0; overflow-wrap: anywhere; }
+.alpha-articulo-detalle dd, .alpha-movimiento-detalle dd { margin: .25rem 0 0; }
+
+.erp-contenido .alpha-ayuda-disponible { display: block; width: 10rem; margin: .25rem 0 0; padding: 0; border: 0; background: transparent; }
+.alpha-ayuda-disponible summary { list-style: none; padding: .25rem; text-transform: none; }
+.alpha-ayuda-disponible summary::-webkit-details-marker { display: none; }
+.erp-contenido .alpha-ayuda-disponible p { width: 100%; max-width: 10rem; margin: .5rem 0 0; white-space: normal; overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; font-weight: 400; }
+
 .alpha-critico { color: var(--sigef-error); font-weight: 700; }
+.alpha-conteo-pendiente { margin: .4rem 0 0; color: var(--sigef-secundario); font-size: .9rem; }
 
 /* Alertas del inicio */
 .alpha-alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
@@ -65,6 +108,10 @@
 .alpha-alerta li p { margin: .2rem 0 0; font-size: .88rem; color: var(--sigef-secundario); }
 /* Alerta sin pendientes: compacta y al final, para que destaquen las que requieren atención */
 .alpha-alerta-vacia { order: 1; padding-block: .9rem; box-shadow: none; }
+/* Mantiene juntas las alertas de cada tema, incluso cuando no tienen pendientes. */
+.alpha-alertas-parejas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.alpha-alertas-parejas .alpha-alerta-vacia { order: 0; }
+@media (max-width: 700px) { .alpha-alertas-parejas { grid-template-columns: minmax(0, 1fr); } }
 .alpha-alerta-ok { margin: .35rem 0 0; color: var(--sigef-exito); font-weight: 600; font-size: .92rem; }
 /* Título "Alertas" con el botón Actualizar a la derecha */
 .alpha-alertas-titulo { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin: 1.75rem 0 .85rem; }
@@ -89,6 +136,14 @@
 .alpha-movimiento fieldset, .alpha-movimiento label { min-width: 0; }
 .alpha-movimiento input, .alpha-movimiento select, .alpha-movimiento textarea { box-sizing: border-box; width: 100%; min-width: 0; }
 .alpha-movimiento textarea { padding: .5rem; font: inherit; resize: vertical; }
+.alpha-movimiento > .alpha-campos { gap: 1rem; }
+.erp-contenido .alpha-movimiento-opcion { display: flex; flex-direction: row; align-items: center; gap: .75rem; padding: .85rem 1rem; margin-block: .75rem; background: var(--sigef-primario-suave); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); cursor: pointer; }
+.erp-contenido .alpha-movimiento-opcion input[type="checkbox"] { width: 1.15rem; flex-shrink: 0; }
+.alpha-movimiento-saldo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .85rem 1rem; margin: 0; border-radius: var(--sigef-radio); background: var(--sigef-primario-suave); }
+.alpha-movimiento-saldo strong { font-size: 1.15rem; }
+.alpha-movimiento-respaldo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin: 0; padding: 1rem; border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.alpha-movimiento-respaldo dt { color: var(--sigef-secundario); font-size: .9rem; }
+.alpha-movimiento-respaldo dd { margin: .35rem 0 0; font-weight: 600; }
 .alpha-movimiento #ayuda-reversa { color: #475569; font-size: .9rem; line-height: 1.5; }
 @media (max-width: 600px) {
     .alpha-movimiento .alpha-campos { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
@@ -101,5 +156,86 @@
 .alpha-editor-conteo input { box-sizing: border-box; width: 100%; max-width: 20rem; min-height: 44px; }
 .alpha-editor-conteo-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .alpha-conteo button { min-height: 44px; }
+.alpha-conteo-cierre { margin-top: 1.5rem; padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.erp-contenido .alpha-conteo-cierre h2 { margin-top: 0; }
 
 .alpha-accesos-cliente { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }
+.alpha-acciones-ficha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.alpha-acciones-detalle { flex-basis: 100%; }
+.erp-contenido .alpha-acciones-ficha button, .erp-contenido .alpha-acciones-ficha .boton { min-height: 34px; margin: 0; padding: .3rem .7rem; font-size: .875rem; color: var(--sigef-texto); }
+.erp-contenido .alpha-acciones-ficha .boton:hover { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); color: var(--sigef-primario-oscuro); text-decoration: none; }
+
+/* El informe usa el ancho de la página y la misma paleta del ERP. */
+.erp-contenido section.alpha-informe > form.alpha-filtros { max-width: none; }
+.alpha-informe-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+.alpha-informe-indicadores > div { padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); box-shadow: var(--sigef-sombra); }
+.alpha-informe-indicadores dd { margin: .5rem 0 0; font-size: 1.75rem; font-weight: 700; }
+.alpha-informe-fecha { color: var(--sigef-secundario); font-size: .9rem; }
+
+.alpha-cardex-articulo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; padding: 1rem 1.25rem; margin: 1rem 0; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.erp-contenido .alpha-cardex-articulo h2 { margin: .25rem 0 0; font-size: 1.2rem; }
+.alpha-cardex-articulo p { margin: 0; color: var(--sigef-secundario); }
+.alpha-cardex-articulo dl { margin: 0; }
+.alpha-cardex-articulo dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 700; }
+.alpha-cardex-formulario { padding: 1rem 1.25rem; margin-top: 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.alpha-cardex-tipo { max-width: 28rem; }
+
+.presupuesto-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.presupuesto-datos dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+/* Presentación común para presupuestos y documentos de clientes y proveedores. */
+.alpha-resumen-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin: 1.5rem 0; align-items: start; }
+.alpha-panel-totales { grid-column: 1 / -1; min-width: 0; padding: 1.25rem; margin: 1rem 0; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); box-shadow: var(--sigef-sombra); }
+.alpha-resumen-totales > .alpha-panel-totales { grid-column: auto; margin: 0; }
+.erp-contenido .alpha-panel-totales h2 { margin: 0 0 .75rem; }
+.alpha-totales { margin: 0; }
+.alpha-totales > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--sigef-borde); }
+.erp-contenido .alpha-totales dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.alpha-totales > div:last-child { border-bottom: 0; font-size: 1.15rem; }
+.erp-contenido .alpha-totales > div:last-child dt, .erp-contenido .alpha-totales > div:last-child dd { color: var(--sigef-primario-oscuro); font-size: inherit; font-weight: 700; }
+.presupuesto-decision { padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.erp-contenido .presupuesto-decision h2 { margin-top: 0; }
+.alpha-selector-elegido { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1.5rem; padding: .75rem 0; }
+.alpha-selector-elegido strong { min-width: 0; overflow-wrap: anywhere; }
+
+.alpha-tarea { max-width: 960px; }
+.alpha-tarea-categoria { padding: .75rem 1rem; background: var(--sigef-primario-suave); border-radius: var(--sigef-radio); color: var(--sigef-primario-oscuro); }
+.alpha-tarea-formulario { padding: 0; margin: 0; border: 0; min-width: 0; }
+.alpha-tarea-checklist { margin-top: 1.25rem; border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); background: var(--sigef-superficie); padding: 1.25rem; }
+.alpha-tarea-ayuda { color: var(--sigef-secundario); margin: 0 0 1rem; }
+.alpha-tarea-item { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem 1rem; margin: .75rem 0; padding: .85rem; border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.alpha-tarea-item label { flex: 1 1 250px; margin: 0; }
+.alpha-tarea-acciones { display: flex; flex-wrap: wrap; gap: .5rem; border-top: 1px solid var(--sigef-borde); padding-top: 1rem; margin-top: 1rem; }
+
+.erp-contenido .alpha-pagos-saldo { background: var(--sigef-primario-suave); border-color: var(--sigef-primario); }
+.erp-contenido .alpha-pagos-saldo dd { color: var(--sigef-primario-oscuro); }
+.alpha-pagos-importes dd { font-size: 1.4rem; overflow-wrap: anywhere; }
+.alpha-pagos-campos textarea { width: 100%; resize: vertical; }
+.alpha-documento-observaciones { white-space: pre-wrap; overflow-wrap: anywhere; }
+.erp-contenido label .alpha-ayuda-cuenta { color: var(--sigef-secundario); font-weight: 400; }
+
+.alpha-editor-documento textarea { width: 100%; resize: vertical; }
+.alpha-documento-ayuda { color: var(--sigef-secundario); font-size: .9rem; font-weight: 400; }
+.alpha-documento-opcion { padding: .75rem 1rem; background: var(--sigef-primario-suave); border-radius: var(--sigef-radio); }
+.alpha-documento-opcion label { margin: 0; }
+.alpha-documento-material { margin: 1.5rem 0; padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.alpha-documento-material > .alpha-campos { margin-top: .5rem; padding: 0; border: 0; box-shadow: none; }
+.alpha-documento-descuento { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0; }
+.alpha-documento-descuento label { flex: 1 1 200px; margin: 0; }
+.alpha-documento-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--sigef-borde); }
+
+.alpha-obra-referencia { color: var(--sigef-secundario); margin: 0 0 .35rem; }
+.alpha-obra-estado { padding: .5rem .85rem; background: var(--sigef-primario-suave); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); color: var(--sigef-primario-oscuro); font-weight: 700; }
+.alpha-obra .presupuesto-datos dd p { margin: .35rem 0 0; color: var(--sigef-secundario); font-size: .9rem; }
+.alpha-obra-gestion { margin: 1rem 0; padding: 1rem 1.25rem; background: var(--sigef-superficie); border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); }
+.erp-contenido .alpha-obra-gestion .alpha-obra-cancelar { color: var(--sigef-error); }
+.erp-contenido .alpha-obra-gestion .boton-principal { color: #fff; background: var(--sigef-primario); border-color: var(--sigef-primario); }
+.alpha-obra-actualizar { display: flex; justify-content: flex-end; margin-top: 1rem; }
+.alpha-tecnico-carga { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.alpha-tecnico-carga > span { display: inline-flex; align-items: baseline; gap: .4rem; padding: .4rem .65rem; border-radius: var(--sigef-radio); background: var(--sigef-primario-suave); }
+.alpha-tecnico-carga > span + span { background: var(--sigef-superficie); color: var(--sigef-secundario); border: 1px solid var(--sigef-borde); }
+.alpha-tecnicos-nota { margin-top: 1rem; font-size: .9rem; color: var(--sigef-secundario); }
+.erp-contenido .alpha-obra-materiales-opcion { grid-column: 1 / -1; display: flex; align-items: center; gap: .85rem; padding: 1rem; margin: .5rem 0; min-height: 44px; border: 1px solid var(--sigef-borde); border-radius: var(--sigef-radio); background: var(--sigef-superficie); cursor: pointer; }
+.alpha-obra-materiales-opcion.seleccionada { border-color: var(--sigef-primario); background: var(--sigef-primario-suave); }
+.alpha-obra-materiales-opcion span { display: grid; gap: .25rem; }
+.erp-contenido .alpha-obra-materiales-opcion small { color: var(--sigef-secundario); font-size: .9rem; font-weight: 400; }
+.alpha-obra-materiales-opcion:focus-within { outline: 2px solid var(--sigef-primario); outline-offset: 2px; }

@@ -28,7 +28,12 @@ function validar(datos) {
     if (tipo==='INGRESO' && costo===null) errores.costo_unitario = 'Ingresa un costo neto no negativo con hasta cuatro decimales';
     const justificacion = texto(datos.justificacion,'justificacion',2000,errores);
     let obra = null, receptor = null;
-    if (tipo==='EGRESO' || (tipo==='MERMA' && datos.id_obra != null && datos.id_obra!=='')) {
+    let inventario;
+    if (tipo==='AJUSTE') {
+        try { inventario=idPositivo(datos.id_inventario); } catch { errores.id_inventario='Abre el ajuste desde el último conteo finalizado del artículo'; }
+    } else if (Object.hasOwn(datos,'id_inventario')) errores.id_inventario='El conteo solo corresponde a un ajuste';
+    if (tipo==='MERMA' && datos.id_obra != null && datos.id_obra!=='') errores.id_obra='La merma corresponde a materiales de bodega y no se asocia a una obra';
+    if (tipo==='EGRESO') {
         try { obra=idPositivo(datos.id_obra); } catch { errores.id_obra='Selecciona una obra válida'; }
     }
     if (tipo==='USO_INTERNO') {
@@ -44,12 +49,51 @@ function validar(datos) {
         try { revertido=idPositivo(datos.id_movimiento_revertido); } catch { errores.id_movimiento_revertido='Selecciona el movimiento original'; }
     } else if (Object.hasOwn(datos,'id_movimiento_revertido')) errores.id_movimiento_revertido='Solo se utiliza para una reversa';
     if (!uuidValido(datos.id_operacion)) errores.id_operacion='Identificador de operación inválido';
-    for (const campo of ['stock_actual','stock_comprometido','precio_pmp','precio_lista_vigente','id_documento','id_recepcion','id_detalle_documento']) {
+    for (const campo of ['stock_actual','stock_comprometido','precio_pmp','precio_lista_vigente','id_documento','id_recepcion','id_detalle_documento','id_detalle_inventario']) {
         if (Object.hasOwn(datos,campo)) errores[campo]='Este dato lo determina el servidor o corresponde a otro flujo';
     }
     comprobarErrores(errores);
     return { tipo_movimiento:tipo, cantidad:decimal(cantidad,3), costo_unitario:costo===null?null:decimal(costo,4),
-        justificacion,id_obra:obra,id_usuario_receptor:receptor,id_movimiento_origen:origen,id_movimiento_revertido:revertido,id_operacion:datos.id_operacion.toLowerCase() };
+        justificacion,id_obra:obra,id_usuario_receptor:receptor,id_movimiento_origen:origen,id_movimiento_revertido:revertido,id_operacion:datos.id_operacion.toLowerCase(),...(tipo==='AJUSTE'?{id_inventario:inventario}:{}) };
+}
+
+// Se reutiliza con el alias d del detalle. Las reversas liberan lo ajustado, sin borrar historia.
+const totalAjustadoConteoSql=`(SELECT COALESCE(SUM(m.cantidad-SIGN(m.cantidad)*COALESCE(
+    (SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
+     WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0)),0)
+    FROM movimiento_cardex m WHERE m.id_detalle_inventario=d.id_detalle_inventario
+    AND m.id_articulo=d.id_articulo AND m.tipo_movimiento='AJUSTE')`;
+
+// Consulta el último cierre que incluye al artículo; los números siempre vienen de PostgreSQL.
+async function referenciaConteo(idArticulo, idInventario, conexion=pool) {
+    const id=idPositivo(idArticulo), inventario=idPositivo(idInventario);
+    const r=await conexion.query(`SELECT i.id_inventario,d.id_detalle_inventario,d.stock_sistema,d.stock_fisico,
+        (d.stock_fisico-d.stock_sistema)::numeric(12,3) AS diferencia,
+        ${totalAjustadoConteoSql}::numeric(12,3) AS total_ajustado,
+        (d.stock_fisico-d.stock_sistema-${totalAjustadoConteoSql})::numeric(12,3) AS diferencia_pendiente,
+        cierre.fecha_finalizacion,a.stock_actual,a.stock_comprometido,
+        (a.stock_actual-a.stock_comprometido)::numeric(12,3) AS stock_disponible
+        FROM detalle_inventario_fisico d JOIN inventario_fisico i USING(id_inventario)
+        JOIN articulo a ON a.id_articulo=d.id_articulo
+        LEFT JOIN LATERAL (SELECT MAX(fecha_hora) AS fecha_finalizacion FROM registro_auditoria
+            WHERE tabla_afectada='inventario_fisico' AND id_registro_afectado=i.id_inventario
+            AND accion='FINALIZAR_INVENTARIO') cierre ON TRUE
+        WHERE d.id_articulo=$1 AND i.estado='Finalizado'
+        ORDER BY COALESCE(cierre.fecha_finalizacion,i.fecha_conteo) DESC,i.id_inventario DESC LIMIT 1`,[id]);
+    const conteo=r.rows[0];
+    if (!conteo || Number(conteo.id_inventario)!==inventario) throw new ErrorHttp(409,'El ajuste debe partir del último conteo finalizado de este artículo. Vuelve a Inventario físico');
+    if (Number(conteo.diferencia)===0) throw new ErrorHttp(409,'El conteo no tiene diferencia que ajustar');
+    return conteo;
+}
+function validarCantidadAjuste(valor,conteo) {
+    const cantidad=numero(valor,3,9,true), pendiente=numero(conteo.diferencia_pendiente,3,9,true);
+    const diferencia=numero(conteo.diferencia,3,9,true);
+    if (pendiente===null || diferencia===null || cantidad===null) throw new ErrorHttp(409,'No se pudo comprobar la diferencia pendiente del conteo');
+    if (pendiente===0n) throw new ErrorHttp(409,'La diferencia de este conteo ya está ajustada');
+    if ((pendiente>0n)!==(diferencia>0n)) throw new ErrorHttp(409,'Los ajustes anteriores superan la diferencia. Revisa sus reversas antes de continuar');
+    if (cantidad===0n || (cantidad>0n)!==(pendiente>0n) || absoluto(cantidad)>absoluto(pendiente)) {
+        throw new ErrorHttp(409,`El ajuste debe tener el mismo sentido y no superar la diferencia pendiente (${decimal(pendiente,3)})`);
+    }
 }
 function absoluto(n) { return n<0n?-n:n; }
 // Calcula lo reversible, devuelto y consumido sin modificar el historial original.
@@ -202,10 +246,14 @@ async function registrar(idArticulo, datos, responsable) {
                 throw new ErrorHttp(409,'La obra debe estar En proceso para registrar un egreso');
             }
         }
+        // Evita que otro conteo se finalice entre la comprobación y el ajuste.
+        if (solicitud.tipo_movimiento==='AJUSTE') await client.query('LOCK TABLE inventario_fisico IN SHARE MODE');
         const r=await client.query('SELECT * FROM articulo WHERE id_articulo=$1 FOR UPDATE',[id]);
         const articulo=r.rows[0];
         if (!articulo) throw new ErrorHttp(404,'Artículo no encontrado');
         if (!articulo.activo) throw new ErrorHttp(409,'No se pueden registrar movimientos de un artículo inactivo');
+        const conteoReferencia=solicitud.tipo_movimiento==='AJUSTE' ? await referenciaConteo(id,solicitud.id_inventario,client) : null;
+        if (conteoReferencia) validarCantidadAjuste(solicitud.cantidad,conteoReferencia);
         let original=null, historia=[];
         if(idOrigen) {
             historia=await historialCon(client,id);
@@ -239,9 +287,9 @@ async function registrar(idArticulo, datos, responsable) {
         await client.query('UPDATE articulo SET stock_actual=$2,precio_pmp=$3,stock_comprometido=$4 WHERE id_articulo=$1',[id,saldo.stock_actual,saldo.precio_pmp,saldo.stock_comprometido]);
         const obra=solicitud.tipo_movimiento==='REVERSA'?(original.id_obra||null):solicitud.id_obra;
         const movimiento=await client.query(`INSERT INTO movimiento_cardex
-            (id_articulo,id_usuario,tipo_movimiento,cantidad,costo_unitario,justificacion,id_obra,id_recepcion,precio_lista_vigente,id_movimiento_origen,id_movimiento_revertido)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,[id,responsable,solicitud.tipo_movimiento,saldo.cantidad_movimiento,saldo.costo_unitario,solicitud.justificacion,obra,idRecepcion,solicitud.tipo_movimiento==='EGRESO'?articulo.precio_lista:null,solicitud.id_movimiento_origen,solicitud.id_movimiento_revertido]);
-        const nuevos={id_operacion:solicitud.id_operacion,id_articulo:id,id_usuario:responsable,solicitud,movimiento:movimiento.rows[0],saldo};
+            (id_articulo,id_usuario,tipo_movimiento,cantidad,costo_unitario,justificacion,id_obra,id_recepcion,precio_lista_vigente,id_movimiento_origen,id_movimiento_revertido,id_detalle_inventario)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[id,responsable,solicitud.tipo_movimiento,saldo.cantidad_movimiento,saldo.costo_unitario,solicitud.justificacion,obra,idRecepcion,solicitud.tipo_movimiento==='EGRESO'?articulo.precio_lista:null,solicitud.id_movimiento_origen,solicitud.id_movimiento_revertido,conteoReferencia?.id_detalle_inventario ?? null]);
+        const nuevos={id_operacion:solicitud.id_operacion,id_articulo:id,id_usuario:responsable,solicitud,movimiento:movimiento.rows[0],saldo,...(conteoReferencia?{conteo_referencia:conteoReferencia}:{})};
         await registrarAuditoria(client,{id_usuario:responsable,tabla_afectada:'movimiento_cardex',id_registro_afectado:movimiento.rows[0].id_movimiento,
             accion:'REGISTRAR_MOVIMIENTO',valores_anteriores:{stock_actual:articulo.stock_actual,stock_comprometido:articulo.stock_comprometido,precio_pmp:articulo.precio_pmp},valores_nuevos:nuevos});
         await client.query('COMMIT');
@@ -253,4 +301,4 @@ async function registrar(idArticulo, datos, responsable) {
         throw e;
     } finally {client.release();}
 }
-module.exports={registrar,calcular,validar,referencias,receptores,analizar,restante};
+module.exports={registrar,calcular,validar,referencias,receptores,analizar,restante,referenciaConteo,validarCantidadAjuste,totalAjustadoConteoSql};

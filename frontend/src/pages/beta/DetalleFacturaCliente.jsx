@@ -41,12 +41,16 @@ export default function DetalleFacturaCliente(){
     if(error)return <ErrorCarga error={error} volver="/beta/facturas-clientes" noEncontrado="Documento no encontrado" reintentar={recargar} />;
     if(!datos)return null;
     const nota=datos.tipo_documento==='nota_credito';
-    return <section className="alpha"><h1>{nota?'Nota de crédito':'Factura de cliente'} — {datos.folio}</h1><p><Link to="/beta/facturas-clientes">Volver al listado</Link> · <button disabled={ocupado} onClick={pdf}>Descargar PDF</button></p>
-        <p>Emisión: {String(datos.fecha_emision).slice(0, 10).split('-').reverse().join('-')}{datos.fecha_vencimiento && ` · Vencimiento: ${String(datos.fecha_vencimiento).slice(0, 10).split('-').reverse().join('-')}`}</p>
-        {nota && <p>Factura original: <Link to={`/beta/facturas-clientes/${datos.id_documento_referencia}`}>{datos.folio_referencia}</Link></p>}
-        <ResumenFacturaCliente datos={datos} />{datos.observaciones && <p>Observaciones: {datos.observaciones}</p>}
-        {!nota && <p><Link to={`/beta/facturas-clientes/${id}/pagos`}>Registrar pago o ver abonos</Link></p>}
-        {!!datos.notas?.length && <><h2>Notas de crédito aplicadas</h2><ul>{datos.notas.map(n=><li key={n.id_documento}><Link to={`/beta/facturas-clientes/${n.id_documento}`}>Nota de crédito {n.folio}</Link></li>)}</ul></>}
+    return <section className="alpha">
+        <p><Link className="boton" to="/beta/facturas-clientes"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a facturas de clientes</Link></p>
+        <header className="encabezado-pagina"><h1>{nota?'Nota de crédito':'Factura de cliente'} · Folio {datos.folio}</h1></header>
+        <nav aria-label="Acciones del documento">
+            <button type="button" disabled={ocupado} onClick={pdf}><i className="bi bi-file-earmark-pdf" aria-hidden="true" /> {ocupado ? 'Generando PDF…' : 'Descargar PDF'}</button>
+            {!nota && <Link className="boton" to={`/beta/facturas-clientes/${id}/pagos`}>Registrar cobro o ver abonos</Link>}
+        </nav>
+        {nota && <p>Factura original: <Link className="boton" to={`/beta/facturas-clientes/${datos.id_documento_referencia}`}>{datos.folio_referencia}</Link></p>}
+        <ResumenFacturaCliente datos={datos} />{datos.observaciones && <section className="alpha-nota-documento"><h2><i className="bi bi-chat-left-text" aria-hidden="true" /> {nota ? 'Motivo de la nota de crédito' : 'Observaciones'}</h2><p>{datos.observaciones}</p></section>}
+        {!!datos.notas?.length && <><h2>Notas de crédito aplicadas</h2><ul>{datos.notas.map(n=><li key={n.id_documento}><Link className="boton" to={`/beta/facturas-clientes/${n.id_documento}`}>Nota de crédito {n.folio}</Link></li>)}</ul></>}
         {!nota && Number(datos.saldo_pendiente)>0 && <NuevaNota key={id} documento={datos} />}
         {fallo && <p role="alert">{fallo}</p>}<p>Registro interno de SIGEF; no reemplaza la emisión tributaria ante el SII.</p>
     </section>;

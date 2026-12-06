@@ -48,6 +48,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
     const disponibles = snapshot.obras.filter(item => item.estado === 'En proceso');
     const editar = (campo, valor) => cambiar({ ...datos, [campo]: valor });
     const recepcionesEnCola = new Set(operaciones.filter(item => item.tipo === 'FIRMA_RECEPCION' && item.estado !== 'rechazada').map(item => String(item.datos.id_recepcion)));
+    const recepcionesPendientes = recepciones.filter(item => !item.firmada && !recepcionesEnCola.has(String(item.id_recepcion)));
     const recepcion = recepciones.find(item => String(item.id_recepcion) === String(datos.id_recepcion));
 
     async function guardar(evento) {
@@ -80,19 +81,31 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
 
     return <form className="gamma-panel" onSubmit={guardar}>
         <h2>{esCierre ? 'Enviar trabajo a revisión' : 'Recepción de materiales'}</h2>
-        <p>El borrador se conserva en este dispositivo. Guardar prepara el envío; sincroniza cuando tengas conexión.</p>
+        <p className="gamma-ayuda">{esCierre ? 'El borrador se conserva en este dispositivo. Guardar prepara el envío; sincroniza cuando tengas conexión.' : 'Revisa los materiales entregados por bodega y firma para confirmar su recepción.'}</p>
         {error ? <p role="alert">{error}</p> : null}
         {fallo ? <p role="alert">{fallo}</p> : null}
         {mensaje ? <p role="status">{mensaje}</p> : null}
         <fieldset disabled={!listo || ocupado || guardado}>
             {tipo === 'FIRMA_RECEPCION' ? <>
+                <p className="gamma-recepciones-cantidad">{recepcionesPendientes.length ? `${recepcionesPendientes.length} entregas pendientes de firma` : 'No hay entregas pendientes de firma en esta descarga.'}</p>
+                {recepcionesPendientes.length > 0 && <>
                 <label>Entrega pendiente<select required value={datos.id_recepcion} onChange={evento => cambiar({ ...datos, id_recepcion: evento.target.value, firma: '' })}>
                     <option value="">Selecciona una entrega</option>
-                    {recepciones.filter(item => !item.firmada && !recepcionesEnCola.has(String(item.id_recepcion))).map(item => <option key={item.id_recepcion} value={item.id_recepcion}>Recepción #{item.id_recepcion}{item.movimientos?.[0]?.tipo_movimiento==='EGRESO'?` · ${item.movimientos[0].nombre_obra || `Obra #${item.movimientos[0].id_obra}`}`:' · Uso interno'}</option>)}
+                    {recepcionesPendientes.map(item => <option key={item.id_recepcion} value={item.id_recepcion}>Recepción #{item.id_recepcion}{item.movimientos?.[0]?.tipo_movimiento==='EGRESO'?` · ${item.movimientos[0].nombre_obra || `Obra #${item.movimientos[0].id_obra}`}`:' · Uso interno'}</option>)}
                 </select></label>
-                {recepcion ? <ul>{(recepcion.movimientos || []).map((item, indice) => <li key={item.id_movimiento || indice}>{item.nombre}: {cantidadVisible(item.cantidad ?? item.cantidad_disponible)} {item.unidad_medida}</li>)}</ul> : null}
-                {recepcion?.movimientos?.some(item=>item.tipo_movimiento==='EGRESO') && <p>Confirma que recibiste estos materiales para la obra. No debes volver a registrarlos como utilizados.</p>}
+                {recepcion && <>
+                <section className="gamma-recepcion-detalle" aria-label="Materiales de la entrega">
+                    <div className="gamma-fila"><h3>Entrega #{recepcion.id_recepcion}</h3><span className="gamma-etiqueta">Por confirmar</span></div>
+                    <ul className="gamma-recepcion-materiales">{(recepcion.movimientos || []).map((item, indice) => <li key={item.id_movimiento || indice}>
+                        <div><strong>{item.nombre}</strong><span className="gamma-ayuda">{item.tipo_movimiento === 'EGRESO' ? item.nombre_obra || `Obra #${item.id_obra}` : 'Uso interno'}</span></div>
+                        <strong>{cantidadVisible(item.cantidad ?? item.cantidad_disponible)} {({UN:'unidades',M:'metros',M2:'m²',M3:'m³',KG:'kilogramos',L:'litros'})[item.unidad_medida] || item.unidad_medida}</strong>
+                    </li>)}</ul>
+                </section>
+                {recepcion.movimientos?.some(item=>item.tipo_movimiento==='EGRESO') && <p className="gamma-ayuda">Estos materiales ya están asociados a la obra. La firma confirma la recepción; no debes registrar otro consumo.</p>}
                 <Firma label="Firma de recepción del técnico" value={datos.firma} onChange={valor => editar('firma', valor)} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />
+                <p className="gamma-ayuda">La firma se guarda en este dispositivo. Sincroniza para enviarla a bodega.</p>
+                </>}
+                </>}
             </> : <>
                 {!idObra && <label>Obra en proceso<select required value={datos.id_obra} onChange={evento => cambiar({ ...datos, id_obra: evento.target.value, respuestas: {}, materiales: {} })}>
                     <option value="">Selecciona una obra</option>
@@ -101,13 +114,42 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
                 {datos.id_obra && !obra ? <p role="alert">La obra del borrador ya no está en la descarga. Selecciona una obra disponible.</p> : null}
                 {obra ? <p>Cliente: {obra.razon_social || obra.nombre_cliente || 'Según obra asignada'}</p> : null}
                     {tipo === 'CIERRE' && obra && <ResumenTrabajo hojas={resumenHojas} />}
-                    {tipo === 'CIERRE' && <p>Confirma las tareas, horas y materiales registrados. La firma expresa la conformidad del cliente; el supervisor o Administrador General revisará y finalizará la obra en el ERP.</p>}
+                    {tipo === 'CIERRE' && <p className="gamma-ayuda">El cliente firma para confirmar su conformidad con el trabajo realizado.</p>}
                     {tipo === 'CIERRE' && <Firma label="Firma de conformidad del cliente" value={datos.firma_conformidad || datos.firma_cliente_base64 || ''} onChange={valor => cambiar({ ...datos, firma_conformidad:valor, firma_cliente_base64:'' })} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />}
             </>}
-            <button type="submit" className="gamma-principal" disabled={estadoFirma.procesando || Boolean(estadoFirma.error)}>{ocupado ? 'Guardando…' : 'Guardar para sincronizar'}</button>
+            {(esCierre || (recepcion && recepcionesPendientes.length > 0)) && <button type="submit" className="gamma-principal" disabled={estadoFirma.procesando || Boolean(estadoFirma.error)}>{ocupado ? 'Guardando…' : esCierre ? 'Guardar para sincronizar' : 'Guardar confirmación de recepción'}</button>}
         </fieldset>
         {guardado ? <button type="button" onClick={() => { setGuardado(false); setMensaje(''); }}>Crear otro registro</button> : null}
     </form>;
+}
+
+function Pendientes({ envios, snapshot, pendientes, ocupado, online, ejecutar }) {
+    const tarjeta = item => {
+        const tarea = (snapshot?.obras || []).flatMap(o => o.tareas || []).find(t => Number(t.id_detalle_presupuesto) === Number(item.datos.id_detalle_presupuesto));
+        const errores = item.versiones.filter(v => v.error);
+        return <article className="gamma-panel gamma-envio" key={item.id_operacion_offline}>
+            <div className="gamma-fila"><h3>{item.tipo === 'CIERRE' ? 'Entrega del trabajo' : item.tipo === 'HOJA' ? tarea?.descripcion || 'Hoja de servicio' : item.tipo === 'PRESUPUESTO' ? 'Presupuesto' : 'Firma de recepción'}</h3>
+                <span className="gamma-etiqueta">{({ pendiente: 'Por enviar', rechazada: 'Rechazado', enviada: 'Recibido en oficina' })[item.estado] || item.estado}</span></div>
+            <p>{item.datos.id_obra ? obraNombre(snapshot?.obras.find(o => o.id_obra === Number(item.datos.id_obra)) || { id_obra: item.datos.id_obra }) : `Recepción #${item.datos.id_recepcion}`}</p>
+            {item.tipo === 'HOJA' && <p className="gamma-ayuda">Unidad {item.datos.numero_unidad ?? 'sin indicar'} · {item.datos.estado === 'Borrador' ? 'En curso' : item.datos.estado || 'Borrador'}</p>}
+            {errores.length > 0 && <details className="gamma-envio-errores" open={item.estado === 'rechazada'}><summary>{item.estado === 'rechazada' ? 'Motivo del rechazo' : 'Avisos de envíos anteriores'}</summary>
+                {errores.map(v => <p key={v.id_operacion_offline}>{typeof v.error === 'string' ? v.error : v.error.mensaje || 'No se pudo enviar el registro.'}</p>)}
+            </details>}
+            {item.tipo === 'HOJA' && item.versiones.some(v => v.estado === 'rechazada') && <Link className="gamma-volver" to={`/gamma/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
+        </article>;
+    };
+    const porEnviar = envios.filter(item => item.versiones.some(v => v.estado === 'pendiente'));
+    const rechazados = envios.filter(item => !porEnviar.includes(item) && item.estado === 'rechazada');
+    const restantes = envios.filter(item => !porEnviar.includes(item) && !rechazados.includes(item));
+    return <section><h2>Pendientes y envíos</h2>
+        <section className="gamma-panel"><div className="gamma-fila"><strong>{pendientes} por enviar · {rechazados.length} rechazados</strong>
+            <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={ejecutar}>{ocupado ? 'Procesando...' : 'Actualizar y sincronizar'}</button></div>
+            <p className="gamma-ayuda">{online ? 'Los registros se conservan en el dispositivo hasta confirmar su envío.' : 'Sin conexión. Los registros guardados se conservan hasta que puedas sincronizar.'}</p>
+        </section>
+        {rechazados.length > 0 && <section className="gamma-envios-rechazados"><h3>Requieren revisión</h3>{rechazados.map(tarjeta)}</section>}
+        {porEnviar.length > 0 ? <section><h3>Guardados en este dispositivo</h3>{porEnviar.map(tarjeta)}</section> : <p>No hay registros pendientes de envío.</p>}
+        {restantes.length > 0 && <details><summary>Otros envíos ({restantes.length})</summary>{restantes.map(tarjeta)}</details>}
+    </section>;
 }
 
 function Actividad({ snapshot, operaciones }) {
@@ -134,11 +176,13 @@ function Actividad({ snapshot, operaciones }) {
 function MisMateriales({ snapshot, operaciones }) {
     const materiales = misMateriales(snapshot,operaciones);
     return <section><h2>Mis materiales</h2>
-        <p>Material asignado pendiente de usar, según la última descarga y los consumos guardados en este dispositivo.</p>
-        {!materiales.length && <p>No tienes materiales pendientes de usar en los datos descargados.</p>}
-        <div className="gamma-obras">{materiales.map(m => <article className="gamma-panel" key={m.id_articulo}>
-            <h3>{m.nombre}</h3>{m.codigo_interno && <p>Código: {m.codigo_interno}</p>}
-            <p>Cantidad: <strong>{cantidadVisible(m.cantidad)} {m.unidad_medida}</strong></p>
+        <p className="gamma-ayuda">Materiales a tu cargo que aún no has utilizado. Las cantidades consideran los consumos guardados en este dispositivo.</p>
+        <p className="gamma-ayuda">Última descarga: {snapshot.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha disponible'}</p>
+        {!materiales.length && <div className="gamma-panel"><strong>Sin materiales pendientes de usar</strong><p className="gamma-ayuda">Si recibiste una nueva entrega, sincroniza para actualizar los datos.</p></div>}
+        <div className="gamma-materiales-lista">{materiales.map(m => <article className="gamma-panel gamma-material-fila" key={m.id_articulo}>
+            <div><h3>{m.nombre}</h3>{m.codigo_interno && <p className="gamma-ayuda">{m.codigo_interno}</p>}</div>
+            <div className="gamma-material-cantidad"><strong>{cantidadVisible(m.cantidad)}</strong>
+                <span>{({UN: Number(m.cantidad) === 1 ? 'unidad' : 'unidades', M: Number(m.cantidad) === 1 ? 'metro' : 'metros', M2:'m²', M3:'m³', KG: Number(m.cantidad) === 1 ? 'kilogramo' : 'kilogramos', L: Number(m.cantidad) === 1 ? 'litro' : 'litros'})[m.unidad_medida] || m.unidad_medida}</span></div>
         </article>)}</div>
     </section>;
 }
@@ -147,9 +191,17 @@ function Obras({ snapshot, operaciones }) {
     const obras = snapshot.obras.filter(o => o.estado !== 'Cancelada').sort((a,b)=>Number(b.nombre_servicio === 'Emergencia')-Number(a.nombre_servicio === 'Emergencia') || a.id_obra-b.id_obra);
     return <section><h2>Mis obras</h2>
         {!obras.length && <p>No hay obras asignadas en la descarga.</p>}
-        <div className="gamma-obras">{obras.map(obra=><Link className="gamma-panel gamma-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
-            <strong>{obra.razon_social}</strong><span>{obraNombre(obra)}</span><span>{obra.nombre_servicio} · {obra.estado}</span>
-        </Link>)}</div>
+        <div className="gamma-obras">{obras.map(obra=>{
+            const unidades = unidadesObra(obra);
+            const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
+            return <Link className="gamma-tarjeta gamma-obra-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
+                <div className="gamma-fila"><strong>{obraNombre(obra)}</strong><span className="gamma-etiqueta">{obra.estado}</span></div>
+                <span>{obra.razon_social}</span>
+                <span className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</span>
+                <div className="gamma-progreso"><span>{completadas} de {unidades.length} tareas completadas</span>
+                    <progress value={completadas} max={unidades.length || 1} aria-label={`Avance de ${obraNombre(obra)}`} /></div>
+            </Link>;
+        })}</div>
         <Actividad snapshot={snapshot} operaciones={operaciones} />
     </section>;
 }
@@ -179,14 +231,30 @@ function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar }) {
         {error && <p role="alert">{error}</p>}{fallo && <p role="alert">{fallo}</p>}{mensaje && <p role="status">{mensaje}</p>}
         <fieldset disabled={!listo || ocupado}>
             <label>Categoría de servicio<select required value={datos.id_categoria_servicio} onChange={e=>{if(!detalles.length || window.confirm('Cambiar categoría quitará las tareas seleccionadas.')) cambiar({...datos,id_categoria_servicio:e.target.value,detalles:[]});}}><option value="">Selecciona una categoría</option>{(snapshot.categorias || []).map(c=><option key={c.id_categoria_servicio} value={c.id_categoria_servicio}>{c.nombre_servicio}</option>)}</select></label>
-            {datos.id_categoria_servicio && <label>Agregar tarea<select value="" onChange={e=>{const t=tareas.find(t=>String(t.id_tarea)===e.target.value);if(t && !detalles.some(l=>l.id_tarea===t.id_tarea)) cambiar({...datos,detalles:[...detalles,{id_tarea:t.id_tarea,descripcion:t.nombre_tarea,cantidad:'1',precio_neto_unitario:String(t.precio_neto).split('.')[0]}]});}}><option value="">Selecciona una tarea</option>{tareas.map(t=><option key={t.id_tarea} value={t.id_tarea} disabled={detalles.some(l=>l.id_tarea===t.id_tarea)}>{t.nombre_tarea} - ${pesos(t.precio_neto)}</option>)}</select></label>}
-            {detalles.map((l,i)=><fieldset className="gamma-panel" key={l.id_tarea}><legend>{l.descripcion}</legend>
-                <label>Descripción<input required maxLength="255" value={l.descripcion} onChange={e=>modificar(i,'descripcion',e.target.value)} /></label>
+            {datos.id_categoria_servicio && <details className="gamma-presupuesto-catalogo"><summary>Agregar tareas del catálogo</summary>
+                {!tareas.length && <p>No hay tareas de esta categoría en la descarga.</p>}
+                <ul className="gamma-recepcion-materiales">{tareas.map(t => {
+                    const agregada = detalles.some(l => l.id_tarea === t.id_tarea);
+                    return <li key={t.id_tarea}><div><strong>{t.nombre_tarea}</strong><span className="gamma-ayuda">Precio neto sugerido: ${pesos(t.precio_neto)}</span></div>
+                        <button type="button" disabled={agregada} onClick={() => {
+                            if (!agregada) cambiar({...datos,detalles:[...detalles,{id_tarea:t.id_tarea,descripcion:t.nombre_tarea,cantidad:'1',precio_neto_unitario:String(t.precio_neto).split('.')[0]}]});
+                        }}>{agregada ? 'Agregada' : '+ Agregar'}</button></li>;
+                })}</ul>
+            </details>}
+            {datos.id_categoria_servicio && <div className="gamma-presupuesto-seleccion"><h3>Tareas del presupuesto <span className="gamma-etiqueta">{detalles.length}</span></h3>
+                {!detalles.length && <p className="gamma-ayuda">Abre el catálogo y agrega las tareas que necesitas.</p>}
+            </div>}
+            {detalles.map((l,i)=><fieldset className="gamma-panel gamma-presupuesto-tarea" key={l.id_tarea}><legend>Tarea {i + 1}</legend>
+                <p className="gamma-presupuesto-tarea-nombre"><strong>{l.descripcion}</strong></p>
                 <div className="gamma-campos"><label>Cantidad<input required type="number" min="1" max="100" step="1" inputMode="numeric" value={l.cantidad} onChange={e=>modificar(i,'cantidad',e.target.value)} /></label>
                 <label>Precio neto unitario (CLP)<input required type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={l.precio_neto_unitario} onChange={e=>modificar(i,'precio_neto_unitario',e.target.value)} /></label></div>
                 <button type="button" onClick={()=>cambiar({...datos,detalles:detalles.filter((_,j)=>j!==i)})}>Quitar tarea</button>
             </fieldset>)}
-            <p>Neto: ${pesos(subtotal.toString())} · IVA (19 %): ${pesos(iva.toString())}</p><p><strong>Total: ${pesos((subtotal+iva).toString())}</strong></p>
+            <dl className="gamma-presupuesto-totales" aria-label="Totales del presupuesto en pesos chilenos">
+                <div><dt>Neto</dt><dd>${pesos(subtotal.toString())}</dd></div>
+                <div><dt>IVA (19 %)</dt><dd>${pesos(iva.toString())}</dd></div>
+                <div><dt>Total (CLP)</dt><dd>${pesos((subtotal+iva).toString())}</dd></div>
+            </dl>
             <button className="gamma-principal" disabled={!detalles.length}>{ocupado?'Guardando...':'Guardar para sincronizar'}</button>
         </fieldset>
     </form>;
@@ -214,23 +282,30 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
     const puedeTrabajar=obra.estado==='En proceso' && !cierre;
     const unidades=unidadesObra(obra);
     const puedeCerrar=puedeTrabajar && !!unidades.length && unidades.every(t=>hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado==='Completada');
-    return <section>{enDetalle && <Link className="gamma-volver" to="/gamma/obras">Volver a mis obras</Link>}<h2>{obra.razon_social}</h2><p>{obraNombre(obra)} · {obra.nombre_servicio} · {obra.estado}</p>
+    const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
+    const cierrePendiente = operaciones.some(o => o.tipo === 'CIERRE' && String(o.datos.id_obra) === idObra && o.estado === 'pendiente');
+    return <section>{enDetalle && <Link className="gamma-volver" to="/gamma/obras">Volver a mis obras</Link>}
+        <div className="gamma-obra-cabecera"><div className="gamma-fila"><h2>{obraNombre(obra)}</h2><span className="gamma-etiqueta">{obra.estado}</span></div>
+            <p>{obra.razon_social}</p><p className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</p></div>
         <Routes>
-            <Route path="tareas/:idDetalle" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
             <Route path="tareas/:idDetalle/unidades/:unidad" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
             <Route path="presupuesto" element={puedeTrabajar ? <PresupuestoTerreno key={idObra} usuarioId={usuarioId} snapshot={snapshot} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
             <Route path="cierre" element={puedeCerrar ? <FormularioTerreno key={`CIERRE:${idObra}`} usuarioId={usuarioId} snapshot={snapshot} tipo="CIERRE" operaciones={operaciones} alGuardar={alGuardar} idObra={idObra} /> : cierre ? <p role="status">Trabajo guardado. Sincroniza para enviarlo a revisión.</p> : <p>Completa las hojas de todas las tareas antes de enviar el trabajo.</p>} />
             <Route path="*" element={<>
                 {suspendida && <p role="status">Obra suspendida: se pueden enviar registros ya guardados, pero no iniciar ni continuar tareas.</p>}
-                <section className="gamma-panel"><h3>Tareas contratadas</h3>
+                <section className="gamma-panel"><div className="gamma-fila"><h3>Tareas</h3><span>{completadas} de {unidades.length} completadas</span></div>
                     {!suspendida && unidades.length ? <div className="gamma-obras">{unidades.map(t=>{
                         const hoja=hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad);
-                        return <Link className="gamma-tarjeta" key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`} to={`tareas/${t.id_detalle_presupuesto}/unidades/${t.numero_unidad}`}><strong>{t.descripcion}</strong><span>Unidad {t.numero_unidad} de {Number(t.cantidad)} · {hoja?.estado || 'Sin iniciar'}</span><span>{!hoja?'Iniciar tarea':hoja.estado==='Completada'?'Ver hoja':'Continuar hoja'}</span></Link>;
+                        return <Link className="gamma-tarjeta gamma-tarea-fila" key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`} to={`tareas/${t.id_detalle_presupuesto}/unidades/${t.numero_unidad}`}>
+                            <div><strong>{t.descripcion}</strong><span className="gamma-ayuda">Unidad {t.numero_unidad} de {Number(t.cantidad)}</span></div>
+                            <div><span className="gamma-etiqueta">{hoja?.estado === 'Borrador' ? 'En curso' : hoja?.estado || 'Sin iniciar'}</span><span className="gamma-tarea-accion">{!hoja?'Iniciar':hoja.estado==='Completada'?'Ver hoja':'Continuar'} <span aria-hidden="true">→</span></span></div></Link>;
                     })}</div> : suspendida ? <ul>{unidades.map(t => <li key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`}>{t.descripcion} · Unidad {t.numero_unidad} · {hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado || 'Sin iniciar'}</li>)}</ul> : <p>El presupuesto no contiene tareas detalladas. Revisa su definicion en el ERP.</p>}
-                    <p>Hojas sincronizadas: {hojas.length}. Actualizaciones locales: {locales.filter(o=>o.estado!=='enviada').length}.</p>
+                    <details><summary>Estado de los registros</summary><p>Hojas recibidas en oficina: {hojas.length}. Actualizaciones en este dispositivo sin confirmar: {locales.filter(o=>o.estado!=='enviada').length}.</p></details>
                 </section>
-                {puedeTrabajar && <section className="gamma-panel"><h3>Otra necesidad de esta empresa</h3><Link className="gamma-tarjeta" to="presupuesto">Crear presupuesto</Link></section>}
-                <section className="gamma-panel"><h3>Entregar trabajo</h3>{puedeCerrar ? <Link className="gamma-tarjeta" to="cierre">Enviar trabajo y firmar conformidad</Link> : <p>{cierre?'Trabajo guardado. Sincroniza para enviarlo a revisión.':'Completa las hojas de todas las tareas antes de enviar el trabajo.'}</p>}</section>
+                <section className="gamma-panel gamma-entrega"><h3>Entrega del trabajo</h3>
+                    {suspendida ? <p>Obra suspendida. Puedes sincronizar los registros que ya guardaste.</p> : cierre ? <p role="status">{cierrePendiente ? 'Cierre y firma guardados en este dispositivo. Sincroniza para enviarlos a oficina.' : 'Cierre registrado. Consulta Pendientes para comprobar el resultado del envío.'}</p> : puedeCerrar ? <><p>Tareas completas. Falta la firma de conformidad del cliente.</p><Link className="gamma-tarjeta" to="cierre">Firmar conformidad y guardar cierre <span aria-hidden="true">→</span></Link></> : <p>Completa las {unidades.length - completadas} tareas restantes antes de firmar la conformidad.</p>}
+                </section>
+                {puedeTrabajar && <div className="gamma-presupuesto-acceso"><Link to="presupuesto"><i className="bi bi-file-earmark-plus" aria-hidden="true" /> Crear presupuesto</Link><span className="gamma-ayuda">Para un trabajo adicional de este cliente.</span></div>}
             </>} />
         </Routes>
     </section>;
@@ -297,27 +372,16 @@ export default function PortalGamma() {
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
                 <InstalarGamma />
-                <section className="gamma-panel" aria-label="Datos del dispositivo"><p>Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
-                    <button disabled={ocupado || !online} onClick={ejecutar}>{ocupado ? 'Procesando...' : pendientes ? `Actualizar y sincronizar (${pendientes})` : 'Descargar datos'}</button>
+                <section className="gamma-panel" aria-label="Datos del dispositivo">
+                    <div className="gamma-fila"><h2>Datos del dispositivo</h2><span className="gamma-etiqueta">{online ? 'Con conexión' : 'Sin conexión'}</span></div>
+                    <p><strong>{pendientes ? `${pendientes} registros pendientes de envío` : 'Sin registros pendientes de envío'}</strong></p>
+                    <p className="gamma-ayuda">Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
+                    <button className="gamma-principal" disabled={ocupado || !online} onClick={ejecutar}>{ocupado ? 'Procesando...' : pendientes ? 'Actualizar y sincronizar' : 'Descargar datos'}</button>
                 </section>
                 <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/materiales">Mis materiales</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
-            <Route path="pendientes" element={<section><h2>Pendientes y envíos</h2>
-                <button className="gamma-principal" disabled={ocupado || !online || !pendientes} onClick={ejecutar}>{ocupado ? 'Procesando...' : 'Actualizar y sincronizar'}</button>
-                <p>Los registros sin confirmar se conservan. Revisa los motivos de rechazo antes de registrar una corrección.</p>
-                {!operaciones.length && <p>No hay operaciones guardadas.</p>}
-                {envios.map(item=>{
-                    const tarea=(snapshot?.obras || []).flatMap(o=>o.tareas || []).find(t=>Number(t.id_detalle_presupuesto)===Number(item.datos.id_detalle_presupuesto));
-                    return <article className="gamma-panel" key={item.id_operacion_offline}>
-                        <h3>{item.tipo==='CIERRE'?'Entrega del trabajo':item.tipo==='HOJA'?`Hoja de servicio${tarea?`: ${tarea.descripcion}`:''}`:item.tipo==='PRESUPUESTO'?'Presupuesto':'Firma de recepción'}</h3>
-                        {item.tipo==='HOJA' && <p>Unidad {item.datos.numero_unidad ?? 'sin indicar'} · Hoja: <strong>{item.datos.estado || 'Borrador'}</strong></p>}
-                        <p>Último envío: <strong>{item.estado}</strong> · {item.datos.id_obra ? obraNombre(snapshot?.obras.find(o=>o.id_obra===Number(item.datos.id_obra)) || {id_obra:item.datos.id_obra}) : `Recepción #${item.datos.id_recepcion}`}</p>
-                        {item.versiones.filter(v=>v.error).map(v=><p role="alert" key={v.id_operacion_offline}>{typeof v.error==='string'?v.error:v.error.mensaje || 'No se pudo enviar el registro.'}</p>)}
-                        {item.tipo==='HOJA' && item.versiones.some(v=>v.estado==='rechazada') && <Link className="gamma-volver" to={`/gamma/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
-                    </article>;
-                })}
-            </section>} />
+            <Route path="pendientes" element={<Pendientes envios={envios} snapshot={snapshot} pendientes={pendientes} ocupado={ocupado} online={online} ejecutar={ejecutar} />} />
             <Route path="obras" element={snapshot ? <Obras snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio antes de trabajar sin conexión.</p>} />
             <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="materiales" element={snapshot ? <MisMateriales snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio para consultar tus materiales.</p>} />

@@ -72,6 +72,8 @@ function validar(op) {
         campos(d,['id_recepcion','firma']);
         datos = {id_recepcion: idPositivo(d.id_recepcion), firma: firma(d.firma)};
     }
+    const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
+    if (datos.fecha_servicio && datos.fecha_servicio > hoy) invalido('La fecha del servicio no puede ser posterior a hoy');
     return {id_operacion_offline: op.id_operacion_offline.toLowerCase(), tipo: op.tipo, datos};
 }
 // Ordena claves sin cambiar el orden de las líneas; la huella permite comparar sin auditar firmas.
@@ -187,7 +189,8 @@ async function sincronizar(entrada, idUsuario) {
                 if (d.materiales?.length || d.respuestas?.length || escalar(d.horas_trabajadas || '0',2)>0n) {
                     await guardarHoja(client,d,usuario,op.id_operacion_offline);
                 }
-                await comprobarCierre(client,obra);
+                // La firma validada llega en esta operación y se guarda en la misma transacción.
+                await comprobarCierre(client,{...obra,firma_conformidad:d.firma_conformidad || d.firma_cliente_base64});
                 // Terreno entrega el trabajo; el cierre definitivo corresponde al ERP.
                 await client.query("UPDATE obra SET firma_conformidad=$2 WHERE id_obra=$1",[d.id_obra,d.firma_conformidad || d.firma_cliente_base64]);
                 id=d.id_obra; tabla='obra';

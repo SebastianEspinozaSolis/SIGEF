@@ -12,11 +12,11 @@ import useRegistro from '../../hooks/useRegistro';
 import ErrorCarga from '../../components/ErrorCarga';
 import SelectorPaginado from '../../components/SelectorPaginado';
 
-function Formulario({ registro, presupuestoInicial }) {
+function Formulario({ registro, presupuestoInicial, tecnicoInicial, nombreTecnicoInicial }) {
     const navigate = useNavigate();
     const [ficha, setFicha] = useState({ nombre_obra: registro?.nombre_obra || '',
         id_presupuesto: String(registro?.id_presupuesto || presupuestoInicial || ''),
-        id_tecnico: String(registro?.id_tecnico || ''), sin_materiales: registro?.sin_materiales || false });
+        id_tecnico: String(registro?.id_tecnico || tecnicoInicial || ''), sin_materiales: registro?.sin_materiales || false });
     const [error, setError] = useState(null);
     const [guardando, setGuardando] = useState(false);
     const presupuesto = useRegistro(ficha.id_presupuesto ? `/api/presupuestos/${encodeURIComponent(ficha.id_presupuesto)}` : null);
@@ -32,7 +32,7 @@ function Formulario({ registro, presupuestoInicial }) {
     }
     return <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || Boolean(registro && !['En proceso', 'Suspendida'].includes(registro.estado))}>
         <legend>Datos de la obra</legend>
-        <SelectorPaginado etiqueta="Presupuesto aprobado" ruta={`/api/presupuestos?estado=Aprobado${registro ? '' : '&sin_obra=true'}`} disabled={Boolean(registro)}
+        <SelectorPaginado compacto etiqueta="Presupuesto aprobado" ruta={`/api/presupuestos?estado=Aprobado${registro ? '' : '&sin_obra=true'}`} disabled={Boolean(registro)}
             valor={ficha.id_presupuesto} seleccionado={presupuesto.datos ? `#${presupuesto.datos.id_presupuesto} — ${presupuesto.datos.razon_social}` : undefined}
             alCambiar={v => cambiar('id_presupuesto', v)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}`} />
         {presupuesto.cargando && <p role="status">Consultando presupuesto…</p>}
@@ -47,10 +47,13 @@ function Formulario({ registro, presupuestoInicial }) {
             )}</ul> : <p>Este presupuesto no tiene tareas registradas.</p>}
         </section>}
         <label>Nombre de la obra * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
-        <SelectorPaginado etiqueta="Técnico responsable" ruta="/api/obras/tecnicos" valor={ficha.id_tecnico} seleccionado={registro?.tecnico}
+        <SelectorPaginado compacto etiqueta="Técnico responsable" ruta="/api/obras/tecnicos" valor={ficha.id_tecnico} seleccionado={registro?.tecnico || nombreTecnicoInicial}
             alCambiar={v => cambiar('id_tecnico', v)} campoId="id_usuario" nombre={t => `${t.nombres} ${t.apellidos}`} />
         {registro && ficha.id_tecnico !== String(registro.id_tecnico) && <p role="status">Al guardar, el nuevo técnico podrá continuar los borradores con sus avances y consumos registrados. Las hojas completadas conservan su autor. Los materiales asignados no se transfieren.</p>}
-        <label><input type="checkbox" checked={ficha.sin_materiales} onChange={e => cambiar('sin_materiales', e.target.checked)} /> Obra sin materiales</label>
+        <label className={`alpha-obra-materiales-opcion ${ficha.sin_materiales ? 'seleccionada' : ''}`}>
+            <input type="checkbox" checked={ficha.sin_materiales} onChange={e => cambiar('sin_materiales', e.target.checked)} />
+            <span><strong>Obra sin materiales</strong><small>Esta obra no requiere entrega ni consumo de materiales.</small></span>
+        </label>
         <button type="submit" disabled={presupuesto.cargando || Boolean(presupuesto.error) || !categoriaPresupuesto}>{guardando ? 'Guardando…' : 'Guardar obra'}</button>
     </fieldset>
         {error && <div role="alert"><p>{error.message}</p>{Object.entries(error.errores || {}).map(([campo, mensaje]) => <p key={campo}>{mensaje}</p>)}</div>}
@@ -60,11 +63,15 @@ function Formulario({ registro, presupuestoInicial }) {
 export default function EditorObra() {
     const { id } = useParams();
     const [busqueda] = useSearchParams();
+    // El filtro orienta solo las obras nuevas; nunca reemplaza al técnico al editar.
+    const entradaTecnico = busqueda.get('id_tecnico') || '';
+    const tecnicoInicial = !id && /^[1-9]\d*$/.test(entradaTecnico) && Number.isSafeInteger(Number(entradaTecnico)) ? entradaTecnico : '';
+    const nombreTecnicoInicial = tecnicoInicial ? busqueda.get('tecnico') || `Técnico #${tecnicoInicial}` : '';
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/obras/${id}` : null);
     if (cargando) return <p role="status">Cargando obra…</p>;
     if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver="/beta/obras" reintentar={recargar} />;
     return <section className="alpha"><h1>{id ? `Editar obra: ${datos?.nombre_obra}` : 'Nueva obra'}</h1>
-        <p><Link to="/beta/obras">Volver a obras</Link> · <Link to="/beta/categorias-servicio">Categorías de servicio</Link></p>
-        {(!id || datos) && <Formulario key={id || 'nuevo'} registro={datos} presupuestoInicial={busqueda.get('presupuesto')} />}
+        <p><Link className="boton" to="/beta/obras">Volver a obras</Link> · <Link className="boton" to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+        {(!id || datos) && <Formulario key={id || `nuevo-${tecnicoInicial}`} registro={datos} presupuestoInicial={busqueda.get('presupuesto')} tecnicoInicial={tecnicoInicial} nombreTecnicoInicial={nombreTecnicoInicial} />}
     </section>;
 }

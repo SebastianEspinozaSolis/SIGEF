@@ -87,10 +87,12 @@ function agruparMateriales(detalles) {
 }
 async function obrasDisponibles(filtros={}) {
     const {pagina,limite,patron,offset}=filtrosListado(filtros);
+    const cliente=filtros.id_cliente ? idPositivo(filtros.id_cliente) : null;
     const where=`WHERE o.estado='Finalizada' AND p.estado='Aprobado' AND (o.nombre_obra ILIKE $1 OR c.razon_social ILIKE $1)
+        AND ($2::int IS NULL OR p.id_cliente=$2)
         AND NOT EXISTS(SELECT 1 FROM documento_tributario d WHERE d.id_obra=o.id_obra AND d.id_proveedor IS NULL AND d.tipo_documento='factura')`;
-    const total=(await pool.query(`SELECT COUNT(*) AS total ${desdeObra} ${where}`,[patron])).rows[0].total;
-    const r=await pool.query(`SELECT ${columnasObra} ${desdeObra} ${where} ORDER BY o.id_obra DESC LIMIT $2 OFFSET $3`,[patron,limite,offset]);
+    const total=(await pool.query(`SELECT COUNT(*) AS total ${desdeObra} ${where}`,[patron,cliente])).rows[0].total;
+    const r=await pool.query(`SELECT ${columnasObra} ${desdeObra} ${where} ORDER BY o.id_obra DESC LIMIT $3 OFFSET $4`,[patron,cliente,limite,offset]);
     return {registros:r.rows,total:Number(total),pagina,limite};
 }
 async function previsualizar(id,descuento) {

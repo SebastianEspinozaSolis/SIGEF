@@ -89,7 +89,7 @@ async function obtener(filtros = {}, exportar = false) {
                     d.total_notas_credito::text,d.saldo::text AS saldo_pendiente,d.fecha_vencimiento<f.hoy AS vencida
                 FROM deudas d CROSS JOIN fechas f WHERE d.saldo>0 ORDER BY d.fecha_vencimiento,d.id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
             'resultados_obras',COALESCE((SELECT json_agg(x) FROM (
-                SELECT id_documento,id_obra,folio,razon_social,venta_neta::text,notas_credito_netas::text,
+                SELECT id_documento,id_obra,nombre_obra,folio,razon_social,venta_neta::text,notas_credito_netas::text,
                     costo_materiales_neto::text,resultado_comercial_parcial::text
                 FROM resultado_mes ORDER BY resultado_comercial_parcial,id_documento ${exportar ? '' : 'LIMIT 10'}) x),'[]'::json),
             'materiales',json_build_object('total',(SELECT COUNT(*)::int FROM materiales),
@@ -117,7 +117,7 @@ async function obtenerResultadoObra(idObra) {
 }
 
 function errorVistas(err) {
-    if (['42P01','55000','42703'].includes(err.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vistas_resultado_parcial.sql sin recrear las tablas.');
+    if (['42P01','55000','42703'].includes(err.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vista_resumen_nombre_obra.sql sin recrear las tablas.');
     throw err;
 }
 

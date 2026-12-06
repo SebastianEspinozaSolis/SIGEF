@@ -14,7 +14,7 @@ const consultaObra = `FROM obra o JOIN presupuesto p ON p.id_presupuesto = o.id_
 const columnas = `o.id_obra,o.nombre_obra,o.id_presupuesto,p.id_categoria_servicio,o.id_tecnico,
     o.estado,o.sin_materiales,o.fecha_creacion,o.fecha_cierre,p.id_cliente, p.monto_total, c.razon_social, c.rut_cliente,
     s.nombre_servicio, u.nombres || ' ' || u.apellidos AS tecnico,
-    (o.firma_conformidad IS NOT NULL) AS conformidad_recibida,
+    (NULLIF(BTRIM(o.firma_conformidad), '') IS NOT NULL) AS conformidad_recibida,
     (SELECT d.id_documento FROM documento_tributario d WHERE d.id_obra=o.id_obra AND d.id_proveedor IS NULL AND d.tipo_documento='factura' ORDER BY d.id_documento LIMIT 1) AS id_factura_cliente,
     (EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto)
     AND NOT EXISTS (SELECT 1 FROM detalle_presupuesto d WHERE d.id_presupuesto=o.id_presupuesto
@@ -171,6 +171,8 @@ async function guardar(datos, idResponsable, idFicha) {
 // El cierre admite egresos directos de bodega y consumos Gamma con saldo vigente.
 async function comprobarCierre(client, obra) {
     if (!obra.id_tecnico) throw new ErrorHttp(409, 'La obra necesita un técnico asignado para finalizar');
+    // La conformidad debe haber llegado al servidor antes de cerrar la obra.
+    if (!obra.firma_conformidad?.trim()) throw new ErrorHttp(409, 'Espera la firma de conformidad del cliente antes de finalizar. El técnico debe sincronizar el cierre');
     const r = await client.query(`WITH egresos AS (
         SELECT m.*, m.cantidad - COALESCE((SELECT SUM(ABS(v.cantidad)) FROM movimiento_cardex v
             WHERE v.id_movimiento_revertido=m.id_movimiento AND v.tipo_movimiento='REVERSA'),0) AS cantidad_neta

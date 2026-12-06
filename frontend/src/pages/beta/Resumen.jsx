@@ -1,3 +1,4 @@
+import { nombreUnidad } from '../../utils/movimientos';
 import { cantidadVisible } from '../../utils/movimientos';
 /*
  * Resumen de gestión: presenta indicadores, tablas y gráficos del período seleccionado.
@@ -14,8 +15,12 @@ import { nombresMovimiento } from '../../utils/movimientos';
 import { api, descargar } from '../../api/cliente';
 import '../alpha/alpha.css';
 import './resumen.css';
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../roles';
 
 function clp(valor) { return `${pesos(valor)} CLP`; }
+
+const unidadesLegibles = { UN: 'Unidad', M: 'Metro', M2: 'Metro cuadrado', M3: 'Metro cúbico', KG: 'Kilogramo', L: 'Litro' };
 
 function BotonActualizar({ datos, cargando, actualizando, actualizar }) {
     const [hasta] = useState(() => Date.now() + (datos?.espera_segundos ?? 0) * 1000);
@@ -37,11 +42,13 @@ function BotonActualizar({ datos, cargando, actualizando, actualizar }) {
 
 function Indicador({ titulo, valor, detalle, alerta = false }) {
     return <article className={`resumen-indicador${alerta ? ' resumen-aviso' : ''}`}>
-        <h3>{titulo}</h3><p className="resumen-valor">{valor}</p><p>{detalle}</p>
+        <h3>{titulo}</h3><p className="resumen-valor">{valor}</p>
+        <details className="resumen-indicador-ayuda"><summary>Qué incluye</summary><p>{detalle}</p></details>
     </article>;
 }
 
 export default function Resumen() {
+    const { usuario } = useAuth();
     const [mes, setMes] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date()).slice(0, 7));
     const [entrada, setEntrada] = useState(mes);
     const [pagina, setPagina] = useState(1);
@@ -67,7 +74,13 @@ export default function Resumen() {
         finally { setExportando(''); }
     }
     return <section className="alpha resumen">
-        <Link to="/">Volver al inicio</Link><h1>Resumen de gestión</h1>
+        <header className="encabezado-pagina"><h1>Resumen de gestión</h1>
+            <nav aria-label="Exportar resumen">
+                <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('pdf')}><i className="bi bi-file-earmark-pdf" aria-hidden="true" /> {exportando === 'pdf' ? 'Generando PDF…' : 'Descargar PDF'}</button>
+                <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('xlsx')}><i className="bi bi-file-earmark-excel" aria-hidden="true" /> {exportando === 'xlsx' ? 'Generando Excel…' : 'Descargar Excel'}</button>
+            </nav>
+        </header>
+        <p>Actividad mensual, cuentas pendientes y seguimiento de obras.</p>
         <form className="alpha-filtros" onSubmit={e => { e.preventDefault(); setMes(entrada); setPagina(1); if (entrada === mes) recargar(); }}>
             <label>Mes de actividad<input type="month" required value={entrada} onChange={e => setEntrada(e.target.value)} /></label>
             <button type="submit">Consultar</button>
@@ -75,18 +88,22 @@ export default function Resumen() {
                 cargando={cargando} actualizando={actualizando} actualizar={actualizar} />
         </form>
         {mensajeActualizacion && <p role="status">{mensajeActualizacion}</p>}
-        <nav aria-label="Exportar resumen">
-            <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('pdf')}>{exportando === 'pdf' ? 'Generando PDF…' : 'Descargar PDF'}</button>
-            <button type="button" disabled={!datos || Boolean(exportando)} onClick={() => exportar('xlsx')}>{exportando === 'xlsx' ? 'Generando Excel…' : 'Descargar Excel'}</button>
-        </nav>
-        <p>Excel para analizar: resultado por obra, cuentas por cobrar y pagar, movimientos y stock critico. Incluye todos los registros del mes y filtros, no solo las filas visibles; limite de 10.000 filas.</p>
         {errorExportacion && <p role="alert">No se pudo exportar el resumen: {errorExportacion}</p>}
         {error && <p role="alert">No se pudo cargar el resumen: {error.message} <button onClick={recargar}>Reintentar</button></p>}
         {cargando && <p role="status">Cargando resumen…</p>}
         {datos && <>
-            <p>Mes consultado: <strong>{datos.mes}</strong> · Actualizado: {new Date(datos.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>
-            <p>Todos los indicadores y tablas usan la copia guardada. Consultar cambia el mes o vuelve a leer esa copia; Actualizar refresca las seis vistas juntas, con cinco minutos entre actualizaciones.</p>
-            <h2>Actividad del mes</h2>
+            <div className="resumen-actualizacion"><span>Mes consultado: <strong>{datos.mes}</strong></span>
+                <span>Última actualización: <strong>{new Date(datos.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</strong></span>
+            </div>
+            <details><summary>Sobre los datos y las descargas</summary>
+                <p>Se muestra una copia guardada. Consultar selecciona el mes; Actualizar renueva los datos, con cinco minutos entre actualizaciones. No se actualizan automáticamente.</p>
+                <p>El Excel incluye resultado por obra, cuentas por cobrar y pagar, movimientos y stock crítico. Incluye todos los registros que correspondan a cada sección, no solo las filas visibles, con un límite de 10.000 filas.</p>
+            </details>
+            <nav aria-label="Secciones del resumen" className="resumen-secciones">
+                <a href="#resumen-actividad">Actividad mensual</a><a href="#resumen-resultado">Resultado parcial</a><a href="#resumen-situacion">Situación actual</a><a href="#resumen-cobranza">Cobranza</a><a href="#resumen-graficos">Gráficos</a><a href="#resumen-bodega">Bodega y pagos</a>
+            </nav>
+            <h2 id="resumen-actividad">Actividad del mes</h2>
+            <p className="resumen-subtitulo">Operaciones correspondientes a {datos.mes}.</p>
             <div className="resumen-tarjetas">
                 <Indicador titulo="Compras recibidas" valor={clp(i.compras_mes)} detalle="Costo neto de ingresos con documento de proveedor, corregido por reversas. Sin IVA." />
                 <Indicador titulo="Presupuestos aprobados" valor={i.presupuestos_aprobados} detalle="Presupuestos emitidos en el mes que actualmente están aprobados." />
@@ -96,8 +113,9 @@ export default function Resumen() {
                 <Indicador titulo="NC de clientes del mes" valor={clp(i.notas_credito_clientes_mes)} detalle="Rebajas con IVA emitidas en el mes, aunque correspondan a facturas de otro mes. Al actualizar." />
                 <Indicador titulo="Cobros recibidos" valor={clp(i.cobros_mes)} detalle="Abonos de clientes con fecha de pago en el mes, aunque la factura sea anterior. Al actualizar." />
             </div>
-            <h2>Resultado parcial de obras facturadas en el mes</h2>
-            <p>Valores netos. Descuenta todas las NC asociadas hasta el último refresco, aunque se hayan emitido después del mes consultado. No incluye mano de obra, transporte ni otros gastos; no es utilidad final.</p>
+            <h2 id="resumen-resultado">Resultado parcial de obras facturadas en el mes</h2>
+            <p className="resumen-limite">Valores netos, sin mano de obra, transporte ni otros gastos. <strong>No representa la utilidad final.</strong></p>
+            <details><summary>Cómo se calcula el resultado</summary><p>Venta neta menos notas de crédito netas y costo histórico de materiales. Incluye todas las NC asociadas hasta la última actualización, aunque sean posteriores al mes consultado. Los pagos afectan la cobranza, no este resultado.</p></details>
             <div className="resumen-tarjetas">
                 <Indicador titulo="Venta neta facturada" valor={clp(i.venta_neta_obras_mes)} detalle="Obras cuya factura fue emitida en el mes seleccionado." />
                 <Indicador titulo="NC netas de esas facturas" valor={clp(i.nc_netas_obras_mes)} detalle="Todas sus notas de crédito registradas hasta el refresco." />
@@ -107,11 +125,11 @@ export default function Resumen() {
             </div>
             <p>Hasta 10 obras, mostrando primero las de menor resultado. La exportación incluye todas dentro del límite del informe.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Obra</th><th>Cliente</th><th>Factura</th><th>Venta neta (CLP)</th><th>NC netas (CLP)</th><th>Costo materiales (CLP)</th><th>Resultado parcial (CLP)</th></tr></thead>
-                <tbody>{(datos.resultados_obras || []).map(o=><tr key={o.id_documento}><td><Link to={`/beta/obras/${o.id_obra}`}>Obra #{o.id_obra}</Link></td><td>{o.razon_social}</td>
-                    <td><Link to={`/beta/facturas-clientes/${o.id_documento}`}>{o.folio}</Link></td><td>{pesos(o.venta_neta)}</td><td>{pesos(o.notas_credito_netas)}</td><td>{pesos(o.costo_materiales_neto)}</td><td><strong>{pesos(o.resultado_comercial_parcial)}</strong></td></tr>)}</tbody></table></div>
+                <tbody>{(datos.resultados_obras || []).map(o=><tr key={o.id_documento}><td><Link className="boton" to={`/beta/obras/${o.id_obra}`}>{o.nombre_obra || `Obra #${o.id_obra}`}</Link>{o.nombre_obra && <p>Obra #{o.id_obra}</p>}</td><td>{o.razon_social}</td>
+                    <td><Link className="boton" to={`/beta/facturas-clientes/${o.id_documento}`}>{o.folio}</Link></td><td>{pesos(o.venta_neta)}</td><td>{pesos(o.notas_credito_netas)}</td><td>{pesos(o.costo_materiales_neto)}</td><td><strong>{pesos(o.resultado_comercial_parcial)}</strong></td></tr>)}</tbody></table></div>
             {!datos.resultados_obras?.length && <p>No hay obras facturadas en el mes seleccionado.</p>}
-            <h2>Situación actual</h2>
-            <p>Saldos, vencimientos y estados corresponden a la última actualización guardada y no se limitan al mes seleccionado.</p>
+            <h2 id="resumen-situacion">Situación actual</h2>
+            <p className="resumen-subtitulo">Saldos y estados a la última actualización, sin limitarse al mes seleccionado.</p>
             <div className="resumen-tarjetas">
                 <Indicador titulo="Cuentas por pagar" valor={clp(i.cuentas_por_pagar)} detalle="Saldo de facturas de proveedores menos abonos y notas de crédito; excluye boletas. Al actualizar." />
                 <Indicador titulo="Cuentas por cobrar" valor={clp(i.cuentas_por_cobrar)} detalle="Saldo positivo de facturas de clientes, descontando abonos y NC. Al actualizar." />
@@ -124,34 +142,34 @@ export default function Resumen() {
                 <Indicador titulo="Obras en proceso" valor={i.obras_en_proceso} detalle="Obras que actualmente están En proceso." />
             </div>
 
-            <nav aria-label="Gestión financiera"><Link to="/alpha/facturas-por-pagar">Facturas por pagar</Link>{' \u00b7 '}<Link to="/beta/facturas-clientes">Facturas de clientes</Link>{' \u00b7 '}<Link to="/beta/obras">Revisar obras</Link></nav>
-            <h2>Facturas de clientes por cobrar</h2><p>Hasta 10 facturas con saldo positivo, ordenadas por vencimiento. Datos al actualizar.</p>
+            <nav aria-label="Gestión financiera"><Link className="boton" to="/alpha/facturas-por-pagar">Facturas por pagar</Link><Link className="boton" to="/beta/facturas-clientes">Facturas de clientes</Link>{usuario.rol === ROLES.ADMIN && <Link className="boton" to="/beta/obras">Revisar obras</Link>}</nav>
+            <h2 id="resumen-cobranza">Facturas de clientes por cobrar</h2><p>Las primeras 10 facturas pendientes, ordenadas por vencimiento.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Cliente</th><th>Folio</th><th>Vencimiento</th><th>Saldo (CLP)</th><th>Acciones</th></tr></thead>
                 <tbody>{(datos.cobros_pendientes || []).map(d=><tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0,10)}</td><td>{clp(d.saldo)}</td>
-                    <td><Link to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' \u00b7 '}<Link to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
+                    <td><Link className="boton" to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' '}<Link className="boton" to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
             {!datos.cobros_pendientes?.length && <p>No hay facturas de clientes con saldo pendiente.</p>}
-            <h2>Gráficos de la copia guardada</h2>
+            <h2 id="resumen-graficos">Actividad en gráficos</h2>
             <div className="resumen-graficos">
                 <GraficoBarras titulo="Compras recibidas: últimos seis meses del período" datos={datos.compras_por_mes} etiqueta={d => d.mes} valor={d => d.total} formato={clp} formatoEje={pesos} />
                 <GraficoBarras titulo="Presupuestos emitidos en el mes, por estado actual" datos={datos.presupuestos} etiqueta={d => d.estado} valor={d => d.cantidad} />
                 <GraficoBarras titulo="Movimientos registrados en el mes" datos={datos.movimientos} etiqueta={d => nombresMovimiento[d.tipo] || d.tipo} valor={d => d.cantidad} />
                 <GraficoBarras titulo="Obras por estado actual" datos={datos.obras} etiqueta={d => d.estado} valor={d => d.cantidad} />
             </div>
-            <h2>Artículos en stock crítico</h2>
+            <h2 id="resumen-bodega">Artículos en stock crítico</h2>
             <p>Hasta 10 artículos con mayor diferencia bajo el mínimo.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Código</th><th>Artículo</th><th>Disponible</th><th>Mínimo</th><th>Unidad</th></tr></thead>
-                <tbody>{datos.stock_critico.map(a => <tr key={a.id_articulo}><td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{cantidadVisible(a.disponible)}</td><td>{cantidadVisible(a.minimo)}</td><td>{a.unidad_medida}</td></tr>)}</tbody></table></div>
+                <tbody>{datos.stock_critico.map(a => <tr key={a.id_articulo}><td>{a.codigo_interno}</td><td>{a.nombre}</td><td>{cantidadVisible(a.disponible)}</td><td>{cantidadVisible(a.minimo)}</td><td>{unidadesLegibles[a.unidad_medida] || a.unidad_medida}</td></tr>)}</tbody></table></div>
             {!datos.stock_critico.length && <p>No hay artículos en stock crítico.</p>}
             <h2>Proveedores: próximos vencimientos por pagar</h2>
             <p>Hasta 10 facturas de proveedores por pagar que vencen hoy o en los próximos siete días. La lista completa incluye también las vencidas.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Proveedor</th><th>Folio</th><th>Vencimiento</th><th>Saldo</th><th>Acciones</th></tr></thead>
                 <tbody>{datos.vencimientos.map(d => <tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0, 10)}</td><td>{clp(d.saldo)}</td>
-                    <td><Link to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Ver pagos</Link></td></tr>)}</tbody></table></div>
+                    <td><Link className="boton" to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Ver pagos</Link></td></tr>)}</tbody></table></div>
             {!datos.vencimientos.length && <p>No hay facturas próximas a vencer con saldo pendiente.</p>}
             <h2>Movimientos de materiales del mes</h2>
-            <p>Las cantidades se separan por artículo y tipo. Las reversas corrigen el tipo original; pueden producir un neto negativo si revierten movimientos de otro mes. Uso interno representa asignación, no consumo definitivo.</p>
+            <details><summary>Cómo interpretar las cantidades</summary><p>Las cantidades se separan por artículo y tipo. Las reversas corrigen el tipo original y pueden producir un neto negativo si revierten otro mes. Uso interno representa asignación, no consumo definitivo.</p></details>
             <div className="alpha-tabla"><table><thead><tr><th>Artículo</th><th>Tipo</th><th>Cantidad neta</th><th>Unidad</th><th>Registros incluidos</th></tr></thead>
-                <tbody>{datos.materiales.registros.map(m => <tr key={`${m.id_articulo}-${m.tipo}`}><td>{m.codigo_interno} — {m.nombre}</td><td>{nombresMovimiento[m.tipo] || m.tipo}</td><td>{cantidadVisible(m.cantidad)}</td><td>{m.unidad_medida}</td><td>{m.registros}</td></tr>)}</tbody></table></div>
+                <tbody>{datos.materiales.registros.map(m => <tr key={`${m.id_articulo}-${m.tipo}`}><td>{m.codigo_interno} — {m.nombre}</td><td>{nombresMovimiento[m.tipo] || m.tipo}</td><td>{cantidadVisible(m.cantidad)}</td><td>{nombreUnidad(m.unidad_medida)}</td><td>{m.registros}</td></tr>)}</tbody></table></div>
             {!datos.materiales.total && <p>No hay movimientos en el mes consultado.</p>}
             <Paginacion pagina={pagina} limite={datos.materiales.limite} total={datos.materiales.total} setPagina={setPagina} etiqueta="Paginación de materiales" />
         </>}

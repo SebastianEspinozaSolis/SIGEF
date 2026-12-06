@@ -60,9 +60,10 @@ export default function Usuarios() {
 
     return (
         <section className="alpha">
-            <h2>Usuarios</h2>
-
-            <Link to="/admin/usuarios/nuevo">Nuevo usuario</Link>
+            <header className="encabezado-pagina">
+                <h1>Usuarios</h1>
+                <Link className="boton-principal" to="/admin/usuarios/nuevo"><i className="bi bi-plus-lg" aria-hidden="true" /> Crear usuario</Link>
+            </header>
 
             <fieldset className="alpha-campos" disabled={cambiandoEstado!==null || paraAnonimizar!==null}>
                 <legend>Buscar usuarios</legend>
