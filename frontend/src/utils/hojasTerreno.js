@@ -3,6 +3,14 @@
  * Distingue tarea y número de unidad para que el estado, las horas y el checklist de una unidad no se mezclen con otra.
  */
 
+// Una asignación agotada desaparece de disponibles, pero conserva su identidad en la recepción.
+export function identidadMaterial(snapshot, id) {
+    const coincide = a => String(a.id_movimiento_asignacion ?? a.id_movimiento) === String(id);
+    const material = (snapshot.asignaciones || []).find(coincide)
+        || (snapshot.recepciones || []).flatMap(r => r.movimientos || []).find(coincide);
+    return { nombre: material?.nombre || 'Material registrado', unidad_medida: material?.unidad_medida || '', codigo_interno: material?.codigo_interno || '' };
+}
+
 // Una operación pendiente contiene la versión más reciente guardada en este dispositivo.
 export function hojaActual(snapshot, operaciones, idDetalle, numeroUnidad=1) {
     const tarea=(snapshot.obras || []).flatMap(o=>o.tareas || []).find(t=>Number(t.id_detalle_presupuesto)===Number(idDetalle));

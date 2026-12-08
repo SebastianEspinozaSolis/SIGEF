@@ -6,7 +6,7 @@ import { cantidadVisible } from '../../utils/movimientos';
 
 import useBorrador from '../../hooks/useBorradorGamma';
 import HojaTarea from './HojaTarea';
-import { hojaActual, unidadesObra, misMateriales } from '../../utils/hojasTerreno';
+import { hojaActual, unidadesObra, misMateriales, identidadMaterial } from '../../utils/hojasTerreno';
 import { fechaSantiago } from '../../utils/fechas';
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import { useEffect, useState } from 'react';
@@ -40,8 +40,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
         return {id_detalle_presupuesto:t.id_detalle_presupuesto,numero_unidad:t.numero_unidad,cantidad_contratada:t.cantidad,descripcion:t.descripcion,
             estado:hoja?.estado || 'Sin iniciar',horas_trabajadas:hoja?.horas_trabajadas || '0',
             materiales:(hoja?.materiales || []).map(m=>{
-                const asignacion=(snapshot.asignaciones || []).find(a=>a.id_movimiento_asignacion===m.id_movimiento_asignacion);
-                return {...m,nombre:asignacion?.nombre || `Asignación #${m.id_movimiento_asignacion}`,unidad_medida:asignacion?.unidad_medida || ''};
+                return {...m,...identidadMaterial(snapshot,m.id_movimiento_asignacion)};
             }).filter(m=>Number(m.cantidad)>0)};
     }) : [];
     const recepciones = snapshot.recepciones || [];

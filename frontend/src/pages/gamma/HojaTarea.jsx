@@ -3,7 +3,8 @@
  * Permite guardar avances o completar la hoja. Guarda localmente para sincronizar después, manteniendo separadas las unidades de una misma tarea.
  */
 
-import { hojaActual } from '../../utils/hojasTerreno';
+import { hojaActual, identidadMaterial } from '../../utils/hojasTerreno';
+import { nombreUnidad } from '../../utils/movimientos';
 import { fechaSantiago } from '../../utils/fechas';
 import { useRef, useState } from 'react';
 import useBorrador from '../../hooks/useBorradorGamma';
@@ -39,7 +40,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
         } catch(err) {setFallo(err.message);} finally {setOcupado(false);}
     }
     const asignaciones=(snapshot.asignaciones || []).filter(a=>(snapshot.recepciones || []).some(r=>r.id_recepcion===a.id_recepcion && r.firmada));
-    const visibles=[...asignaciones,...(datos.materiales || []).filter(m=>!asignaciones.some(a=>a.id_movimiento_asignacion===m.id_movimiento_asignacion)).map(m=>({...m,nombre:`Asignación #${m.id_movimiento_asignacion}`,cantidad_disponible:0}))];
+    const visibles=[...asignaciones,...(datos.materiales || []).filter(m=>!asignaciones.some(a=>a.id_movimiento_asignacion===m.id_movimiento_asignacion)).map(m=>({...m,...identidadMaterial(snapshot,m.id_movimiento_asignacion),cantidad_disponible:0}))];
     function material(id,valor) {
         const otros=datos.materiales.filter(m=>m.id_movimiento_asignacion!==id);
         cambiar({...datos,materiales:[...otros,{id_movimiento_asignacion:id,cantidad:valor}]});
@@ -108,7 +109,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
                 const paso=a.unidad_medida==='UN'?'1':'0.001';
                 return <div className="gamma-panel" key={a.id_movimiento_asignacion}>
                     <label className="gamma-material-seleccion"><input type="checkbox" checked={!!seleccionado} disabled={obra.sin_materiales || usado>0}
-                        onChange={e=>seleccionarMaterial(a.id_movimiento_asignacion,e.target.checked)} />Utilicé {a.nombre} · {a.unidad_medida || ''}</label>
+                        onChange={e=>seleccionarMaterial(a.id_movimiento_asignacion,e.target.checked)} />Utilicé {a.nombre}{a.unidad_medida ? ` · ${nombreUnidad(a.unidad_medida)}` : ''}</label>
                     {seleccionado && <label>Cantidad utilizada<input aria-label={`Cantidad utilizada de ${a.nombre}`} type="number" required={!!seleccionado} disabled={obra.sin_materiales || !seleccionado}
                         min={usado || paso} max={usado+Number(a.cantidad_disponible)} step={paso} value={seleccionado?.cantidad ?? ''}
                         onChange={e=>material(a.id_movimiento_asignacion,e.target.value)} /></label>}
