@@ -56,18 +56,18 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
                 {!datos.total && <p className="alpha-alerta-ok"><i className="bi bi-check-circle-fill" aria-hidden="true" /> Todo al día</p>}
                 <ul>{datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
-                        <Link className="boton" to={`/beta/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
+                        <Link className="boton" to={`/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
                         <p>Tareas completadas. Pendiente de revisión y cierre.</p>
                     </> : tipo === 'presupuestos-pendientes' ? <>
-                        <Link className="boton" to={`/beta/presupuestos/${r.id_presupuesto}`}>Presupuesto #{r.id_presupuesto} — {r.razon_social}</Link>
+                        <Link className="boton" to={`/presupuestos/${r.id_presupuesto}`}>Presupuesto #{r.id_presupuesto} — {r.razon_social}</Link>
                         <p>Total: {pesos(r.monto_total)} CLP · Origen: {r.origen}</p>
                     </> : tipo === 'stock' ? <>
                         {[ROLES.ADMIN, ROLES.BODEGA].includes(rol)
-                            ? <Link className="boton" to={`/alpha/articulos/${r.id_articulo}/movimientos`}>{r.codigo_interno} — {r.nombre}</Link>
+                            ? <Link className="boton" to={`/inventario/articulos/${r.id_articulo}/movimientos`}>{r.codigo_interno} — {r.nombre}</Link>
                             : <span>{r.codigo_interno} — {r.nombre}</span>}
                         <p>Disponible: {cantidadVisible(r.stock_disponible)} {nombreUnidad(r.unidad_medida)} · Mínimo: {cantidadVisible(r.stock_minimo)} {nombreUnidad(r.unidad_medida)}</p>
                     </> : <>
-                        <Link className="boton" to={tipo.startsWith('clientes-')?`/beta/facturas-clientes/${r.id_documento}`:`/alpha/proveedores/${r.id_proveedor}/documentos/${r.id_documento}/comprobante`}>Factura {r.folio} — {r.razon_social}</Link>
+                        <Link className="boton" to={tipo.startsWith('clientes-')?`/facturas-clientes/${r.id_documento}`:`/compras/proveedores/${r.id_proveedor}/documentos/${r.id_documento}/comprobante`}>Factura {r.folio} — {r.razon_social}</Link>
                         <p>Vencimiento: {String(r.fecha_vencimiento).slice(0, 10).split('-').reverse().join('-')}</p>
                         <p>Saldo pendiente: {pesos(r.saldo_pendiente)} CLP</p>
                         {r.dias_restantes!=null && <p>{r.dias_restantes<0?`Vencida hace ${Math.abs(r.dias_restantes)} días`:r.dias_restantes===0?'Vence hoy':`Vence en ${r.dias_restantes} días`}</p>}

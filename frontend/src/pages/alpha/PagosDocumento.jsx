@@ -25,7 +25,7 @@ export default function PagosDocumento({ cliente = false }) {
     const [mensaje, setMensaje] = useState('');
     const [observacionAbierta, setObservacionAbierta] = useState(null);
     const confirmacion = useRef(null);
-    const volver = desdeFacturasPorPagar && !cliente ? '/alpha/facturas-por-pagar' : cliente ? `/beta/facturas-clientes/${id}` : `/alpha/proveedores/${proveedor}/documentos`;
+    const volver = desdeFacturasPorPagar && !cliente ? '/compras/facturas-por-pagar' : cliente ? `/facturas-clientes/${id}` : `/compras/proveedores/${proveedor}/documentos`;
     async function guardar(e) {
         e.preventDefault();
         if (fecha > fechaSantiago()) {setFallo(new Error('La fecha de pago no puede ser posterior a hoy'));return;}

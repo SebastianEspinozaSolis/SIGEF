@@ -22,7 +22,7 @@ export default function InventarioFisico() {
         setCreando(true); setErrorCrear('');
         try {
             const inventario = await api('/api/inventario-fisico', { method: 'POST' });
-            navigate(`/alpha/inventario-fisico/${inventario.id_inventario}`);
+            navigate(`/inventario/conteos/${inventario.id_inventario}`);
         } catch (err) { setErrorCrear(err.message); }
         finally { setCreando(false); }
     }
@@ -45,7 +45,7 @@ export default function InventarioFisico() {
                 <tbody>{datos.registros.map((i) => <tr key={i.id_inventario}>
                     <td>#{i.id_inventario}</td><td>{new Date(i.fecha_conteo).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</td><td>{i.estado}</td>
                     <td>{i.total_contados ?? 0}</td><td>{i.total_con_diferencia ?? 0}</td>
-                    <td><Link className="boton" to={`/alpha/inventario-fisico/${i.id_inventario}`}>{i.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
+                    <td><Link className="boton" to={`/inventario/conteos/${i.id_inventario}`}>{i.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
                 </tr>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>No hay conteos para este filtro.</p>}

@@ -102,7 +102,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         setPagina(1); setCargando(true);
     }
     function volver(mensaje) {
-        navigate('/alpha/articulos', { state: { ...(location.state?.retorno || {}), ...(mensaje && { mensaje }) } });
+        navigate('/inventario/articulos', { state: { ...(location.state?.retorno || {}), ...(mensaje && { mensaje }) } });
     }
     async function guardar(e) {
         e.preventDefault();
@@ -116,7 +116,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         finally { setGuardando(false); }
     }
     function editar(articulo) {
-        navigate(`/alpha/articulos/${articulo.id_articulo}/editar`, { state: { retorno: { filtros, pagina } } });
+        navigate(`/inventario/articulos/${articulo.id_articulo}/editar`, { state: { retorno: { filtros, pagina } } });
     }
 
     return <section className="alpha">
@@ -125,12 +125,12 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         {!soloFormulario && <>
         <p>Consulta las existencias y el historial de movimientos de cada artículo.</p>
         <nav aria-label="Opciones de artículos">
-            <Link className="boton" to="/alpha/articulos/informe">Informe de bodega</Link>
+            <Link className="boton" to="/inventario/articulos/informe">Informe de bodega</Link>
             <BotonExcel ruta={`/api/articulos/excel?${new URLSearchParams(filtros)}`} nombre="existencias.xlsx" disabled={cargando} />
-            <button disabled={guardando} onClick={() => navigate('/alpha/articulos/nuevo', { state: { retorno: { filtros, pagina } } })}>Crear artículo</button>
+            <button disabled={guardando} onClick={() => navigate('/inventario/articulos/nuevo', { state: { retorno: { filtros, pagina } } })}>Crear artículo</button>
         </nav>
         {[ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p>
-            <Link className="boton" to="/alpha/categorias"><i className="bi bi-tags" aria-hidden="true" /> Crear o editar categorías</Link>
+            <Link className="boton" to="/inventario/categorias"><i className="bi bi-tags" aria-hidden="true" /> Crear o editar categorías</Link>
         </p>}
         </>}
         {errorCategorias && <p role="alert">No se pudieron cargar las categorías: {errorCategorias}. Recarga la página para reintentar.</p>}
@@ -219,7 +219,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                         <td>{articulo.bodega_sector || '—'}<p>{articulo.ubicacion_bodega || '—'}</p></td>
                         <td>{cantidadConUnidad(articulo.stock_disponible, articulo.unidad_medida)}</td>
                         <td>{cantidadConUnidad(articulo.stock_minimo, articulo.unidad_medida)}</td>
-                        <td><button type="button" disabled={guardando || !articulo.activo} title={!articulo.activo ? 'Artículo inactivo' : undefined} onClick={() => navigate(`/alpha/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button>
+                        <td><button type="button" disabled={guardando || !articulo.activo} title={!articulo.activo ? 'Artículo inactivo' : undefined} onClick={() => navigate(`/inventario/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button>
                             <button type="button" disabled={guardando} onClick={() => editar(articulo)}>Editar</button>
                             <button type="button" aria-expanded={detalleAbierto === articulo.id_articulo} aria-controls={`detalle-articulo-${articulo.id_articulo}`}
                                 onClick={() => setDetalleAbierto(detalleAbierto === articulo.id_articulo ? null : articulo.id_articulo)}>

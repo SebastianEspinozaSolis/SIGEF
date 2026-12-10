@@ -5,7 +5,7 @@
     <link id="icono-sitio" rel="icon" type="image/png" href="/src/assets/logo-fyag.png" />
     <script>
       // El teléfono identifica Gamma antes de cargar React, incluida su pantalla de arranque.
-      if (/^\/gamma(?:\/|$)/.test(location.pathname)) {
+      if (/^\/(?:gamma|terreno)(?:\/|$)/.test(location.pathname)) {
         const icono = document.getElementById('icono-sitio');
         icono.dataset.erp = icono.getAttribute('href');
         icono.href = '/gamma-icon-192-v2.png';

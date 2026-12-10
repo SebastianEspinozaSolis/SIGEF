@@ -26,7 +26,7 @@ function Formulario({ registro, presupuestoInicial, tecnicoInicial, nombreTecnic
         e.preventDefault(); setGuardando(true); setError(null);
         try {
             const r = await api(`/api/obras${registro ? `/${registro.id_obra}` : ''}`, { method: registro ? 'PUT' : 'POST', body: ficha });
-            navigate(`/beta/obras/${r.id_obra}`);
+            navigate(`/obras/${r.id_obra}`);
         } catch (err) { setError(err); }
         finally { setGuardando(false); }
     }
@@ -69,9 +69,9 @@ export default function EditorObra() {
     const nombreTecnicoInicial = tecnicoInicial ? busqueda.get('tecnico') || `Técnico #${tecnicoInicial}` : '';
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/obras/${id}` : null);
     if (cargando) return <p role="status">Cargando obra…</p>;
-    if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver="/beta/obras" reintentar={recargar} />;
+    if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver="/obras" reintentar={recargar} />;
     return <section className="alpha"><h1>{id ? `Editar obra: ${datos?.nombre_obra}` : 'Nueva obra'}</h1>
-        <p><Link className="boton" to="/beta/obras">Volver a obras</Link> · <Link className="boton" to="/beta/categorias-servicio">Categorías de servicio</Link></p>
+        <p><Link className="boton" to="/obras">Volver a obras</Link> · <Link className="boton" to="/servicios/categorias">Categorías de servicio</Link></p>
         {(!id || datos) && <Formulario key={id || `nuevo-${tecnicoInicial}`} registro={datos} presupuestoInicial={busqueda.get('presupuesto')} tecnicoInicial={tecnicoInicial} nombreTecnicoInicial={nombreTecnicoInicial} />}
     </section>;
 }

@@ -61,10 +61,10 @@ export default function EditorTareaServicio() {
     const [parametros] = useSearchParams();
     const categoria = parametros.get('categoria');
     const nombre = parametros.get('nombre');
-    const regreso = categoria ? `/beta/tareas-servicio?${new URLSearchParams({categoria,...(nombre ? {nombre} : {})})}` : '/beta/categorias-servicio';
+    const regreso = categoria ? `/servicios/tareas?${new URLSearchParams({categoria,...(nombre ? {nombre} : {})})}` : '/servicios/categorias';
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/tareas-servicio/${id}` : null);
     // Las tareas nuevas siempre parten de la categoría elegida en el catálogo.
-    if (!id && (!/^[1-9]\d*$/.test(categoria || '') || !Number.isSafeInteger(Number(categoria)))) return <Navigate to="/beta/categorias-servicio" replace />;
+    if (!id && (!/^[1-9]\d*$/.test(categoria || '') || !Number.isSafeInteger(Number(categoria)))) return <Navigate to="/servicios/categorias" replace />;
     if (cargando) return <p role="status">Cargando tarea…</p>;
     if (error) return <ErrorCarga error={error} noEncontrado="Tarea no encontrada" volver={regreso} reintentar={recargar} />;
     return <section className="alpha alpha-tarea"><p><Link className="boton" to={regreso}><i className="bi bi-arrow-left" aria-hidden="true" /> {categoria ? 'Volver a tareas' : 'Volver a categorías de servicio'}</Link></p>

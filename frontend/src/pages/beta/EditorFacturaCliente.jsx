@@ -17,7 +17,7 @@ export default function EditorFacturaCliente(){
     const entradaCliente=parametros.get('id_cliente') || '';
     const cliente=/^[1-9]\d*$/.test(entradaCliente) && Number.isSafeInteger(Number(entradaCliente)) ? entradaCliente : '';
     const nombreCliente=cliente ? parametros.get('cliente') || `Cliente #${cliente}` : '';
-    const regreso=`/beta/facturas-clientes${cliente ? `?${new URLSearchParams({id_cliente:cliente,cliente:nombreCliente})}` : ''}`;
+    const regreso=`/facturas-clientes${cliente ? `?${new URLSearchParams({id_cliente:cliente,cliente:nombreCliente})}` : ''}`;
     const [obra,setObra]=useState(parametros.get('obra') || '');
     const [form,setForm]=useState(()=>({folio:'',fecha_emision:new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }),fecha_vencimiento:'',descuento_general:'0',observaciones:''}));
     const [operacion]=useState(()=>crypto.randomUUID());
@@ -28,7 +28,7 @@ export default function EditorFacturaCliente(){
         e.preventDefault();if(envio.current || !datos || cargando || error)return;
         if(!window.confirm('¿Confirmar la factura? El cobro y sus datos de origen quedarán bloqueados.'))return;
         envio.current=true;setOcupado(true);setFallo('');
-        try{const d=await api('/api/facturas-cliente',{method:'POST',body:{...form,descuento_general:form.descuento_general || '0',id_obra:Number(obra),id_operacion:operacion}});navigate(`/beta/facturas-clientes/${d.id_documento}`);}
+        try{const d=await api('/api/facturas-cliente',{method:'POST',body:{...form,descuento_general:form.descuento_general || '0',id_obra:Number(obra),id_operacion:operacion}});navigate(`/facturas-clientes/${d.id_documento}`);}
         catch(err){setFallo(err.message);}finally{envio.current=false;setOcupado(false);}
     }
     return <section className="alpha"><h1>Nueva factura de cliente</h1><p><Link className="boton" to={regreso}>Volver al listado</Link></p>

@@ -134,7 +134,7 @@ function Pendientes({ envios, snapshot, pendientes, ocupado, online, ejecutar })
             {errores.length > 0 && <details className="gamma-envio-errores" open={item.estado === 'rechazada'}><summary>{item.estado === 'rechazada' ? 'Motivo del rechazo' : 'Avisos de envíos anteriores'}</summary>
                 {errores.map(v => <p key={v.id_operacion_offline}>{typeof v.error === 'string' ? v.error : v.error.mensaje || 'No se pudo enviar el registro.'}</p>)}
             </details>}
-            {item.tipo === 'HOJA' && item.versiones.some(v => v.estado === 'rechazada') && <Link className="gamma-volver" to={`/gamma/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
+            {item.tipo === 'HOJA' && item.versiones.some(v => v.estado === 'rechazada') && <Link className="gamma-volver" to={`/terreno/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
         </article>;
     };
     const porEnviar = envios.filter(item => item.versiones.some(v => v.estado === 'pendiente'));
@@ -193,7 +193,7 @@ function Obras({ snapshot, operaciones }) {
         <div className="gamma-obras">{obras.map(obra=>{
             const unidades = unidadesObra(obra);
             const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
-            return <Link className="gamma-tarjeta gamma-obra-tarjeta" key={obra.id_obra} to={`/gamma/obras/${obra.id_obra}`}>
+            return <Link className="gamma-tarjeta gamma-obra-tarjeta" key={obra.id_obra} to={`/terreno/obras/${obra.id_obra}`}>
                 <div className="gamma-fila"><strong>{obraNombre(obra)}</strong><span className="gamma-etiqueta">{obra.estado}</span></div>
                 <span>{obra.razon_social}</span>
                 <span className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</span>
@@ -271,9 +271,9 @@ function HojaDeObra({usuarioId,snapshot,operaciones,obra,alGuardar}) {
 function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
     const {idObra}=useParams();
     const ubicacionObra = useLocation();
-    const enDetalle = new RegExp(`^/gamma/obras/${idObra}/?$`).test(ubicacionObra.pathname);
+    const enDetalle = new RegExp(`^/terreno/obras/${idObra}/?$`).test(ubicacionObra.pathname);
     const obra=snapshot.obras.find(o=>String(o.id_obra)===idObra);
-    if(!obra) return <section className="gamma-panel"><h2>Obra no disponible</h2><p>La obra no está en los datos descargados o ya finalizó.</p><Link className="gamma-volver" to="/gamma/obras">Volver a mis obras</Link></section>;
+    if(!obra) return <section className="gamma-panel"><h2>Obra no disponible</h2><p>La obra no está en los datos descargados o ya finalizó.</p><Link className="gamma-volver" to="/terreno/obras">Volver a mis obras</Link></section>;
     const hojas=(snapshot.hojas || []).filter(h=>String(h.id_obra)===idObra);
     const locales=operaciones.filter(o=>o.tipo==='HOJA' && String(o.datos.id_obra)===idObra && !['rechazada','sustituida'].includes(o.estado));
     const cierre=operaciones.some(o=>o.tipo==='CIERRE' && String(o.datos.id_obra)===idObra && o.estado!=='rechazada');
@@ -283,7 +283,7 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
     const puedeCerrar=puedeTrabajar && !!unidades.length && unidades.every(t=>hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado==='Completada');
     const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
     const cierrePendiente = operaciones.some(o => o.tipo === 'CIERRE' && String(o.datos.id_obra) === idObra && o.estado === 'pendiente');
-    return <section>{enDetalle && <Link className="gamma-volver" to="/gamma/obras">Volver a mis obras</Link>}
+    return <section>{enDetalle && <Link className="gamma-volver" to="/terreno/obras">Volver a mis obras</Link>}
         <div className="gamma-obra-cabecera"><div className="gamma-fila"><h2>{obraNombre(obra)}</h2><span className="gamma-etiqueta">{obra.estado}</span></div>
             <p>{obra.razon_social}</p><p className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</p></div>
         <Routes>
@@ -313,9 +313,9 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
 export default function PortalGamma() {
     const { usuario, logout } = useAuth();
     const ubicacion = useLocation();
-    const inicio = ['/gamma','/gamma/'].includes(ubicacion.pathname);
+    const inicio = ['/terreno','/terreno/'].includes(ubicacion.pathname);
     // Los formularios de presupuesto y tareas regresan a su obra, incluso al recargar.
-    const obraFormulario = ubicacion.pathname.match(/^\/gamma\/obras\/(\d+)\/(?:presupuesto|tareas\/\d+(?:\/unidades\/\d+)?)\/?$/)?.[1];
+    const obraFormulario = ubicacion.pathname.match(/^\/terreno\/obras\/(\d+)\/(?:presupuesto|tareas\/\d+(?:\/unidades\/\d+)?)\/?$/)?.[1];
     const usuarioId = usuario.id_usuario;
     const [snapshot, setSnapshot] = useState(null);
     const [operaciones, setOperaciones] = useState([]);
@@ -365,8 +365,8 @@ export default function PortalGamma() {
     const envios=[...gruposEnvio.values()];
     const pendientes = envios.filter(item => item.versiones.some(v=>v.estado==='pendiente')).length;
     return <main className="gamma">
-        <header><Link to="/gamma" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
-        {!inicio && <Link className="gamma-volver" to={obraFormulario ? `/gamma/obras/${obraFormulario}` : '/gamma'}>{obraFormulario ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
+        <header><Link to="/terreno" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
+        {!inicio && <Link className="gamma-volver" to={obraFormulario ? `/terreno/obras/${obraFormulario}` : '/terreno'}>{obraFormulario ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
         {error && <p role="alert">{error}</p>}{mensaje && rutaMensaje === ubicacion.pathname && <p role="status">{mensaje}</p>}
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
@@ -377,7 +377,7 @@ export default function PortalGamma() {
                     <p className="gamma-ayuda">Última descarga: {snapshot?.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin datos descargados'}</p>
                     <button className="gamma-principal" disabled={ocupado || !online} onClick={ejecutar}>{ocupado ? 'Procesando...' : pendientes ? 'Actualizar y sincronizar' : 'Descargar datos'}</button>
                 </section>
-                <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/gamma/obras">Mis obras</NavLink><NavLink to="/gamma/materiales">Mis materiales</NavLink><NavLink to="/gamma/recepciones">Recepciones</NavLink><NavLink to="/gamma/pendientes">Pendientes ({pendientes})</NavLink></nav>
+                <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/terreno/obras">Mis obras</NavLink><NavLink to="/terreno/materiales">Mis materiales</NavLink><NavLink to="/terreno/recepciones">Recepciones</NavLink><NavLink to="/terreno/pendientes">Pendientes ({pendientes})</NavLink></nav>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
             <Route path="pendientes" element={<Pendientes envios={envios} snapshot={snapshot} pendientes={pendientes} ocupado={ocupado} online={online} ejecutar={ejecutar} />} />
@@ -385,7 +385,7 @@ export default function PortalGamma() {
             <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="materiales" element={snapshot ? <MisMateriales snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio para consultar tus materiales.</p>} />
             <Route path="recepciones" element={snapshot ? <FormularioTerreno key="FIRMA_RECEPCION" usuarioId={usuarioId} snapshot={snapshot} tipo="FIRMA_RECEPCION" operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
-            <Route path="*" element={<p>Selecciona una opción desde el <Link to="/gamma">inicio de terreno</Link>.</p>} />
+            <Route path="*" element={<p>Selecciona una opción desde el <Link to="/terreno">inicio de terreno</Link>.</p>} />
         </Routes>}
     </main>;
 }

@@ -35,26 +35,26 @@ export default function DetalleObra() {
         finally { setGuardando(false); }
     }
     if (cargando) return <p role="status">Cargando obra…</p>;
-    if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver={gestionaObra?"/beta/obras":"/beta/resumen"} reintentar={recargar} />;
+    if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver={gestionaObra?"/obras":"/resumen"} reintentar={recargar} />;
     if (!datos) return null;
     return <section className="alpha alpha-obra">
-        <p><Link className="boton" to={gestionaObra?"/beta/obras":"/beta/resumen"}><i className="bi bi-arrow-left" aria-hidden="true" /> {gestionaObra?"Volver a obras":"Volver al Resumen"}</Link></p>
+        <p><Link className="boton" to={gestionaObra?"/obras":"/resumen"}><i className="bi bi-arrow-left" aria-hidden="true" /> {gestionaObra?"Volver a obras":"Volver al Resumen"}</Link></p>
         <header className="encabezado-pagina"><div><p className="alpha-obra-referencia">Obra #{id}</p><h1>{datos.nombre_obra}</h1></div>
             <span className="alpha-obra-estado">{datos.estado}</span>
         </header>
         <dl className="presupuesto-datos">
             <div><dt>Cliente</dt><dd>{datos.razon_social}<p>{datos.rut_cliente}</p></dd></div>
-            <div><dt>Presupuesto</dt><dd><Link className="boton" to={`/beta/presupuestos/${datos.id_presupuesto}`}>Presupuesto #{datos.id_presupuesto}</Link><p>{pesos(datos.monto_total)} CLP</p></dd></div>
+            <div><dt>Presupuesto</dt><dd><Link className="boton" to={`/presupuestos/${datos.id_presupuesto}`}>Presupuesto #{datos.id_presupuesto}</Link><p>{pesos(datos.monto_total)} CLP</p></dd></div>
             <div><dt>Servicio</dt><dd>{datos.nombre_servicio}</dd></div>
             <div><dt>Técnico responsable</dt><dd>{datos.tecnico}</dd></div>
             <div><dt>Fecha de creación</dt><dd>{new Date(datos.fecha_creacion).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>
             <div><dt>Materiales</dt><dd>{datos.sin_materiales ? 'No requiere materiales' : 'Con materiales'}</dd></div>
             {datos.fecha_cierre && <div><dt>Fecha de cierre</dt><dd>{new Date(datos.fecha_cierre).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>}
         </dl>
-        {datos.estado==='Finalizada' && [ROLES.ADMIN,ROLES.ADMINISTRACION].includes(usuario.rol) && <nav aria-label="Facturación de la obra"><Link className="boton" to={datos.id_factura_cliente?`/beta/facturas-clientes/${datos.id_factura_cliente}`:`/beta/facturas-clientes/nuevo?obra=${id}`}><i className="bi bi-receipt" aria-hidden="true" /> {datos.id_factura_cliente?'Ver factura de cliente':'Crear factura de cliente'}</Link></nav>}
+        {datos.estado==='Finalizada' && [ROLES.ADMIN,ROLES.ADMINISTRACION].includes(usuario.rol) && <nav aria-label="Facturación de la obra"><Link className="boton" to={datos.id_factura_cliente?`/facturas-clientes/${datos.id_factura_cliente}`:`/facturas-clientes/nuevo?obra=${id}`}><i className="bi bi-receipt" aria-hidden="true" /> {datos.id_factura_cliente?'Ver factura de cliente':'Crear factura de cliente'}</Link></nav>}
         {datos.estado==='En proceso' && datos.tareas_completadas && <p role="status"><strong>{datos.conformidad_recibida ? 'Lista para revisión y finalización.' : 'Tareas completadas. Esperando conformidad del cliente.'}</strong> {datos.conformidad_recibida ? 'Firma recibida.' : 'El técnico debe firmar y sincronizar el cierre antes de finalizar la obra.'}</p>}
         {gestionaObra && ['En proceso', 'Suspendida'].includes(datos.estado) && <section className="alpha-obra-gestion" aria-label="Gestión de la obra">
-            <div className="alpha-acciones-ficha"><Link className="boton" to={`/beta/obras/${id}/editar`}><i className="bi bi-pencil" aria-hidden="true" /> Editar obra</Link>
+            <div className="alpha-acciones-ficha"><Link className="boton" to={`/obras/${id}/editar`}><i className="bi bi-pencil" aria-hidden="true" /> Editar obra</Link>
             <button disabled={guardando} onClick={() => cambiarEstado(datos.estado === 'En proceso' ? 'Suspendida' : 'En proceso')}>{datos.estado === 'En proceso' ? 'Suspender' : 'Reanudar'}</button>{' '}
             {datos.estado === 'En proceso' && <button className="boton-principal" disabled={guardando || !datos.tareas_completadas || !datos.conformidad_recibida} onClick={() => cambiarEstado('Finalizada')}>Finalizar obra</button>}
             <button className="alpha-obra-cancelar" disabled={guardando} onClick={() => cambiarEstado('Cancelada')}>Cancelar obra</button>

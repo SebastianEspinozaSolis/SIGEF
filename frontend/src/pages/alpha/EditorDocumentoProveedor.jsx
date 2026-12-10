@@ -44,7 +44,7 @@ export default function EditorDocumentoProveedor() {
     if (resultado?.clave !== clave) return <p role="status">Cargando documento…</p>;
     if (resultado.error) return <ErrorCarga error={resultado.error}
         noEncontrado="Proveedor o documento no encontrado."
-        volver={resultado.error.status === 404 ? '/alpha/proveedores' : `/alpha/proveedores/${proveedor}/documentos`}
+        volver={resultado.error.status === 404 ? '/compras/proveedores' : `/compras/proveedores/${proveedor}/documentos`}
         etiqueta={resultado.error.status === 404 ? 'Volver a proveedores' : 'Volver al listado'}
         reintentar={() => setVersion((v) => v + 1)} />;
 
@@ -75,7 +75,7 @@ function FormularioDocumento({ proveedor, documento }) {
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState('');
     const [errores, setErrores] = useState({});
-    const regreso = `/alpha/proveedores/${proveedor.id_proveedor}/documentos`;
+    const regreso = `/compras/proveedores/${proveedor.id_proveedor}/documentos`;
     function cambiar(e) { if (e.target.name === 'folio' && !/^[0-9]{0,10}$/.test(e.target.value)) return; if (e.target.name === 'tipo_documento') { setFacturarGuias(false); setGuias([]); setFacturaOriginal(null); } setForm((f) => ({ ...f, [e.target.name]: e.target.value, ...(e.target.name === 'tipo_documento' && { id_documento_referencia: '' }) })); }
     function agregar(linea) {
         siguiente.current += 1;
@@ -292,7 +292,7 @@ function SelectorGuias({ proveedor, seleccionadas, cambiar }) {
             <button type="button" disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
         </>}
         {cargandoDetalle && <p role="status">Cargando materiales de la guía…</p>}{errorDetalle && <p role="alert">{errorDetalle}</p>}
-        {seleccionadas.map(g => <section key={g.id_documento}><h3>Guía {g.folio}</h3><Link className="boton" to={`/alpha/proveedores/${proveedor}/documentos/${g.id_documento}/comprobante`}>Ver comprobante de la guía</Link>
+        {seleccionadas.map(g => <section key={g.id_documento}><h3>Guía {g.folio}</h3><Link className="boton" to={`/compras/proveedores/${proveedor}/documentos/${g.id_documento}/comprobante`}>Ver comprobante de la guía</Link>
             <div className="alpha-tabla"><table><thead><tr><th>Material</th><th>Cantidad</th><th>Costo neto unitario</th><th>Total neto del material</th></tr></thead><tbody>
                 {g.detalles.map(d => <tr key={d.id_detalle_documento}><td>{d.articulo}</td><td>{cantidadVisible(d.cantidad)} {nombreUnidad(d.unidad_medida).toLowerCase()}</td><td>{pesos(d.costo_neto)}</td><td>{pesos(d.desglose.total_neto)}</td></tr>)}
             </tbody></table></div><p>Subtotal: {pesos(g.subtotal)} · Neto: {pesos(g.total_neto)} · IVA: {pesos(g.iva)} · Total: {pesos(g.total)} CLP.</p>

@@ -125,8 +125,8 @@ export default function Resumen() {
             </div>
             <p>Hasta 10 obras, mostrando primero las de menor resultado. La exportación incluye todas dentro del límite del informe.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Obra</th><th>Cliente</th><th>Factura</th><th>Venta neta (CLP)</th><th>NC netas (CLP)</th><th>Costo materiales (CLP)</th><th>Resultado parcial (CLP)</th></tr></thead>
-                <tbody>{(datos.resultados_obras || []).map(o=><tr key={o.id_documento}><td><Link className="boton" to={`/beta/obras/${o.id_obra}`}>{o.nombre_obra || `Obra #${o.id_obra}`}</Link>{o.nombre_obra && <p>Obra #{o.id_obra}</p>}</td><td>{o.razon_social}</td>
-                    <td><Link className="boton" to={`/beta/facturas-clientes/${o.id_documento}`}>{o.folio}</Link></td><td>{pesos(o.venta_neta)}</td><td>{pesos(o.notas_credito_netas)}</td><td>{pesos(o.costo_materiales_neto)}</td><td><strong>{pesos(o.resultado_comercial_parcial)}</strong></td></tr>)}</tbody></table></div>
+                <tbody>{(datos.resultados_obras || []).map(o=><tr key={o.id_documento}><td><Link className="boton" to={`/obras/${o.id_obra}`}>{o.nombre_obra || `Obra #${o.id_obra}`}</Link>{o.nombre_obra && <p>Obra #{o.id_obra}</p>}</td><td>{o.razon_social}</td>
+                    <td><Link className="boton" to={`/facturas-clientes/${o.id_documento}`}>{o.folio}</Link></td><td>{pesos(o.venta_neta)}</td><td>{pesos(o.notas_credito_netas)}</td><td>{pesos(o.costo_materiales_neto)}</td><td><strong>{pesos(o.resultado_comercial_parcial)}</strong></td></tr>)}</tbody></table></div>
             {!datos.resultados_obras?.length && <p>No hay obras facturadas en el mes seleccionado.</p>}
             <h2 id="resumen-situacion">Situación actual</h2>
             <p className="resumen-subtitulo">Saldos y estados a la última actualización, sin limitarse al mes seleccionado.</p>
@@ -142,11 +142,11 @@ export default function Resumen() {
                 <Indicador titulo="Obras en proceso" valor={i.obras_en_proceso} detalle="Obras que actualmente están En proceso." />
             </div>
 
-            <nav aria-label="Gestión financiera"><Link className="boton" to="/alpha/facturas-por-pagar">Facturas por pagar</Link><Link className="boton" to="/beta/facturas-clientes">Facturas de clientes</Link>{usuario.rol === ROLES.ADMIN && <Link className="boton" to="/beta/obras">Revisar obras</Link>}</nav>
+            <nav aria-label="Gestión financiera"><Link className="boton" to="/compras/facturas-por-pagar">Facturas por pagar</Link><Link className="boton" to="/facturas-clientes">Facturas de clientes</Link>{usuario.rol === ROLES.ADMIN && <Link className="boton" to="/obras">Revisar obras</Link>}</nav>
             <h2 id="resumen-cobranza">Facturas de clientes por cobrar</h2><p>Las primeras 10 facturas pendientes, ordenadas por vencimiento.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Cliente</th><th>Folio</th><th>Vencimiento</th><th>Saldo (CLP)</th><th>Acciones</th></tr></thead>
                 <tbody>{(datos.cobros_pendientes || []).map(d=><tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0,10)}</td><td>{clp(d.saldo)}</td>
-                    <td><Link className="boton" to={`/beta/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' '}<Link className="boton" to={`/beta/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
+                    <td><Link className="boton" to={`/facturas-clientes/${d.id_documento}/pagos`}>Registrar cobro</Link>{' '}<Link className="boton" to={`/facturas-clientes/${d.id_documento}`}>Ver factura</Link></td></tr>)}</tbody></table></div>
             {!datos.cobros_pendientes?.length && <p>No hay facturas de clientes con saldo pendiente.</p>}
             <h2 id="resumen-graficos">Actividad en gráficos</h2>
             <div className="resumen-graficos">
@@ -164,7 +164,7 @@ export default function Resumen() {
             <p>Hasta 10 facturas de proveedores por pagar que vencen hoy o en los próximos siete días. La lista completa incluye también las vencidas.</p>
             <div className="alpha-tabla"><table><thead><tr><th>Proveedor</th><th>Folio</th><th>Vencimiento</th><th>Saldo</th><th>Acciones</th></tr></thead>
                 <tbody>{datos.vencimientos.map(d => <tr key={d.id_documento}><td>{d.razon_social}</td><td>{d.folio}</td><td>{String(d.fecha_vencimiento).slice(0, 10)}</td><td>{clp(d.saldo)}</td>
-                    <td><Link className="boton" to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Ver pagos</Link></td></tr>)}</tbody></table></div>
+                    <td><Link className="boton" to={`/compras/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Ver pagos</Link></td></tr>)}</tbody></table></div>
             {!datos.vencimientos.length && <p>No hay facturas próximas a vencer con saldo pendiente.</p>}
             <h2>Movimientos de materiales del mes</h2>
             <details><summary>Cómo interpretar las cantidades</summary><p>Las cantidades se separan por artículo y tipo. Las reversas corrigen el tipo original y pueden producir un neto negativo si revierten otro mes. Uso interno representa asignación, no consumo definitivo.</p></details>

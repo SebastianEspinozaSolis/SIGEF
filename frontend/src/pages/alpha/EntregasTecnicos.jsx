@@ -41,7 +41,7 @@ function ListadoEntregas() {
             <thead><tr><th scope="col">Entrega</th><th scope="col">Técnico receptor</th><th scope="col">Fecha de entrega</th><th scope="col">Recepción</th><th scope="col">Acciones</th></tr></thead>
             <tbody>{datos.registros.map(r => <tr key={r.id_recepcion}><td>#{r.id_recepcion}</td><td><strong>{r.tecnico}</strong></td><td>{r.fecha_entrega ? new Date(r.fecha_entrega).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : '—'}</td>
                 <td><EstadoEntrega firmada={r.firmada} />{r.firmada && <p className="alpha-entrega-fecha">{fecha(r.fecha_firma)}</p>}</td>
-                <td><Link className="boton" to={`/alpha/entregas-tecnicos/${r.id_recepcion}`}><i className="bi bi-box-seam" aria-hidden="true" /> Ver entrega</Link></td></tr>)}</tbody>
+                <td><Link className="boton" to={`/inventario/entregas-tecnicos/${r.id_recepcion}`}><i className="bi bi-box-seam" aria-hidden="true" /> Ver entrega</Link></td></tr>)}</tbody>
         </table></div>{!datos.total && <p>No hay entregas para estos filtros.</p>}
         <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} /></>}
     </section>;
@@ -51,10 +51,10 @@ function DetalleEntrega({ id }) {
     const [verFirma, setVerFirma] = useState(false);
     const firma = useRegistro(verFirma ? `/api/entregas-tecnicos/${id}/firma` : null);
     return <section className="alpha alpha-entrega">
-        {!error && <Link className="boton" to="/alpha/entregas-tecnicos"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a entregas a técnicos</Link>}
+        {!error && <Link className="boton" to="/inventario/entregas-tecnicos"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a entregas a técnicos</Link>}
         <h1>{error ? 'Entrega no disponible' : `Entrega #${id}`}</h1>
         {cargando && <p role="status">Cargando entrega…</p>}
-        {error && <ErrorCarga error={error} noEncontrado="Entrega no encontrada" volver="/alpha/entregas-tecnicos" etiqueta="Volver a entregas a técnicos" reintentar={!error.status || error.status>=500 ? recargar : undefined} />}
+        {error && <ErrorCarga error={error} noEncontrado="Entrega no encontrada" volver="/inventario/entregas-tecnicos" etiqueta="Volver a entregas a técnicos" reintentar={!error.status || error.status>=500 ? recargar : undefined} />}
         {datos && <>
             <dl className="alpha-campos alpha-entrega-datos">
                 <div><dt>Técnico receptor</dt><dd>{datos.tecnico}</dd></div>

@@ -40,13 +40,13 @@ function HistorialArticulo({ id, conteo }) {
         new Date(ultimoAjuste.fecha_hora).getTime() > new Date(referencia.datos.fecha_finalizacion).getTime();
     function volverAlHistorial() {
         // La referencia del conteo solo corresponde al ajuste que se está preparando.
-        if (conteo) { navigate(`/alpha/articulos/${id}/movimientos`, { replace: true, state: null }); return; }
+        if (conteo) { navigate(`/inventario/articulos/${id}/movimientos`, { replace: true, state: null }); return; }
         setMostrarFormulario(false); setPagina(1); recargar();
     }
     return <section className="alpha alpha-cardex">
-        {conteo ? <Link className="boton" to={`/alpha/inventario-fisico/${conteo.id}`}><i className="bi bi-arrow-left" aria-hidden="true" /> Volver al conteo #{conteo.id}</Link> : mostrarFormulario
+        {conteo ? <Link className="boton" to={`/inventario/conteos/${conteo.id}`}><i className="bi bi-arrow-left" aria-hidden="true" /> Volver al conteo #{conteo.id}</Link> : mostrarFormulario
             ? <button type="button" onClick={volverAlHistorial}>Volver al historial</button>
-            : <Link className="boton" to="/alpha/articulos">Volver a artículos</Link>}
+            : <Link className="boton" to="/inventario/articulos">Volver a artículos</Link>}
         <header className="encabezado-pagina">
             <h1>{conteo ? 'Ajuste por conteo' : mostrarFormulario ? 'Nuevo movimiento' : 'Movimientos del artículo'}</h1>
             {!mostrarFormulario && datos && !error && !cargando && <button type="button" className="boton-principal" disabled={!datos.articulo.activo} onClick={() => setMostrarFormulario(true)}>
@@ -54,7 +54,7 @@ function HistorialArticulo({ id, conteo }) {
             </button>}
         </header>
         {error && <ErrorCarga mostrarVolver={false} error={error} noEncontrado="Artículo no encontrado."
-            volver="/alpha/articulos" etiqueta="Volver a artículos"
+            volver="/inventario/articulos" etiqueta="Volver a artículos"
             reintentar={recargar} />}
         {cargando ? <p role="status">Cargando movimientos…</p> : !error && datos && <>
             <div className="alpha-cardex-articulo">
@@ -89,7 +89,7 @@ function HistorialArticulo({ id, conteo }) {
                 {tipo==='AJUSTE' && referencia.datos && Number(referencia.datos.diferencia_pendiente)===0 && <p role="status">La diferencia de este conteo ya está ajustada.</p>}
                 {(tipo!=='AJUSTE' || (referencia.datos && Number(referencia.datos.diferencia_pendiente)!==0)) && <BorradorMovimiento disponible={referencia.datos?.stock_disponible ?? datos.articulo.stock_disponible} key={tipo} conteo={tipo==='AJUSTE'?referencia.datos:null} justificacionInicial={conteo && tipo === 'AJUSTE' ? `Diferencia detectada en conteo #${conteo.id}. ` : ''} tipo={tipo} unidad={datos.articulo.unidad_medida} idArticulo={id} onConfirmado={() => {
                     if (conteo) {
-                        navigate(`/alpha/inventario-fisico/${conteo.id}`, { replace: true, state: { ajusteRegistrado: { idInventario: String(conteo.id), mensaje: 'Ajuste registrado correctamente.' } } });
+                        navigate(`/inventario/conteos/${conteo.id}`, { replace: true, state: { ajusteRegistrado: { idInventario: String(conteo.id), mensaje: 'Ajuste registrado correctamente.' } } });
                         return;
                     }
                     volverAlHistorial();

@@ -45,7 +45,7 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
     const navigate = useNavigate();
     const location = useLocation();
     const modificado = useRef(false);
-    const regreso = `/alpha/${tipo}${location.search}`;
+    const regreso = `${tipo === 'clientes' ? '/clientes' : tipo === 'proveedores' ? '/compras/proveedores' : '/inventario/categorias'}${location.search}`;
     const { usuario } = useAuth();
     const configuracion = fichas[tipo];
     const { titulo, id, campos } = configuracion;
@@ -244,7 +244,7 @@ export default function Fichas({ tipo, registroInicial = null, soloFormulario = 
     return (
         <section className="alpha">
             {tipo !== 'categorias' && <div>{soloFormulario ? <button type="button" disabled={guardando} onClick={volver}>Volver al listado</button> : <Link className="boton" to="/">Volver al inicio</Link>}</div>}
-            {tipo === 'categorias' && [ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p><Link className="boton" to="/alpha/articulos">Volver a artículos</Link></p>}
+            {tipo === 'categorias' && [ROLES.ADMIN, ROLES.BODEGA].includes(usuario.rol) && <p><Link className="boton" to="/inventario/articulos">Volver a artículos</Link></p>}
             <h1>{titulo}</h1>
             <p>Los campos con * son obligatorios.</p>
             {errorRegiones && <p role="alert">No se pudo cargar el listado de regiones: {errorRegiones}

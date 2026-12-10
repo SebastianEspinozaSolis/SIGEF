@@ -117,7 +117,7 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
             const r = await api(`/api/presupuestos${registro ? `/${registro.id_presupuesto}` : ''}`, {
                 method: registro ? 'PUT' : 'POST', body: { id_cliente: cliente, id_categoria_servicio: categoria, detalles: detalles.map(({ id_tarea, descripcion, cantidad, precio_neto_unitario }) => ({ id_tarea, descripcion, cantidad, precio_neto_unitario })) },
             });
-            navigate(registro ? '/beta/presupuestos' : `/beta/presupuestos/${r.id_presupuesto}`, { replace: true, state: { mensaje: 'Presupuesto guardado correctamente.' } });
+            navigate(registro ? '/presupuestos' : `/presupuestos/${r.id_presupuesto}`, { replace: true, state: { mensaje: 'Presupuesto guardado correctamente.' } });
         } catch (err) { setError(err); }
         finally { setGuardando(false); }
     }
@@ -127,7 +127,7 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         setGuardando(true); setError(null);
         try {
             await api(`/api/presupuestos/${registro.id_presupuesto}/estado`, { method: 'PATCH', body: { estado } });
-            navigate('/beta/presupuestos');
+            navigate('/presupuestos');
         } catch (err) { setError(err); }
         finally { setGuardando(false); }
     }
@@ -145,8 +145,8 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
             <tbody>{detalles.map(d => <tr key={d.id_tarea}><td>{d.descripcion}</td><td>{Number(d.cantidad)}</td><td>{pesos(d.precio_neto_unitario)}</td><td>{pesos(subtotalLinea(d))}</td></tr>)}</tbody></table></div>
         <TotalesPresupuesto subtotal={subtotal} iva={iva} />
         {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
-            ? <Link className="boton-principal" to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
-            : <Link className="boton-principal" to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
+            ? <Link className="boton-principal" to={`/obras/${registro.id_obra}`}>Ver obra</Link>
+            : <Link className="boton-principal" to={`/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
     </>;
     return <>
         {registro && <dl className="presupuesto-datos">
@@ -178,8 +178,8 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         {modificado && <p>Guarda los cambios antes de aprobar o rechazar.</p>}
         {editable && registro?.estado === 'Pendiente' && <section className="presupuesto-decision"><h2>Decisión del presupuesto</h2><p>La decisión se aplica a la versión guardada y cierra su edición.</p><button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Aprobado')}>Aprobar</button> <button disabled={guardando || creandoTarea || modificado} onClick={() => decidir('Rechazado')}>Rechazar</button></section>}
         {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
-            ? <Link className="boton" to={`/beta/obras/${registro.id_obra}`}>Ver obra</Link>
-            : <Link className="boton" to={`/beta/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
+            ? <Link className="boton" to={`/obras/${registro.id_obra}`}>Ver obra</Link>
+            : <Link className="boton" to={`/obras/nuevo?presupuesto=${registro.id_presupuesto}`}>Crear obra con este presupuesto</Link>}</p>}
         {error && <div role="alert"><p>{error.message}</p>{Object.entries(error.errores || {}).map(([campo, mensaje]) => <p key={campo}>{mensaje}</p>)}</div>}
     </>;
 }
@@ -195,9 +195,9 @@ export default function EditorPresupuesto() {
     const filtro = clienteInicial ? `?${new URLSearchParams({ id_cliente: clienteInicial, cliente: nombreClienteInicial })}` : '';
     const { datos, error, cargando, recargar } = useRegistro(id ? `/api/presupuestos/${id}` : null);
     if (cargando) return <p role="status">Cargando presupuesto…</p>;
-    if (error) return <ErrorCarga error={error} noEncontrado="Presupuesto no encontrado" volver="/beta/presupuestos" reintentar={recargar} />;
+    if (error) return <ErrorCarga error={error} noEncontrado="Presupuesto no encontrado" volver="/presupuestos" reintentar={recargar} />;
     return <section className="alpha alpha-presupuesto">
-        <p><Link className="boton" to={`/beta/presupuestos${filtro}`}>Volver a presupuestos</Link></p>
+        <p><Link className="boton" to={`/presupuestos${filtro}`}>Volver a presupuestos</Link></p>
         <header className="encabezado-pagina"><h1>{id ? `Presupuesto #${id}` : 'Nuevo presupuesto'}</h1></header>
         {ubicacion.state?.mensaje && <p role="status">{ubicacion.state.mensaje}</p>}
         {(!id || datos) && <Formulario key={id || `nuevo-${clienteInicial}`} registro={datos} clienteInicial={clienteInicial} nombreClienteInicial={nombreClienteInicial} />}

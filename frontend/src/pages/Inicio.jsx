@@ -58,7 +58,7 @@ export default function Inicio() {
             {errorTerreno && <p role="alert">{errorTerreno}</p>}
 
             {usuario.rol === ROLES.TECNICO && (
-                <Link to="/gamma/" onClick={abrirTerreno} className="inicio-terreno">
+                <Link to="/terreno/" onClick={abrirTerreno} className="inicio-terreno">
                     <i className="bi bi-phone" aria-hidden="true" />
                     <span>
                         <strong>Ir al portal de terreno</strong>

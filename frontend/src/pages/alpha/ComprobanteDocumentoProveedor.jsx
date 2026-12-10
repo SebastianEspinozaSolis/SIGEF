@@ -28,7 +28,7 @@ export default function ComprobanteDocumentoProveedor() {
     const [errorDescarga, setErrorDescarga] = useState('');
     const [descuentoAbierto, setDescuentoAbierto] = useState(null);
     const clave = `${proveedor}-${id}-${version}`;
-    const regreso = `/alpha/proveedores/${proveedor}/documentos`;
+    const regreso = `/compras/proveedores/${proveedor}/documentos`;
     useEffect(() => {
         let vigente = true;
         api(`/api/documentos-proveedor/${proveedor}/${id}`)
@@ -46,7 +46,7 @@ export default function ComprobanteDocumentoProveedor() {
 
     if (resultado?.clave !== clave) return <p role="status">Cargando comprobante…</p>;
     if (resultado.error) return <ErrorCarga error={resultado.error} noEncontrado="Documento no encontrado."
-        volver={resultado.error.status === 404 ? '/alpha/proveedores' : regreso}
+        volver={resultado.error.status === 404 ? '/compras/proveedores' : regreso}
         etiqueta={resultado.error.status === 404 ? 'Volver a proveedores' : 'Volver al listado'}
         reintentar={() => setVersion(v => v + 1)} />;
 

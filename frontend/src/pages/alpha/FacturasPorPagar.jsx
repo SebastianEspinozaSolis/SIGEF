@@ -32,8 +32,8 @@ export default function FacturasPorPagar() {
                         <p>{d.vencida?'Vencida':'Sin vencer'}</p></td>
                     <td><strong>{pesos(d.saldo_pendiente)}</strong>
                         {(Number(d.total_pagado)>0 || Number(d.total_notas_credito)>0) && <p>Pago o rebaja parcial</p>}</td>
-                    <td><div className="alpha-acciones-ficha"><Link className="boton" state={{desdeFacturasPorPagar:true}} to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Registrar pago</Link>
-                        <Link className="boton" to={`/alpha/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/comprobante`}>Ver comprobante</Link>
+                    <td><div className="alpha-acciones-ficha"><Link className="boton" state={{desdeFacturasPorPagar:true}} to={`/compras/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/pagos`}>Registrar pago</Link>
+                        <Link className="boton" to={`/compras/proveedores/${d.id_proveedor}/documentos/${d.id_documento}/comprobante`}>Ver comprobante</Link>
                         <div className="alpha-acciones-detalle"><button type="button" aria-expanded={detalleAbierto===d.id_documento} aria-controls={`detalle-pago-${d.id_documento}`} onClick={()=>setDetalleAbierto(detalleAbierto===d.id_documento?null:d.id_documento)}>{detalleAbierto===d.id_documento?'Ocultar detalle':'Ver detalle'}</button></div>
                     </div></td>
                 </tr>{detalleAbierto===d.id_documento && <tr id={`detalle-pago-${d.id_documento}`}><td colSpan={5}>

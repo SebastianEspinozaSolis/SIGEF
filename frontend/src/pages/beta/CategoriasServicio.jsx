@@ -36,7 +36,7 @@ export default function CategoriasServicio() {
         } catch (err) { if (editar) setFalloEdicion(err.errores?.nombre_servicio || err.message); else setFallo(err); }
         finally { setGuardando(false); }
     }
-    return <section className="alpha"><Link className="boton" to="/beta/presupuestos">Volver a presupuestos</Link><h1>Categorías de servicio</h1>
+    return <section className="alpha"><Link className="boton" to="/presupuestos">Volver a presupuestos</Link><h1>Categorías de servicio</h1>
         {comercial && <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando}>
             <legend>Crear categoría</legend>
             <label>Nombre * <input required maxLength={80} value={ficha.nombre_servicio} onChange={e => setFicha({ ...ficha, nombre_servicio: e.target.value })} /></label>
@@ -60,7 +60,7 @@ export default function CategoriasServicio() {
                             <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
                             <button type="button" disabled={guardando} onClick={() => setEdicion(null)}>Cancelar</button>
                         </form>
-                    </td> : <><td>{c.nombre_servicio}</td><td>{comercial && <button disabled={guardando} onClick={() => { setEdicion({ ...c }); setFalloEdicion(''); }}>Editar</button>} <button type="button" disabled={guardando} onClick={() => navigate(`/beta/tareas-servicio?${new URLSearchParams({categoria:c.id_categoria_servicio,nombre:c.nombre_servicio})}`)}>Ver tareas</button></td></>}
+                    </td> : <><td>{c.nombre_servicio}</td><td>{comercial && <button disabled={guardando} onClick={() => { setEdicion({ ...c }); setFalloEdicion(''); }}>Editar</button>} <button type="button" disabled={guardando} onClick={() => navigate(`/servicios/tareas?${new URLSearchParams({categoria:c.id_categoria_servicio,nombre:c.nombre_servicio})}`)}>Ver tareas</button></td></>}
                 </tr>)}</tbody>
             </table></div>
         </>}

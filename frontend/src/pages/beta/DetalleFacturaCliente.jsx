@@ -19,7 +19,7 @@ function NuevaNota({documento}){
     const cambiar=(campo,valor)=>setForm({...form,[campo]:valor});
     async function guardar(e){e.preventDefault();if(envio.current)return;
         envio.current=true;setOcupado(true);setFallo('');
-        try{const d=await api(`/api/facturas-cliente/${documento.id_documento}/notas-credito`,{method:'POST',body:form});navigate(`/beta/facturas-clientes/${d.id_documento}`);}
+        try{const d=await api(`/api/facturas-cliente/${documento.id_documento}/notas-credito`,{method:'POST',body:form});navigate(`/facturas-clientes/${d.id_documento}`);}
         catch(err){setFallo(err.message);}finally{envio.current=false;setOcupado(false);}
     }
     const tasa=Number(documento.tasa_iva ?? 19);
@@ -38,19 +38,19 @@ export default function DetalleFacturaCliente(){
     const [fallo,setFallo]=useState('');const [ocupado,setOcupado]=useState(false);
     async function pdf(){setOcupado(true);setFallo('');try{await descargar(`/api/facturas-cliente/${id}/pdf`,`documento-cliente-${id}.pdf`);}catch(err){setFallo(err.message);}finally{setOcupado(false);}}
     if(cargando)return <p role="status">Cargando documento…</p>;
-    if(error)return <ErrorCarga error={error} volver="/beta/facturas-clientes" noEncontrado="Documento no encontrado" reintentar={recargar} />;
+    if(error)return <ErrorCarga error={error} volver="/facturas-clientes" noEncontrado="Documento no encontrado" reintentar={recargar} />;
     if(!datos)return null;
     const nota=datos.tipo_documento==='nota_credito';
     return <section className="alpha">
-        <p><Link className="boton" to="/beta/facturas-clientes"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a facturas de clientes</Link></p>
+        <p><Link className="boton" to="/facturas-clientes"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a facturas de clientes</Link></p>
         <header className="encabezado-pagina"><h1>{nota?'Nota de crédito':'Factura de cliente'} · Folio {datos.folio}</h1></header>
         <nav aria-label="Acciones del documento">
             <button type="button" disabled={ocupado} onClick={pdf}><i className="bi bi-file-earmark-pdf" aria-hidden="true" /> {ocupado ? 'Generando PDF…' : 'Descargar PDF'}</button>
-            {!nota && <Link className="boton" to={`/beta/facturas-clientes/${id}/pagos`}>Registrar cobro o ver abonos</Link>}
+            {!nota && <Link className="boton" to={`/facturas-clientes/${id}/pagos`}>Registrar cobro o ver abonos</Link>}
         </nav>
-        {nota && <p>Factura original: <Link className="boton" to={`/beta/facturas-clientes/${datos.id_documento_referencia}`}>{datos.folio_referencia}</Link></p>}
+        {nota && <p>Factura original: <Link className="boton" to={`/facturas-clientes/${datos.id_documento_referencia}`}>{datos.folio_referencia}</Link></p>}
         <ResumenFacturaCliente datos={datos} />{datos.observaciones && <section className="alpha-nota-documento"><h2><i className="bi bi-chat-left-text" aria-hidden="true" /> {nota ? 'Motivo de la nota de crédito' : 'Observaciones'}</h2><p>{datos.observaciones}</p></section>}
-        {!!datos.notas?.length && <><h2>Notas de crédito aplicadas</h2><ul>{datos.notas.map(n=><li key={n.id_documento}><Link className="boton" to={`/beta/facturas-clientes/${n.id_documento}`}>Nota de crédito {n.folio}</Link></li>)}</ul></>}
+        {!!datos.notas?.length && <><h2>Notas de crédito aplicadas</h2><ul>{datos.notas.map(n=><li key={n.id_documento}><Link className="boton" to={`/facturas-clientes/${n.id_documento}`}>Nota de crédito {n.folio}</Link></li>)}</ul></>}
         {!nota && Number(datos.saldo_pendiente)>0 && <NuevaNota key={id} documento={datos} />}
         {fallo && <p role="alert">{fallo}</p>}<p>Registro interno de SIGEF; no reemplaza la emisión tributaria ante el SII.</p>
     </section>;

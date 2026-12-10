@@ -21,7 +21,7 @@ export default function Obras() {
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/obras?estado=${encodeURIComponent(estado)}&id_cliente=${encodeURIComponent(cliente)}&id_tecnico=${encodeURIComponent(tecnico)}`);
     return <section className="alpha">
         <header className="encabezado-pagina"><h1>Obras</h1>
-            <Link to={`/beta/obras/nuevo${tecnico ? `?${new URLSearchParams({ id_tecnico: tecnico, tecnico: nombreTecnico })}` : ''}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva obra</Link>
+            <Link to={`/obras/nuevo${tecnico ? `?${new URLSearchParams({ id_tecnico: tecnico, tecnico: nombreTecnico })}` : ''}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva obra</Link>
         </header>
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
@@ -40,7 +40,7 @@ export default function Obras() {
         {cargando && <p role="status">Cargando…</p>}
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Obras registradas</caption><thead><tr><th>Nombre</th><th>Cliente</th><th>Servicio</th><th>Técnico</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>{datos.registros.map(o => <tr key={o.id_obra}><td>{o.nombre_obra}</td><td>{o.razon_social}</td><td>{o.nombre_servicio}</td><td>{o.tecnico}</td><td>{o.estado}{o.estado==='En proceso' && o.tareas_completadas && <p><strong>Tareas completadas: revisar y finalizar</strong></p>}</td>
-                <td><button type="button" onClick={() => navigate(`/beta/obras/${o.id_obra}`)}>Ver obra</button>{['En proceso', 'Suspendida'].includes(o.estado) && <> · <button type="button" onClick={() => navigate(`/beta/obras/${o.id_obra}/editar`)}>Editar</button></>}</td>
+                <td><button type="button" onClick={() => navigate(`/obras/${o.id_obra}`)}>Ver obra</button>{['En proceso', 'Suspendida'].includes(o.estado) && <> · <button type="button" onClick={() => navigate(`/obras/${o.id_obra}/editar`)}>Editar</button></>}</td>
             </tr>)}</tbody></table></div>
             {!datos.total && <p>No hay obras.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} etiqueta="Paginación" />

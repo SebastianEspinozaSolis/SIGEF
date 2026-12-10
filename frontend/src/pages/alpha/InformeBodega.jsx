@@ -36,7 +36,7 @@ export default function InformeBodega() {
         finally { setExportando(false); }
     }
     return <section className="alpha alpha-informe">
-        <Link className="boton" to="/alpha/articulos"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a artículos</Link>
+        <Link className="boton" to="/inventario/articulos"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a artículos</Link>
         <header className="encabezado-pagina">
             <h1>Informe de bodega</h1>
             {datos && <button type="button" className="boton-principal" disabled={exportando || cargando} onClick={pdf}>

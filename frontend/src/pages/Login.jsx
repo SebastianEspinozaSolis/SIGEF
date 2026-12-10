@@ -21,7 +21,7 @@ export default function Login({ terreno = false }) {
     // Si ya hay sesión, no tiene sentido ver el login
     if (cargando) return <p>Cargando...</p>;
     if (volverAlErp) return <Navigate to="/" replace />;
-    if (usuario) return <Navigate to={terreno ? '/gamma/' : '/'} replace />;
+    if (usuario) return <Navigate to={terreno ? '/terreno/' : '/'} replace />;
 
     async function enviar(e) {
         e.preventDefault();
@@ -63,7 +63,7 @@ export default function Login({ terreno = false }) {
                 {error && <p role="alert">{error}</p>}
                 <button type="submit" className="login-entrar" disabled={ingresando}>{ingresando ? 'Ingresando…' : 'Entrar'}</button>
                 <p className="login-alternativa">
-                    <Link to={terreno ? '/login' : '/gamma/login'}>
+                    <Link to={terreno ? '/login' : '/terreno/login'}>
                         <i className={`bi ${terreno ? 'bi-building' : 'bi-phone'}`} aria-hidden="true" /> {terreno ? 'Ir al acceso de oficina' : 'Soy técnico: ir al acceso de terreno'}
                     </Link>
                 </p>

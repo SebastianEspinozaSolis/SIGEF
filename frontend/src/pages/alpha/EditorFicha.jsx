@@ -15,7 +15,7 @@ export default function EditorFicha({ tipo }) {
     const { datos: registro, error, cargando, recargar } = useRegistro(id ? `/api/${tipo}/${id}` : null);
     if (id && cargando) return <p role="status">Cargando ficha…</p>;
     if (id && error) return <ErrorCarga error={error}
-        noEncontrado={tipo === 'clientes' ? 'Cliente no encontrado.' : 'Proveedor no encontrado.'} volver={`/alpha/${tipo}${location.search}`} etiqueta="Volver al listado"
+        noEncontrado={tipo === 'clientes' ? 'Cliente no encontrado.' : 'Proveedor no encontrado.'} volver={`${tipo === 'clientes' ? '/clientes' : tipo === 'proveedores' ? '/compras/proveedores' : '/inventario/categorias'}${location.search}`} etiqueta="Volver al listado"
         reintentar={recargar} />;
     return <Fichas key={`${tipo}-${id || 'nuevo'}`} tipo={tipo} soloFormulario registroInicial={id ? registro : null} />;
 }

@@ -3,7 +3,7 @@ export default function gammaPwa() {
     return {
         name: 'gamma-pwa',
         generateBundle(_opciones, bundle) {
-            const archivos = new Set(['/gamma/', '/gamma-icon-192-v2.png', '/gamma-icon-512-v2.png', '/gamma-icon-180-v2.png', '/gamma.webmanifest']);
+            const archivos = new Set(['/terreno/', '/gamma/', '/gamma-icon-192-v2.png', '/gamma-icon-512-v2.png', '/gamma-icon-180-v2.png', '/gamma.webmanifest']);
             const visitar = archivo => {
                 if (!archivo || archivos.has(`/${archivo}`)) return;
                 archivos.add(`/${archivo}`);
@@ -31,9 +31,9 @@ self.addEventListener('activate', evento => evento.waitUntil((async () => {
 self.addEventListener('fetch', evento => {
   const url = new URL(evento.request.url);
   if (evento.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  const terreno = url.pathname === '/gamma' || url.pathname.startsWith('/gamma/');
+  const terreno = ['/terreno', '/gamma'].some(base => url.pathname === base || url.pathname.startsWith(base + '/'));
   if (evento.request.mode === 'navigate' && terreno) {
-    evento.respondWith(fetch(evento.request).catch(() => caches.open(CACHE).then(cache => cache.match('/gamma/'))));
+    evento.respondWith(fetch(evento.request).catch(() => caches.open(CACHE).then(cache => cache.match('/terreno/'))));
   } else if (RECURSOS.includes(url.pathname)) {
     evento.respondWith(caches.open(CACHE).then(async cache => (await cache.match(evento.request)) || fetch(evento.request)));
   }

@@ -134,11 +134,11 @@ function DetalleConteo({ id, mensajeInicial }) {
         guardando={guardando} error={error} />;
 
     return <section className="alpha alpha-conteo">
-        <Link className="boton" to="/alpha/inventario-fisico"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a inventario físico</Link>
+        <Link className="boton" to="/inventario/conteos"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a inventario físico</Link>
         <h1>Conteo #{id}</h1>
         {cargando && <p role="status">Cargando conteo…</p>}
         {errorCarga && <ErrorCarga mostrarVolver={false} error={errorCarga} noEncontrado="Conteo no encontrado."
-            volver="/alpha/inventario-fisico" etiqueta="Volver a inventario físico"
+            volver="/inventario/conteos" etiqueta="Volver a inventario físico"
             reintentar={() => { setCargando(true); setErrorCarga(null); setVersion((v) => v + 1); }} />}
         {!errorCarga && inventario && <>
             <dl className="alpha-informe-indicadores">
@@ -190,7 +190,7 @@ function DetalleConteo({ id, mensajeInicial }) {
                     <td>{enProceso
                         ? <button disabled={guardando} aria-expanded={seleccionado?.id_articulo === d.id_articulo} onClick={() => seleccionar(d)}>Editar</button>
                         : inventario.estado === 'Finalizado' && Number(d.diferencia) !== 0 && (Number(d.diferencia_pendiente)===0 ? <span>Diferencia resuelta</span> : d.es_ultimo_conteo ? <Link className="boton"
-                            to={`/alpha/articulos/${d.id_articulo}/movimientos?conteo=${encodeURIComponent(id)}`}
+                            to={`/inventario/articulos/${d.id_articulo}/movimientos?conteo=${encodeURIComponent(id)}`}
                             state={{ conteo: { id, idArticulo: d.id_articulo } }}>Registrar ajuste</Link> : <span>Existe un conteo finalizado más reciente.</span>)}</td>
                 </tr>{enProceso && seleccionado?.id_articulo === d.id_articulo && <tr><td colSpan={5}>{editor}</td></tr>}</Fragment>)}</tbody>
             </table></div>

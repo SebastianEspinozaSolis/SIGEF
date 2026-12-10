@@ -16,7 +16,7 @@ export default function TareasServicio() {
     const [parametros] = useSearchParams();
     const categoria = parametros.get('categoria');
     // El catálogo se abre desde una categoría; no consulta todas las tareas.
-    if (!categoria) return <Navigate to="/beta/categorias-servicio" replace />;
+    if (!categoria) return <Navigate to="/servicios/categorias" replace />;
     return <ListadoTareas key={categoria} categoria={categoria} nombre={parametros.get('nombre')} />;
 }
 
@@ -30,9 +30,9 @@ function ListadoTareas({ categoria, nombre }) {
     if (activo) filtros.set('activo',activo);
     const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/tareas-servicio?${filtros}`);
     return <section className="alpha">
-        <Link className="boton" to="/beta/categorias-servicio"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a categorías de servicio</Link>
+        <Link className="boton" to="/servicios/categorias"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a categorías de servicio</Link>
         <header className="encabezado-pagina"><h1>Tareas de servicio{nombre ? `: ${nombre}` : ''}</h1>
-            {comercial && <Link to={`/beta/tareas-servicio/nuevo${contexto}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva tarea</Link>}
+            {comercial && <Link to={`/servicios/tareas/nuevo${contexto}`} className="boton-principal"><i className="bi bi-plus-lg" aria-hidden="true" /> Nueva tarea</Link>}
         </header>
         <h2>Registros</h2><div className="alpha-filtros">
             <label>Buscar tarea <input type="search" maxLength={150} value={q} onChange={e => buscar(e.target.value)} /></label>
@@ -41,7 +41,7 @@ function ListadoTareas({ categoria, nombre }) {
         {error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
         {cargando && <p role="status">Cargando tareas…</p>}
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Catálogo de tareas</caption><thead><tr><th>Tarea</th>{comercial && <th>Precio neto (CLP)</th>}<th>Estado</th><th>Acciones</th></tr></thead>
-            <tbody>{datos.registros.map(t => <tr key={t.id_tarea}><td>{t.nombre_tarea}</td>{comercial && <td>{pesos(t.precio_neto)}</td>}<td>{t.activo ? 'Activo' : 'Inactivo'}</td><td><button onClick={() => navigate(`/beta/tareas-servicio/${t.id_tarea}/editar${contexto}`)}>{comercial ? 'Editar' : 'Editar checklist'}</button></td></tr>)}</tbody>
+            <tbody>{datos.registros.map(t => <tr key={t.id_tarea}><td>{t.nombre_tarea}</td>{comercial && <td>{pesos(t.precio_neto)}</td>}<td>{t.activo ? 'Activo' : 'Inactivo'}</td><td><button onClick={() => navigate(`/servicios/tareas/${t.id_tarea}/editar${contexto}`)}>{comercial ? 'Editar' : 'Editar checklist'}</button></td></tr>)}</tbody>
         </table></div>{!datos.total && <p>No hay tareas registradas.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} />
         </>}

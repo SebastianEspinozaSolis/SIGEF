@@ -19,7 +19,7 @@ export default function Tecnicos() {
                 <td><strong>{t.nombres} {t.apellidos}</strong></td>
                 <td><div className="alpha-tecnico-carga"><span><strong>{t.obras_en_proceso}</strong> en proceso</span>
                     <span><strong>{t.obras_suspendidas}</strong> suspendidas</span></div></td>
-                <td><div className="alpha-acciones-ficha"><Link className="boton" to={`/beta/obras?${new URLSearchParams({ id_tecnico: t.id_usuario, tecnico: `${t.nombres} ${t.apellidos}` })}`}><i className="bi bi-building" aria-hidden="true" /> Ver obras</Link></div></td>
+                <td><div className="alpha-acciones-ficha"><Link className="boton" to={`/obras?${new URLSearchParams({ id_tecnico: t.id_usuario, tecnico: `${t.nombres} ${t.apellidos}` })}`}><i className="bi bi-building" aria-hidden="true" /> Ver obras</Link></div></td>
             </tr>)}</tbody>
         </table></div>
         {!datos.total && <p>{q ? 'No hay técnicos que coincidan con la búsqueda.' : 'No hay técnicos activos.'}</p>}

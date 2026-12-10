@@ -15,7 +15,7 @@ export default function EditorArticulo() {
     const { datos: registro, error, cargando, recargar } = useRegistro(id ? `/api/articulos/${id}` : null);
     if (id && cargando) return <p role="status">Cargando artículo…</p>;
     if (id && error) return <ErrorCarga error={error}
-        noEncontrado="Artículo no encontrado." volver="/alpha/articulos" etiqueta="Volver al catálogo" estado={location.state?.retorno}
+        noEncontrado="Artículo no encontrado." volver="/inventario/articulos" etiqueta="Volver al catálogo" estado={location.state?.retorno}
         reintentar={recargar} />;
     return <Articulos key={id || 'nuevo'} soloFormulario registroInicial={id ? registro : null} />;
 }

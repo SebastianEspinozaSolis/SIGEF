@@ -26,10 +26,10 @@ export default function Presupuestos() {
     return <section className="alpha">
         <header className="encabezado-pagina">
             <h1>{soloAprobados ? 'Presupuestos aprobados' : 'Presupuestos'}</h1>
-            {!soloAprobados && <Link className="boton-principal" to={`/beta/presupuestos/nuevo${cliente ? `?${new URLSearchParams({ id_cliente: cliente, cliente: nombreCliente })}` : ''}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Nuevo presupuesto</Link>}
+            {!soloAprobados && <Link className="boton-principal" to={`/presupuestos/nuevo${cliente ? `?${new URLSearchParams({ id_cliente: cliente, cliente: nombreCliente })}` : ''}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Nuevo presupuesto</Link>}
         </header>
-        <p><Link className="boton" to="/beta/categorias-servicio">{soloAprobados ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link></p>
-        {gestionaObras && <p><Link className="boton" to="/beta/obras">Obras</Link></p>}
+        <p><Link className="boton" to="/servicios/categorias">{soloAprobados ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link></p>
+        {gestionaObras && <p><Link className="boton" to="/obras">Obras</Link></p>}
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
             const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
             setPagina(1); setParametros(nuevos);
@@ -44,9 +44,9 @@ export default function Presupuestos() {
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Presupuestos registrados</caption><thead><tr><th>Número</th><th>Cliente</th><th>Monto total (CLP)</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>{datos.registros.map(p => <tr key={p.id_presupuesto}>
                 <td>{p.id_presupuesto}</td><td>{p.razon_social}</td><td>{pesos(p.monto_total)}</td><td>{p.estado}</td>
-                <td><div className="alpha-acciones-ficha"><button type="button" onClick={() => navigate(`/beta/presupuestos/${p.id_presupuesto}`)}>{p.estado === 'Pendiente' ? 'Ver / editar' : 'Ver'}</button>
-                    {gestionaObras && p.estado === 'Aprobado' && !p.id_obra && <Link className="boton" to={`/beta/obras/nuevo?presupuesto=${p.id_presupuesto}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Crear obra</Link>}
-                    {gestionaObras && p.id_obra && <button type="button" onClick={() => navigate(`/beta/obras/${p.id_obra}`)}>Ver obra</button>}</div></td>
+                <td><div className="alpha-acciones-ficha"><button type="button" onClick={() => navigate(`/presupuestos/${p.id_presupuesto}`)}>{p.estado === 'Pendiente' ? 'Ver / editar' : 'Ver'}</button>
+                    {gestionaObras && p.estado === 'Aprobado' && !p.id_obra && <Link className="boton" to={`/obras/nuevo?presupuesto=${p.id_presupuesto}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Crear obra</Link>}
+                    {gestionaObras && p.id_obra && <button type="button" onClick={() => navigate(`/obras/${p.id_obra}`)}>Ver obra</button>}</div></td>
             </tr>)}</tbody></table></div>
             {!datos.total && <p>No hay presupuestos.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} etiqueta="Paginación" />

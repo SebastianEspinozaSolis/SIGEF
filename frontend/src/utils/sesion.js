@@ -13,7 +13,7 @@ export function cerrarSesiones(almacenamiento = globalThis.localStorage) {
 }
 
 export function configuracionSesion(pathname) {
-    const terreno = pathname === '/gamma' || pathname.startsWith('/gamma/');
+    const terreno = ['/terreno', '/gamma'].some(base => pathname === base || pathname.startsWith(`${base}/`));
     return { area: terreno ? 'gamma' : 'erp', inactividad: !terreno, claveToken: terreno ? 'gamma-token' : 'token' };
 }
 

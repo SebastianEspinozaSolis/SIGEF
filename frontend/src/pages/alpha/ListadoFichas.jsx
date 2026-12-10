@@ -31,7 +31,7 @@ export default function ListadoFichas({ tipo }) {
     const pagina = Number.isSafeInteger(paginaEntrada) && paginaEntrada > 0 ? paginaEntrada : 1;
     const { titulo, id, campos } = fichas[tipo];
     const esFicha = tipo === 'clientes' || tipo === 'proveedores';
-    const base = `/alpha/${tipo}`;
+    const base = `${tipo === 'clientes' ? '/clientes' : tipo === 'proveedores' ? '/compras/proveedores' : '/inventario/categorias'}`;
     const { datos, error, cargando, recargar } = useRegistro(`/api/${tipo}?${new URLSearchParams({ q: busqueda, pagina })}`, 250);
     const errorListado = error?.message;
     function cambiarConsulta(q, pagina) {
@@ -78,10 +78,10 @@ export default function ListadoFichas({ tipo }) {
                         </ul></details> : <p>{tituloArea}: sin contactos</p>}</div>)}</td>}
                         <td><div className="alpha-acciones-ficha">
                             <Link className="boton" to={`${base}/${registro[id]}/editar${location.search}`}>Editar</Link>{tipo === 'clientes' && <>
-                            <Link className="boton" to={`/beta/presupuestos?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Presupuestos</Link>
-                            {usuario.rol === ROLES.ADMIN && <Link className="boton" to={`/beta/obras?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Obras</Link>}
-                            {[ROLES.ADMIN, ROLES.ADMINISTRACION].includes(usuario.rol) && <Link className="boton" to={`/beta/facturas-clientes?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Documentos</Link>}
-                        </>}{tipo === 'proveedores' && <> <Link className="boton" to={`/alpha/proveedores/${registro[id]}/documentos/nuevo`}>Crear documento</Link> <Link className="boton" to={`/alpha/proveedores/${registro[id]}/documentos`}>Documentos</Link></>}
+                            <Link className="boton" to={`/presupuestos?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Presupuestos</Link>
+                            {usuario.rol === ROLES.ADMIN && <Link className="boton" to={`/obras?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Obras</Link>}
+                            {[ROLES.ADMIN, ROLES.ADMINISTRACION].includes(usuario.rol) && <Link className="boton" to={`/facturas-clientes?${new URLSearchParams({ id_cliente: registro.id_cliente, cliente: registro.razon_social })}`}>Documentos</Link>}
+                        </>}{tipo === 'proveedores' && <> <Link className="boton" to={`/compras/proveedores/${registro[id]}/documentos/nuevo`}>Crear documento</Link> <Link className="boton" to={`/compras/proveedores/${registro[id]}/documentos`}>Documentos</Link></>}
                         {esFicha && <div className="alpha-acciones-detalle"><button type="button" aria-expanded={detalleAbierto === registro[id]} aria-controls={`detalle-${tipo}-${registro[id]}`}
                             onClick={() => setDetalleAbierto(detalleAbierto === registro[id] ? null : registro[id])}>{detalleAbierto === registro[id] ? 'Ocultar detalle' : 'Ver detalle'}</button></div>}
                         </div></td>

@@ -37,7 +37,7 @@ function Listado() {
             <table><thead><tr><th>Proveedor</th><th>Documento</th><th>Recepción</th><th>Acciones</th></tr></thead>
                 <tbody>{resultado.datos.registros.filter(d=>!d.es_factura_guias).map(d=><tr key={d.id_documento}>
                     <td>{d.razon_social} — {d.rut_proveedor}</td><td>{tiposDocumento.find(([valor])=>valor===d.tipo_documento)?.[1]} {d.folio}</td>
-                    <td>{d.tiene_pendientes?'Materiales pendientes':'Completa'}</td><td><Link className="boton" to={`/alpha/recepciones-compra/${d.id_documento}`}>{d.tiene_pendientes?'Recepcionar':'Consultar'}</Link></td>
+                    <td>{d.tiene_pendientes?'Materiales pendientes':'Completa'}</td><td><Link className="boton" to={`/inventario/recepciones-compra/${d.id_documento}`}>{d.tiene_pendientes?'Recepcionar':'Consultar'}</Link></td>
                 </tr>)}</tbody></table>
             {!resultado.datos.registros.length&&<p>No hay documentos registrados para recibir.</p>}
             <button disabled={pagina<=1} onClick={()=>setPagina(p=>p-1)}>Anterior</button><span>Página {pagina}</span>
@@ -74,9 +74,9 @@ export function Recepcion({id, idArticulo, idLinea, onConfirmado}) {
         }catch(e){setError(e.message);setVersion(v=>v+1);}
         finally{setGuardando(false);}
     }
-    return <section className="alpha">{!idArticulo && <><Link className="boton" to="/alpha/recepciones-compra">Volver a compras</Link><h1>Recepcionar materiales</h1></>}
+    return <section className="alpha">{!idArticulo && <><Link className="boton" to="/inventario/recepciones-compra">Volver a compras</Link><h1>Recepcionar materiales</h1></>}
         {errorCarga?<ErrorCarga mostrarVolver={Boolean(idArticulo)} error={errorCarga} noEncontrado="Documento de compra no encontrado."
-            volver="/alpha/recepciones-compra" etiqueta="Volver a compras" reintentar={()=>setVersion(v=>v+1)} />:!doc?<p role="status">Cargando…</p>:<>
+            volver="/inventario/recepciones-compra" etiqueta="Volver a compras" reintentar={()=>setVersion(v=>v+1)} />:!doc?<p role="status">Cargando…</p>:<>
             <div className="alpha-cardex-articulo"><div><p>RUT {doc.rut_proveedor}</p><h2>{doc.razon_social}</h2></div><strong>{tiposDocumento.find(([v])=>v===doc.tipo_documento)?.[1]} · Folio {doc.folio}</strong></div>
             {doc.es_factura_guias && <p>Esta factura agrupa guías. Confirma las recepciones desde cada guía para conservar sus existencias.</p>}
             <p>Selecciona los materiales que llegaron e indica la cantidad recibida.</p>
