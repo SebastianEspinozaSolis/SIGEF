@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import useBorrador from '../../hooks/useBorradorGamma';
 import { guardarOperacion, corregirHojaRechazada } from '../../utils/gammaOffline';
 
-export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tarea, numeroUnidad, alGuardar }) {
+export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tarea, numeroUnidad, alGuardar, bloqueado }) {
     const [fechaInicial]=useState(()=>fechaSantiago());
     const fuente=hojaActual(snapshot,operaciones,tarea.id_detalle_presupuesto,numeroUnidad);
     const inicial={id_obra:obra.id_obra,id_detalle_presupuesto:tarea.id_detalle_presupuesto,numero_unidad:numeroUnidad,
@@ -20,7 +20,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
         respuestas:fuente?.respuestas || (snapshot.items || []).filter(i=>i.id_tarea===tarea.id_tarea).map(i=>({id_item:i.id_item,pregunta:i.pregunta,estado:'Pendiente',observacion:''})),
         materiales:fuente?.materiales || []};
     const clave=`HOJA:${obra.id_obra}:${tarea.id_detalle_presupuesto}${Number(tarea.cantidad)===1?'':`:${numeroUnidad}`}`;
-    const {datos,cambiar,listo,error}=useBorrador(usuarioId,clave,inicial);
+    const {datos,cambiar,listo,iniciado,error}=useBorrador(usuarioId,clave,inicial);
     const [mensaje,setMensaje]=useState('');
     const [fallo,setFallo]=useState('');
     const [ocupado,setOcupado]=useState(false);
@@ -82,7 +82,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
         {!Array.isArray(snapshot.items) && <p role="alert">Vuelve al inicio y descarga los datos para disponer del checklist por tarea.</p>}
         {error && <p role="alert">{error}</p>}{fallo && <p role="alert">{fallo}</p>}{mensaje && <p role="status">{mensaje}</p>}
         {!!rechazadas.length && <div><p role="alert">Hay un envío rechazado de esta tarea. Puedes recuperar la hoja para corregirla con conexión.</p><button type="button" disabled={!listo || ocupado} onClick={corregir}>Corregir hoja</button></div>}
-        <fieldset disabled={!listo || ocupado || completada || !Array.isArray(snapshot.items)}>
+        <fieldset disabled={!listo || ocupado || completada || !Array.isArray(snapshot.items) || (bloqueado && !iniciado)}>
             <section className="gamma-hoja-seccion"><h3>Tiempo de trabajo</h3>
             <label>Fecha del servicio<input required type="date" max={fechaSantiago()} value={datos.fecha_servicio} onChange={e=>cambiar({...datos,fecha_servicio:e.target.value})} /></label>
             <div className="gamma-tiempo-campos"><label>Horas<input required type="number" min="0" max="999" step="1" inputMode="numeric" value={horas} onChange={e=>cambiar({...datos,horas:e.target.value,minutos})} /></label>
@@ -118,7 +118,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
             {!obra.sin_materiales && !visibles.length && <p className="gamma-ayuda">No hay materiales de entregas confirmadas disponibles en esta descarga.</p>}
             </section>
             <div className="gamma-hoja-guardar"><p className="gamma-ayuda">Guardar conserva el trabajo en este dispositivo. Sincroniza después para enviarlo a oficina.</p>
-                <div className="gamma-acciones"><button type="submit" value="Borrador">Guardar avance</button><button type="submit" value="Completada" className="gamma-principal" disabled={datos.respuestas.some(r=>r.estado==='Pendiente')}>Completar hoja</button></div></div>
+                <div className="gamma-acciones"><button type="submit" value="Borrador" disabled={bloqueado}>Guardar avance</button><button type="submit" value="Completada" className="gamma-principal" disabled={bloqueado || datos.respuestas.some(r=>r.estado==='Pendiente')}>Completar hoja</button></div></div>
         </fieldset>
     </form>;
 }

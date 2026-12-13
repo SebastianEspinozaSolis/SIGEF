@@ -172,3 +172,9 @@ body:has(.gamma) { margin: 0; background: #edf2f7; }
 .gamma .resumen-trabajo-tarea summary > span:last-child { display: inline-block; white-space: nowrap; margin: .25rem 0; }
 .gamma .resumen-trabajo-estado { background: var(--gamma-aviso); color: var(--gamma-texto); border: 1px solid var(--gamma-borde); font-size: .9rem; }
 .gamma .resumen-trabajo-completada { font-weight: 700; }
+
+/* Avisos legibles con la misma paleta clara/oscura de terreno. */
+.gamma-continuidad { border-inline-start: 5px solid var(--gamma-azul); background: var(--gamma-aviso); }
+.gamma-continuidad-limite { border-inline-start-color: var(--gamma-error); }
+.gamma-continuidad h2, .gamma-almacenamiento h2 { font-size: 1.15rem; margin-top: 0; }
+.gamma-continuidad p, .gamma-almacenamiento p { overflow-wrap: anywhere; }

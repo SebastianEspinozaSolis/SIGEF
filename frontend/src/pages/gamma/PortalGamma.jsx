@@ -18,17 +18,19 @@ import { leerDescarga, descargarDatos, guardarOperacion, listarOperaciones, sinc
 import Firma from './Firma';
 import ResumenTrabajo from '../../components/ResumenTrabajo';
 import './gamma.css';
+import ContinuidadGamma from './ContinuidadGamma';
+import { estadoCola } from '../../utils/continuidadGamma';
 
 const fechaHoy = () => fechaSantiago();
 const errorTexto = error => error?.message || error?.mensaje || 'No se pudo completar la operación.';
 const obraNombre = obra => obra.nombre_obra || `Obra ${obra.id_obra}`;
 
-function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, idObra = '' }) {
+function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, bloqueado, idObra = '' }) {
     const esCierre = tipo === 'CIERRE';
     const inicial = esCierre
         ? { id_obra: idObra, fecha_servicio: fechaHoy(), horas_trabajadas: '0', respuestas: {}, materiales: {}, firma_conformidad: '' }
         : { id_recepcion: '', firma: '' };
-    const { datos, cambiar, listo, error, limpiar } = useBorrador(usuarioId, `${tipo}${idObra ? `:${idObra}` : ''}`, inicial);
+    const { datos, cambiar, listo, iniciado, error, limpiar } = useBorrador(usuarioId, `${tipo}${idObra ? `:${idObra}` : ''}`, inicial);
     const [mensaje, setMensaje] = useState('');
     const [fallo, setFallo] = useState('');
     const [ocupado, setOcupado] = useState(false);
@@ -84,7 +86,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
         {error ? <p role="alert">{error}</p> : null}
         {fallo ? <p role="alert">{fallo}</p> : null}
         {mensaje ? <p role="status">{mensaje}</p> : null}
-        <fieldset disabled={!listo || ocupado || guardado}>
+        <fieldset disabled={!listo || ocupado || guardado || (bloqueado && !iniciado)}>
             {tipo === 'FIRMA_RECEPCION' ? <>
                 <p className="gamma-recepciones-cantidad">{recepcionesPendientes.length ? `${recepcionesPendientes.length} entregas pendientes de firma` : 'No hay entregas pendientes de firma en esta descarga.'}</p>
                 {recepcionesPendientes.length > 0 && <>
@@ -101,7 +103,7 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
                     </li>)}</ul>
                 </section>
                 {recepcion.movimientos?.some(item=>item.tipo_movimiento==='EGRESO') && <p className="gamma-ayuda">Estos materiales ya están asociados a la obra. La firma confirma la recepción; no debes registrar otro consumo.</p>}
-                <Firma label="Firma de recepción del técnico" value={datos.firma} onChange={valor => editar('firma', valor)} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />
+                <Firma label="Firma de recepción del técnico" value={datos.firma} onChange={valor => editar('firma', valor)} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado || (bloqueado && !iniciado)} />
                 <p className="gamma-ayuda">La firma se guarda en este dispositivo. Sincroniza para enviarla a bodega.</p>
                 </>}
                 </>}
@@ -114,9 +116,9 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
                 {obra ? <p>Cliente: {obra.razon_social || obra.nombre_cliente || 'Según obra asignada'}</p> : null}
                     {tipo === 'CIERRE' && obra && <ResumenTrabajo hojas={resumenHojas} />}
                     {tipo === 'CIERRE' && <p className="gamma-ayuda">El cliente firma para confirmar su conformidad con el trabajo realizado.</p>}
-                    {tipo === 'CIERRE' && <Firma label="Firma de conformidad del cliente" value={datos.firma_conformidad || datos.firma_cliente_base64 || ''} onChange={valor => cambiar({ ...datos, firma_conformidad:valor, firma_cliente_base64:'' })} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado} />}
+                    {tipo === 'CIERRE' && <Firma label="Firma de conformidad del cliente" value={datos.firma_conformidad || datos.firma_cliente_base64 || ''} onChange={valor => cambiar({ ...datos, firma_conformidad:valor, firma_cliente_base64:'' })} onEstadoChange={setEstadoFirma} disabled={!listo || ocupado || guardado || (bloqueado && !iniciado)} />}
             </>}
-            {(esCierre || (recepcion && recepcionesPendientes.length > 0)) && <button type="submit" className="gamma-principal" disabled={estadoFirma.procesando || Boolean(estadoFirma.error)}>{ocupado ? 'Guardando…' : esCierre ? 'Guardar para sincronizar' : 'Guardar confirmación de recepción'}</button>}
+            {(esCierre || (recepcion && recepcionesPendientes.length > 0)) && <button type="submit" className="gamma-principal" disabled={bloqueado || estadoFirma.procesando || Boolean(estadoFirma.error)}>{ocupado ? 'Guardando…' : esCierre ? 'Guardar para sincronizar' : 'Guardar confirmación de recepción'}</button>}
         </fieldset>
         {guardado ? <button type="button" onClick={() => { setGuardado(false); setMensaje(''); }}>Crear otro registro</button> : null}
     </form>;
@@ -205,8 +207,8 @@ function Obras({ snapshot, operaciones }) {
     </section>;
 }
 
-function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar }) {
-    const {datos,cambiar,listo,error,limpiar}=useBorrador(usuarioId,`PRESUPUESTO:${obra.id_obra}`,{id_obra:obra.id_obra,id_categoria_servicio:'',detalles:[]});
+function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar, bloqueado }) {
+    const {datos,cambiar,listo,iniciado,error,limpiar}=useBorrador(usuarioId,`PRESUPUESTO:${obra.id_obra}`,{id_obra:obra.id_obra,id_categoria_servicio:'',detalles:[]});
     const [fallo,setFallo]=useState('');
     const [mensaje,setMensaje]=useState('');
     const [ocupado,setOcupado]=useState(false);
@@ -228,7 +230,7 @@ function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar }) {
     return <form className="gamma-panel" onSubmit={guardar}><h2>Crear presupuesto</h2><p>Cliente: <strong>{obra.razon_social}</strong></p>
         {!snapshot.categorias && <p role="status">Vuelve al inicio y descarga los datos para disponer de las categorías y tareas.</p>}
         {error && <p role="alert">{error}</p>}{fallo && <p role="alert">{fallo}</p>}{mensaje && <p role="status">{mensaje}</p>}
-        <fieldset disabled={!listo || ocupado}>
+        <fieldset disabled={!listo || ocupado || (bloqueado && !iniciado)}>
             <label>Categoría de servicio<select required value={datos.id_categoria_servicio} onChange={e=>{if(!detalles.length || window.confirm('Cambiar categoría quitará las tareas seleccionadas.')) cambiar({...datos,id_categoria_servicio:e.target.value,detalles:[]});}}><option value="">Selecciona una categoría</option>{(snapshot.categorias || []).map(c=><option key={c.id_categoria_servicio} value={c.id_categoria_servicio}>{c.nombre_servicio}</option>)}</select></label>
             {datos.id_categoria_servicio && <details className="gamma-presupuesto-catalogo"><summary>Agregar tareas del catálogo</summary>
                 {!tareas.length && <p>No hay tareas de esta categoría en la descarga.</p>}
@@ -254,21 +256,21 @@ function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar }) {
                 <div><dt>IVA (19 %)</dt><dd>${pesos(iva.toString())}</dd></div>
                 <div><dt>Total (CLP)</dt><dd>${pesos((subtotal+iva).toString())}</dd></div>
             </dl>
-            <button className="gamma-principal" disabled={!detalles.length}>{ocupado?'Guardando...':'Guardar para sincronizar'}</button>
+            <button className="gamma-principal" disabled={bloqueado || !detalles.length}>{ocupado?'Guardando...':'Guardar para sincronizar'}</button>
         </fieldset>
     </form>;
 }
 
-function HojaDeObra({usuarioId,snapshot,operaciones,obra,alGuardar}) {
+function HojaDeObra({usuarioId,snapshot,operaciones,obra,alGuardar,bloqueado}) {
     const {idDetalle,unidad}=useParams();
     const tarea=(obra.tareas || []).find(t=>String(t.id_detalle_presupuesto)===idDetalle);
     if(!tarea) return <p role="alert">La tarea no pertenece a esta obra o no esta descargada.</p>;
     const numeroUnidad=Number(unidad || 1);
     if(!Number.isInteger(numeroUnidad)||numeroUnidad<1||numeroUnidad>Number(tarea.cantidad))return <p role="alert">La unidad no pertenece a esta tarea contratada.</p>;
-    return <HojaTarea key={`${idDetalle}:${numeroUnidad}`} usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} tarea={tarea} numeroUnidad={numeroUnidad} alGuardar={alGuardar} />;
+    return <HojaTarea key={`${idDetalle}:${numeroUnidad}`} usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} tarea={tarea} numeroUnidad={numeroUnidad} alGuardar={alGuardar} bloqueado={bloqueado} />;
 }
 
-function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
+function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar, bloqueado }) {
     const {idObra}=useParams();
     const ubicacionObra = useLocation();
     const enDetalle = new RegExp(`^/terreno/obras/${idObra}/?$`).test(ubicacionObra.pathname);
@@ -287,9 +289,9 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar }) {
         <div className="gamma-obra-cabecera"><div className="gamma-fila"><h2>{obraNombre(obra)}</h2><span className="gamma-etiqueta">{obra.estado}</span></div>
             <p>{obra.razon_social}</p><p className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</p></div>
         <Routes>
-            <Route path="tareas/:idDetalle/unidades/:unidad" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
-            <Route path="presupuesto" element={puedeTrabajar ? <PresupuestoTerreno key={idObra} usuarioId={usuarioId} snapshot={snapshot} obra={obra} alGuardar={alGuardar} /> : <p>La obra no admite nuevos registros.</p>} />
-            <Route path="cierre" element={puedeCerrar ? <FormularioTerreno key={`CIERRE:${idObra}`} usuarioId={usuarioId} snapshot={snapshot} tipo="CIERRE" operaciones={operaciones} alGuardar={alGuardar} idObra={idObra} /> : cierre ? <p role="status">Trabajo guardado. Sincroniza para enviarlo a revisión.</p> : <p>Completa las hojas de todas las tareas antes de enviar el trabajo.</p>} />
+            <Route path="tareas/:idDetalle/unidades/:unidad" element={obra.estado==='En proceso' ? <HojaDeObra usuarioId={usuarioId} snapshot={snapshot} operaciones={operaciones} obra={obra} alGuardar={alGuardar} bloqueado={bloqueado} /> : <p>La obra no admite nuevos registros.</p>} />
+            <Route path="presupuesto" element={puedeTrabajar ? <PresupuestoTerreno key={idObra} usuarioId={usuarioId} snapshot={snapshot} obra={obra} alGuardar={alGuardar} bloqueado={bloqueado} /> : <p>La obra no admite nuevos registros.</p>} />
+            <Route path="cierre" element={puedeCerrar ? <FormularioTerreno key={`CIERRE:${idObra}`} usuarioId={usuarioId} snapshot={snapshot} tipo="CIERRE" operaciones={operaciones} alGuardar={alGuardar} bloqueado={bloqueado} idObra={idObra} /> : cierre ? <p role="status">Trabajo guardado. Sincroniza para enviarlo a revisión.</p> : <p>Completa las hojas de todas las tareas antes de enviar el trabajo.</p>} />
             <Route path="*" element={<>
                 {suspendida && <p role="status">Obra suspendida: se pueden enviar registros ya guardados, pero no iniciar ni continuar tareas.</p>}
                 <section className="gamma-panel"><div className="gamma-fila"><h3>Tareas</h3><span>{completadas} de {unidades.length} completadas</span></div>
@@ -317,6 +319,7 @@ export default function PortalGamma() {
     // Los formularios de presupuesto y tareas regresan a su obra, incluso al recargar.
     const obraFormulario = ubicacion.pathname.match(/^\/terreno\/obras\/(\d+)\/(?:presupuesto|tareas\/\d+(?:\/unidades\/\d+)?)\/?$/)?.[1];
     const usuarioId = usuario.id_usuario;
+    const [ahora, setAhora] = useState(Date.now);
     const [snapshot, setSnapshot] = useState(null);
     const [operaciones, setOperaciones] = useState([]);
     const [cargando, setCargando] = useState(true);
@@ -334,6 +337,17 @@ export default function PortalGamma() {
         window.addEventListener('online', conectado);
         window.addEventListener('offline', conectado);
         return () => { activo = false; window.removeEventListener('online', conectado); window.removeEventListener('offline', conectado); };
+    }, [usuarioId]);
+    useEffect(() => {
+        let activo = true;
+        const actualizar = () => {
+            setAhora(Date.now());
+            listarOperaciones(usuarioId).then(cola => { if (activo) setOperaciones(cola); }).catch(() => {});
+        };
+        const reloj = setInterval(actualizar, 60000);
+        window.addEventListener('gamma-datos-locales', actualizar);
+        window.addEventListener('focus', actualizar);
+        return () => { activo = false; clearInterval(reloj); window.removeEventListener('gamma-datos-locales', actualizar); window.removeEventListener('focus', actualizar); };
     }, [usuarioId]);
     const actualizarCola = async () => setOperaciones(await listarOperaciones(usuarioId));
     async function ejecutar() {
@@ -362,12 +376,14 @@ export default function PortalGamma() {
         if(!gruposEnvio.has(clave))gruposEnvio.set(clave,{...item,versiones:[]});
         gruposEnvio.get(clave).versiones.push(item);
     }
+    const limite = estadoCola(operaciones, ahora);
     const envios=[...gruposEnvio.values()];
     const pendientes = envios.filter(item => item.versiones.some(v=>v.estado==='pendiente')).length;
     return <main className="gamma">
         <header><Link to="/terreno" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
         {!inicio && <Link className="gamma-volver" to={obraFormulario ? `/terreno/obras/${obraFormulario}` : '/terreno'}>{obraFormulario ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
         {error && <p role="alert">{error}</p>}{mensaje && rutaMensaje === ubicacion.pathname && <p role="status">{mensaje}</p>}
+        {!cargando && <ContinuidadGamma limite={limite} mostrarEspacio={inicio || ubicacion.pathname === '/terreno/pendientes'} />}
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
                 <InstalarGamma />
@@ -382,9 +398,9 @@ export default function PortalGamma() {
             </>} />
             <Route path="pendientes" element={<Pendientes envios={envios} snapshot={snapshot} pendientes={pendientes} ocupado={ocupado} online={online} ejecutar={ejecutar} />} />
             <Route path="obras" element={snapshot ? <Obras snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio antes de trabajar sin conexión.</p>} />
-            <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
+            <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} bloqueado={limite.bloqueado} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="materiales" element={snapshot ? <MisMateriales snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio para consultar tus materiales.</p>} />
-            <Route path="recepciones" element={snapshot ? <FormularioTerreno key="FIRMA_RECEPCION" usuarioId={usuarioId} snapshot={snapshot} tipo="FIRMA_RECEPCION" operaciones={operaciones} alGuardar={actualizarCola} /> : <p>Descarga los datos desde el inicio.</p>} />
+            <Route path="recepciones" element={snapshot ? <FormularioTerreno key="FIRMA_RECEPCION" usuarioId={usuarioId} snapshot={snapshot} tipo="FIRMA_RECEPCION" operaciones={operaciones} alGuardar={actualizarCola} bloqueado={limite.bloqueado} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="*" element={<p>Selecciona una opción desde el <Link to="/terreno">inicio de terreno</Link>.</p>} />
         </Routes>}
     </main>;

@@ -450,3 +450,11 @@ Los ajustes se abren desde el último conteo finalizado que incluye al artículo
 ## Direcciones de navegación
 
 Las URL visibles usan `/inventario`, `/compras`, `/clientes`, `/presupuestos`, `/obras`, `/facturas-clientes`, `/servicios`, `/tecnicos`, `/resumen` y `/terreno`. Las direcciones antiguas de Alpha, Beta y Gamma redirigen conservando filtros y fragmentos. Las carpetas y la API mantienen sus nombres. La PWA conserva su identificador `/gamma/`, credenciales y datos locales; inicia en `/terreno/`.
+
+## Continuidad de datos de terreno
+
+`utils/continuidadGamma.js` calcula avisos por 80 operaciones pendientes o seis dias desde la mas antigua, y bloqueo por 100 pendientes o siete dias. Cuenta operaciones individuales por usuario, no tarjetas agrupadas. Confirmadas, rechazadas y sustituidas no cuentan; los rechazos siguen disponibles para corregir. Los dias son intervalos de 24 horas del reloj del dispositivo.
+
+`utils/gammaOffline.js` comprueba el limite y guarda nuevas operaciones/borradores en la misma transaccion IndexedDB para serializar pestanas. Permite conservar borradores existentes, consultar y sincronizar aun al llegar al limite. No se elimina trabajo ni se sincroniza automaticamente. La interfaz deshabilita nuevos formularios y sus envios al bloquearse. La cola se revisa al guardar, al recuperar el foco y cada minuto.
+
+`pages/gamma/ContinuidadGamma.jsx` presenta avisos en todo Terreno y el panel de almacenamiento en Inicio/Pendientes. Estima uso/cuota del sitio completo mediante StorageManager y solicita persistencia mediante un boton. Soporta ausencia de estas API, errores y denegacion sin impedir operar. La persistencia no es un respaldo ni garantiza espacio; se mantienen los errores por cuota al escribir. No requiere cambios en SQL ni en la API. Las pruebas de continuidad y navegador son locales, ignoradas por Git.

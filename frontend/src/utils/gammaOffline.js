@@ -6,6 +6,7 @@
 import { api } from '../api/cliente';
 import { identidadToken } from './sesion';
 import { errorAlmacenamiento } from './almacenamientoGamma';
+import { estadoCola } from './continuidadGamma';
 
 let apertura;
 let sincronizacion;
@@ -47,6 +48,39 @@ function comprobarSesion(usuarioId) {
 const leer = clave => consultar('readonly', almacen => almacen.get(clave));
 const escribir = registro => consultar('readwrite', almacen => almacen.put(registro));
 
+// La lectura del limite y el alta comparten transaccion: dos pestañas no pueden superar 100.
+async function guardarConLimite(usuarioId, registro, conservarExistente = false) {
+    try {
+        const db = await base();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction('registros', 'readwrite');
+            const almacen = tx.objectStore('registros');
+            const inicio = prefijo(usuarioId);
+            let fallo;
+            const comprobarAlta = () => {
+                const solicitud = almacen.getAll(IDBKeyRange.bound(inicio, `${inicio}\uffff`));
+                solicitud.onsuccess = () => {
+                    if (estadoCola(solicitud.result).bloqueado) {
+                        fallo = new Error('Sincroniza los registros pendientes antes de crear nuevos. Puedes conservar los borradores ya iniciados.');
+                        tx.abort();
+                        return;
+                    }
+                    almacen.put(registro);
+                };
+            };
+            if (conservarExistente) {
+                // Editar un borrador existente no exige releer toda la cola en cada pulsacion.
+                const anterior = almacen.get(registro.clave);
+                anterior.onsuccess = () => anterior.result ? almacen.put(registro) : comprobarAlta();
+            } else comprobarAlta();
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(fallo || tx.error);
+            tx.onabort = () => reject(fallo || tx.error);
+        });
+        if (!conservarExistente) window.dispatchEvent(new Event('gamma-datos-locales'));
+    } catch (error) { throw errorAlmacenamiento(error); }
+}
+
 export async function leerDescarga(usuarioId) {
     return (await leer(`${prefijo(usuarioId)}descarga`))?.datos || null;
 }
@@ -61,7 +95,7 @@ export async function guardarOperacion(usuarioId, tipo, datos) {
     const id = crypto.randomUUID();
     const operacion = { clave: `${prefijo(usuarioId)}operacion:${id}`, id_operacion_offline: id, tipo,
         datos: structuredClone(datos), estado: 'pendiente', creado_en: new Date().toISOString() };
-    await escribir(operacion);
+    await guardarConLimite(usuarioId, operacion);
     return operacion;
 }
 export async function listarOperaciones(usuarioId) {
@@ -179,7 +213,7 @@ export async function sincronizarPendientes(usuarioId) {
     finally { sincronizacion = null; }
 }
 export async function guardarBorrador(usuarioId, clave, datos) {
-    await escribir({ clave: `${prefijo(usuarioId)}borrador:${clave}`, datos: structuredClone(datos) });
+    await guardarConLimite(usuarioId, { clave: `${prefijo(usuarioId)}borrador:${clave}`, datos: structuredClone(datos) }, true);
 }
 export async function leerBorrador(usuarioId, clave) {
     return (await leer(`${prefijo(usuarioId)}borrador:${clave}`))?.datos || null;
