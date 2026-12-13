@@ -8,7 +8,6 @@ const { escalar, decimal } = require('../../utils/decimales');
 const { registrarAuditoria } = require('../auditoria/service');
 const { analizar, restante, calcular } = require('../movimientos/service');
 const { createHash } = require('node:crypto');
-const { isDeepStrictEqual } = require('node:util');
 const { validarFirma: firma } = require('../../utils/firmas');
 
 function invalido(mensaje = 'Hay datos inválidos en la operación') { throw new ErrorHttp(400, mensaje); }
@@ -170,12 +169,11 @@ async function sincronizar(entrada, idUsuario) {
     try {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[op.id_operacion_offline]);
-        const previa = (await client.query(`SELECT id_usuario,valores_nuevos FROM registro_auditoria WHERE accion='GAMMA_SINCRONIZAR'
-            AND valores_nuevos->>'id_operacion_offline'=$1 ORDER BY id_auditoria LIMIT 1`,[op.id_operacion_offline])).rows[0];
+        const previa = (await client.query(`SELECT id_usuario,huella_datos,respuesta FROM operacion_sincronizada WHERE id_operacion=$1`,[op.id_operacion_offline])).rows[0];
         if (previa) {
-            if (previa.id_usuario !== usuario || !isDeepStrictEqual(previa.valores_nuevos.solicitud_digest,digest)) throw new ErrorHttp(409,'El identificador ya corresponde a otra operación');
+            if (previa.id_usuario !== usuario || previa.huella_datos !== digest) throw new ErrorHttp(409,'El identificador ya corresponde a otra operación');
             await client.query('COMMIT');
-            return {...previa.valores_nuevos.respuesta,repetida:true};
+            return {...previa.respuesta,repetida:true};
         }
         const d = op.datos;
         let id, tabla;
@@ -225,6 +223,11 @@ async function sincronizar(entrada, idUsuario) {
             id=d.id_recepcion; tabla='recepcion_material';
         }
         const respuesta = {tipo:op.tipo,id_registro:id,...(op.tipo === 'CIERRE' ? {id_obra:d.id_obra,estado:'En proceso',revision_pendiente:true} : {})};
+        // La confirmacion y sus efectos se guardan juntos; auditoria solo conserva trazabilidad.
+        await client.query(`INSERT INTO operacion_sincronizada
+            (id_operacion,id_usuario,tipo_operacion,huella_datos,respuesta,id_obra)
+            VALUES ($1,$2,$3,$4,$5::jsonb,$6)`,
+            [op.id_operacion_offline,usuario,op.tipo,digest,JSON.stringify(respuesta),d.id_obra || null]);
         await registrarAuditoria(client,{id_usuario:usuario,tabla_afectada:tabla,id_registro_afectado:id,accion:'GAMMA_SINCRONIZAR',
             valores_nuevos:{id_operacion_offline:op.id_operacion_offline,solicitud_digest:digest,id_obra:d.id_obra || null,respuesta}});
         await client.query('COMMIT');
@@ -269,9 +272,11 @@ async function descargar(idUsuario) {
             WHERE mu.id_hoja_servicio=h.id_hoja_servicio GROUP BY m.id_movimiento_origen) c),'[]'::json) AS materiales
         FROM hoja_de_servicio h JOIN detalle_presupuesto d USING(id_detalle_presupuesto) JOIN obra o USING(id_presupuesto)
         WHERE o.id_tecnico=$1 AND o.estado <> 'Finalizada' AND o.firma_conformidad IS NULL ORDER BY h.id_hoja_servicio DESC`,[usuario])).rows;
-    const presupuestos = (await pool.query(`SELECT p.*, (a.valores_nuevos->>'id_obra')::int AS id_obra FROM presupuesto p JOIN registro_auditoria a
-        ON a.tabla_afectada='presupuesto' AND a.id_registro_afectado=p.id_presupuesto AND a.accion='GAMMA_SINCRONIZAR'
-        WHERE a.id_usuario=$1 AND EXISTS (SELECT 1 FROM obra o WHERE o.id_obra=(a.valores_nuevos->>'id_obra')::int AND o.estado <> 'Finalizada' AND o.firma_conformidad IS NULL) ORDER BY p.id_presupuesto DESC`,[usuario])).rows;
+    const presupuestos = (await pool.query(`SELECT p.*,s.id_obra FROM presupuesto p JOIN operacion_sincronizada s
+        ON s.id_operacion::text=p.id_operacion_offline AND s.tipo_operacion='PRESUPUESTO'
+        JOIN obra o ON o.id_obra=s.id_obra
+        WHERE s.id_usuario=$1 AND o.estado <> 'Finalizada' AND o.firma_conformidad IS NULL
+        ORDER BY p.id_presupuesto DESC`,[usuario])).rows;
     return {obras,recepciones,asignaciones,items,hojas,presupuestos,categorias,tareas,actualizado_en:new Date().toISOString()};
 }
 module.exports = { descargar, sincronizar };
