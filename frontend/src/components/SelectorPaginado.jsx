@@ -19,14 +19,16 @@ export function SelectorListado({ listado, etiqueta, valor, seleccionado, opcion
     placeholder = 'Selecciona una opción', compacto = false, ocultarSiVacio = false }) {
     const [abierto, setAbierto] = useState(false);
     const [eleccion, setEleccion] = useState(null);
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = listado;
+    // El hook expone q; aquí se usa un alias claro sin cambiar su interfaz compartida.
+    const { datos, error, cargando, recargar, q: busquedaActual, buscar, pagina, setPagina } = listado;
     const registros = datos?.registros || [];
-    const fueraDePagina = valor && !registros.some(r => String(r[campoId]) === String(valor));
+    const fueraDePagina = valor && !registros.some(registroOpcion => String(registroOpcion[campoId]) === String(valor));
+    // Incluye la selección guardada aunque la búsqueda actual no la devuelva.
     const opciones = fueraDePagina && opcionActual ? [opcionActual, ...registros] : registros;
-    const actual = opciones.find(r => String(r[campoId]) === String(valor));
+    const actual = opciones.find(registroOpcion => String(registroOpcion[campoId]) === String(valor));
     const textoActual = eleccion?.id === String(valor) ? eleccion.texto : actual ? nombre(actual) : seleccionado || `Selección actual #${valor}`;
     // Sin opciones iniciales no se muestra un selector ni paginación inutilizables.
-    if (ocultarSiVacio && !valor && !q && !cargando && !error && datos?.total === 0) return <p role="status">{vacio}</p>;
+    if (ocultarSiVacio && !valor && !busquedaActual && !cargando && !error && datos?.total === 0) return <p role="status">{vacio}</p>;
     // Optativo: los formularios existentes conservan su selector habitual.
     if (compacto && valor && !abierto) return <fieldset className="alpha-ejecutivos" disabled={disabled}>
         <legend>{etiqueta}{obligatorio ? ' *' : ''}</legend>
@@ -37,19 +39,19 @@ export function SelectorListado({ listado, etiqueta, valor, seleccionado, opcion
     return <fieldset className="alpha-ejecutivos" disabled={disabled}>
         <legend>{etiqueta}{obligatorio ? ' *' : ''}</legend>
         <div className="alpha-campos">
-            <label>{busqueda || `Buscar ${etiqueta.toLowerCase()}`}<input type="search" maxLength={150} value={q} onChange={e => buscar(e.target.value)} /></label>
+            <label>{busqueda || `Buscar ${etiqueta.toLowerCase()}`}<input type="search" maxLength={150} value={busquedaActual} onChange={evento => buscar(evento.target.value)} /></label>
             <label>{etiqueta}<select required={obligatorio} value={valor ?? ''} disabled={cargando || Boolean(error)}
-                onChange={e => {
-                    const registro = opciones.find(r => String(r[campoId]) === e.target.value) || null;
+                onChange={evento => {
+                    const registro = opciones.find(registroOpcion => String(registroOpcion[campoId]) === evento.target.value) || null;
                     if (compacto) {
-                        setEleccion(registro ? { id: e.target.value, texto: nombre(registro) } : null);
+                        setEleccion(registro ? { id: evento.target.value, texto: nombre(registro) } : null);
                         setAbierto(false);
                     }
-                    alCambiar(e.target.value, registro);
+                    alCambiar(evento.target.value, registro);
                 }}>
                 <option value="">{placeholder}</option>
                 {fueraDePagina && !opcionActual && <option value={valor}>{seleccionado || `Selección actual #${valor}`}</option>}
-                {opciones.map(r => <option key={r[campoId]} value={r[campoId]}>{nombre(r)}</option>)}
+                {opciones.map(registroOpcion => <option key={registroOpcion[campoId]} value={registroOpcion[campoId]}>{nombre(registroOpcion)}</option>)}
             </select></label>
         </div>
         {cargando && <p role="status">Cargando opciones…</p>}

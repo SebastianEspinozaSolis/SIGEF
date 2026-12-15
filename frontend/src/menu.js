@@ -57,7 +57,10 @@ export const SECCIONES_MENU = [
 // Devuelve solo las secciones con al menos una opción visible para el rol.
 export function menuPorRol(rol) {
     return SECCIONES_MENU
-        .map((seccion) => ({ ...seccion, opciones: seccion.opciones.filter((o) => o.roles.includes(rol)) }))
+        .map((seccion) => ({
+            ...seccion,
+            opciones: seccion.opciones.filter((opcion) => opcion.roles.includes(rol)),
+        }))
         .filter((seccion) => seccion.opciones.length);
 }
 

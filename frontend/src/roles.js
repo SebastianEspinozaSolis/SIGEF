@@ -3,7 +3,7 @@
  * Comparte estos valores entre las pantallas; los permisos definitivos se comprueban en el backend.
  */
 
-// Definicion de roles para uso en el resto del frontend
+// Los textos deben coincidir con los nombres de rol que entrega el backend al iniciar sesión.
 export const ROLES = {
     ADMIN: 'Administrador General',
     ADMINISTRACION: 'Administración',

@@ -2,6 +2,8 @@ const { texto } = require('./catalogos');
 const { normalizarRut, normalizarTelefono, errorRut, validarEmail } = require('./validaciones');
 
 // Valida los campos comunes; cada servicio controla la lista, sus IDs y duplicados.
+// prefijo identifica el contacto al que pertenecen los datos y sus errores;
+// por ejemplo, contactos.0.email indica el correo del primer contacto.
 function validarContacto(entrada, prefijo, errores) {
     const contacto = {
         nombre: texto(entrada.nombre, `${prefijo}.nombre`, 150, errores),

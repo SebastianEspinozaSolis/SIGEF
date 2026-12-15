@@ -28,8 +28,10 @@ export function AuthProvider({ children }) {
 function ProveedorSesion({ children, configuracion }) {
     const { area, claveToken, inactividad } = configuracion;
     const claveUsuario = `${claveToken}-usuario`;
-    useEffect(() => { if (area === 'gamma') return prepararPwaGamma(); }, [area]);
-    const [usuario, setUsuario] = useState(null); // Guarda infromacion del usuario logeado
+    useEffect(() => {
+        if (area === 'gamma') return prepararPwaGamma();
+    }, [area]);
+    const [usuario, setUsuario] = useState(null); // Identidad del usuario con sesión iniciada.
     // Solo espera la validación inicial si hay una sesión guardada.
     const [cargando, setCargando] = useState(() => Boolean(localStorage.getItem(claveToken) || (area === 'gamma' && localStorage.getItem('token'))));
     const [volverAlErp, setVolverAlErp] = useState(false);
@@ -79,6 +81,7 @@ function ProveedorSesion({ children, configuracion }) {
         };
     }, [usuario, cargando, getRemainingTime, cerrarSesionActual, inactividad]);
 
+    // Gamma comprueba el vencimiento del JWT y los cambios de identidad, sin cierre por inactividad.
     useEffect(() => {
         if (area !== 'gamma' || !usuario) return;
         const comprobar = () => {
@@ -90,7 +93,10 @@ function ProveedorSesion({ children, configuracion }) {
             }
         };
         const identidad = identidadToken(localStorage.getItem(claveToken));
-        if (!identidad) { comprobar(); return; }
+        if (!identidad) {
+            comprobar();
+            return;
+        }
         const temporizador = setTimeout(comprobar, Math.min(identidad.exp * 1000 - Date.now() + 100, 2147483647));
         window.addEventListener('focus', comprobar);
         document.addEventListener('visibilitychange', comprobar);
@@ -103,13 +109,13 @@ function ProveedorSesion({ children, configuracion }) {
 
     // Si otra pestaña borra el token, esta tambien deja de mostrar la sesion abierta
     useEffect(() => {
-        const sincronizar = (e) => {
-            if (area === 'gamma' && e.key === claveToken && e.oldValue !== e.newValue) {
+        const sincronizar = (evento) => {
+            if (evento.key === claveToken && evento.oldValue !== evento.newValue) {
                 setUsuario(null);
                 setMensajeSesion('La sesión cambió en otra pestaña. Vuelve a iniciar sesión.');
                 return;
             }
-            if ((e.key === claveToken || e.key === null) && !localStorage.getItem(claveToken)) {
+            if ((evento.key === claveToken || evento.key === null) && !localStorage.getItem(claveToken)) {
                 setUsuario(null);
                 setMensajeSesion('La sesión se cerró en otra pestaña. Vuelve a iniciar sesión.');
             }
@@ -142,16 +148,19 @@ function ProveedorSesion({ children, configuracion }) {
         .then((datos) => {
             if (!datos) return;
             if (!vigente || localStorage.getItem(claveToken) !== token) return;
-            if (area === 'gamma' && datos.rol !== ROLES.TECNICO) { cerrarSesionActual(); return; }
+            if (area === 'gamma' && datos.rol !== ROLES.TECNICO) {
+                cerrarSesionActual();
+                return;
+            }
             gammaValida = area === 'gamma';
             localStorage.setItem(claveUsuario, JSON.stringify(datos));
             setUsuario(datos);
         })
-        .catch((err) => {
+        .catch((errorConsulta) => {
             if (!vigente || localStorage.getItem(claveToken) !== token) return;
-            if (err.status === 401) cerrarSesionActual();
+            if (errorConsulta.status === 401) cerrarSesionActual();
             // Sin conexión, permite continuar únicamente la sesión de terreno ya verificada.
-            if (area === 'gamma' && !err.status) {
+            if (area === 'gamma' && !errorConsulta.status) {
                 try {
                     const identidad = identidadToken(token);
                     const guardado = JSON.parse(localStorage.getItem(claveUsuario));
@@ -175,17 +184,19 @@ function ProveedorSesion({ children, configuracion }) {
             }
             if (vigente) setCargando(false);
         });
-        return () => { vigente = false; };
+        return () => {
+            vigente = false;
+        };
     }, [area, claveToken, claveUsuario, cerrarSesionActual]);
 
     // Maneja el login, guarda token y usuario en estado global
     async function login(email, password) {
-        const data = await api('/api/auth/login', { method: 'POST', body: { email, password }, sesion: area });
-        if (area === 'gamma' && data.usuario.rol !== ROLES.TECNICO) throw new Error('Este acceso está reservado a técnicos.');
-        localStorage.setItem(claveToken, data.token);
-        localStorage.setItem(claveUsuario, JSON.stringify(data.usuario));
+        const datosSesion = await api('/api/auth/login', { method: 'POST', body: { email, password }, sesion: area });
+        if (area === 'gamma' && datosSesion.usuario.rol !== ROLES.TECNICO) throw new Error('Este acceso está reservado a técnicos.');
+        localStorage.setItem(claveToken, datosSesion.token);
+        localStorage.setItem(claveUsuario, JSON.stringify(datosSesion.usuario));
         setMensajeSesion('');
-        setUsuario(data.usuario);
+        setUsuario(datosSesion.usuario);
     }
 
     // Provee el estado de autenticacion y funciones de login/logout a los componentes hijos

@@ -1,3 +1,6 @@
+// Autenticación, consulta de la sesión y cambio de contraseña personal.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 // Rutas HTTP: reciben la peticion, aplican seguridad y envian la respuesta
 const router = require('express').Router();
 const { autenticar } = require('../../middlewares/auth');

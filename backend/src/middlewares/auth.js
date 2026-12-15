@@ -24,11 +24,11 @@ async function autenticar(req, res, next) {
 
     // Verifica que el usuario este activo. El rol se mantiene desde el token
     try {
-        const r = await pool.query(
+        const resultadoUsuario = await pool.query(
             'SELECT estado FROM usuario WHERE id_usuario = $1',
             [req.user.id_usuario]
         );
-        if (!r.rows[0] || r.rows[0].estado !== 'Activo') {
+        if (!resultadoUsuario.rows[0] || resultadoUsuario.rows[0].estado !== 'Activo') {
             return res.status(401).json({ mensaje: 'Usuario inactivo o inexistente' });
         }
         return next();

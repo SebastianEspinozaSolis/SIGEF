@@ -15,13 +15,14 @@ export default function FirmaGuardada({ texto, descripcion = 'Firma de conformid
             const escala = Math.min(1, 900 / datos.ancho, 400 / datos.alto);
             canvas.width = Math.max(1, Math.round(datos.ancho * escala));
             canvas.height = Math.max(1, Math.round(datos.alto * escala));
-            const pad = new SignaturePad(canvas);
-            pad.off();
-            pad.fromData(datos.trazos.map(t => ({ ...t, points: t.points.map(p => ({ ...p, x: p.x * escala, y: p.y * escala })) })));
+            const visorFirma = new SignaturePad(canvas);
+            visorFirma.off();
+            visorFirma.fromData(datos.trazos.map(trazo => ({ ...trazo, points: trazo.points.map(punto => ({ ...punto, x: punto.x * escala, y: punto.y * escala })) })));
             return canvas.toDataURL('image/png');
         }
         dibujar().then(imagen => { if (vigente) setResultado({ imagen }); })
             .catch(() => { if (vigente) setResultado({ error: true }); });
+        // Ignora una conversión que termine después de cambiar la firma o retirar el visor.
         return () => { vigente = false; };
     }, [texto]);
     if (!resultado) return <p role="status">Preparando firma…</p>;

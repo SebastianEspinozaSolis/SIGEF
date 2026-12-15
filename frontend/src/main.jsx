@@ -15,6 +15,8 @@ import './Theme.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 
+// Monta React en el contenedor de index.html; el router comparte las URL y AuthProvider la sesión.
+// StrictMode ayuda a detectar problemas durante el desarrollo.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

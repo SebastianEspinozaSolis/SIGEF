@@ -1,3 +1,6 @@
+// Gestión de cuentas, estados y anonimización con trazabilidad.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 // Logica de usuarios: validaciones, hashing y consultas a PostgreSQL
 const bcrypt = require('bcryptjs');
 const pool = require('../../db');
@@ -10,27 +13,27 @@ const { analizar, restante } = require('../movimientos/service');
 const { randomBytes } = require('node:crypto');
 
 // Lista usuarios sin devolver hashes de contraseñas
-async function listarUsuarios(filtros={}) {
-    const {pagina,limite,offset,patron}=filtrosListado(filtros);
-    const estado=filtros.estado || null, rol=filtros.rol || null;
-    if(estado && !['Activo','Inactivo','Anonimizado'].includes(estado)) throw new ErrorHttp(400,'Estado de usuario inválido');
-    if(rol && !Object.values(roles).includes(rol)) throw new ErrorHttp(400,'Rol inválido');
+async function listarUsuarios(filtros = {}) {
+    const {pagina, limite, offset, patron} = filtrosListado(filtros);
+    const estado = filtros.estado || null, rol = filtros.rol || null;
+    if (estado && !['Activo', 'Inactivo', 'Anonimizado'].includes(estado)) throw new ErrorHttp(400, 'Estado de usuario inválido');
+    if (rol && !Object.values(roles).includes(rol)) throw new ErrorHttp(400, 'Rol inválido');
     // Busca el RUT con o sin puntos, guion y espacios, sin ampliar comodines del usuario.
-    const rut=(filtros.q || '').replace(/[.\s-]/g,'');
-    const valores=[patron,rut?filtrosListado({q:rut}).patron:null,estado,rol];
-    const desde=`FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE
+    const rut = (filtros.q || '').replace(/[.\s-]/g, '');
+    const valores = [patron, rut ? filtrosListado({q: rut}).patron: null, estado, rol];
+    const desde =`FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE
         (concat_ws(' ',u.nombres,u.apellidos) ILIKE $1 OR
             (u.estado<>'Anonimizado' AND (u.email ILIKE $1 OR
                 ($2::text IS NOT NULL AND regexp_replace(u.rut,'[.[:space:]-]','','g') ILIKE $2))))
         AND ($3::text IS NULL OR u.estado=$3) AND ($4::text IS NULL OR r.nombre_rol=$4)`;
-    const total=await pool.query(`SELECT COUNT(*) AS total ${desde}`,valores);
-    const r=await pool.query(`SELECT u.id_usuario,
+    const total = await pool.query(`SELECT COUNT(*) AS total ${desde}`, valores);
+    const resultadoConsulta = await pool.query(`SELECT u.id_usuario,
         CASE WHEN u.estado='Anonimizado' THEN NULL ELSE u.rut END AS rut,
         u.nombres,u.apellidos,
         CASE WHEN u.estado='Anonimizado' THEN NULL ELSE u.email END AS email,
         u.estado,r.nombre_rol AS rol ${desde}
-        ORDER BY u.id_usuario LIMIT $5 OFFSET $6`,[...valores,limite,offset]);
-    return {registros:r.rows,total:Number(total.rows[0].total),pagina,limite};
+        ORDER BY u.id_usuario LIMIT $5 OFFSET $6`, [...valores, limite, offset]);
+    return {registros: resultadoConsulta.rows, total: Number(total.rows[0].total), pagina, limite};
 }
 
 // Normaliza y valida los datos antes de crear el usuario
@@ -62,13 +65,13 @@ async function crearUsuario(datos, idResponsable) {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
-        const r = await client.query(
+        const resultadoConsulta = await client.query(
             `INSERT INTO usuario (rut, nombres, apellidos, email, password_hash, id_rol)
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING id_usuario, rut, nombres, apellidos, email, id_rol, estado`,
             [rut, nombres, apellidos, email, hash, id_rol]
         );
-        const usuario = r.rows[0];
+        const usuario = resultadoConsulta.rows[0];
         // Registrar auditoria de la creación del usuario
         await registrarAuditoria(client, {
             id_usuario: idResponsable,
@@ -79,16 +82,16 @@ async function crearUsuario(datos, idResponsable) {
         });
         await client.query('COMMIT');
         return usuario;
-    } catch (err) {
+    } catch (error) {
         // Indica que hubo un error y deshace la transacción, para no dejar el usuario creado sin auditoria
         await client.query('ROLLBACK');
-        if (err.code === '23505') {
+        if (error.code === '23505') {
             throw new ErrorHttp(409, 'El RUT o el correo ya están registrados');
         }
-        if (err.code === '23503') {
+        if (error.code === '23503') {
             throw new ErrorHttp(400, 'El rol indicado no existe');
         }
-        throw err;
+        throw error;
     } finally {
         client.release();
     }
@@ -116,7 +119,7 @@ async function cambiarEstado(idUsuario, estado, idResponsable) {
             await client.query('COMMIT');
             return { id_usuario: id, estado };
         }
-        const r = await client.query(
+        const resultadoConsulta = await client.query(
             'UPDATE usuario SET estado = $1 WHERE id_usuario = $2 RETURNING id_usuario, estado',
             [estado, id]
         );
@@ -129,10 +132,10 @@ async function cambiarEstado(idUsuario, estado, idResponsable) {
             valores_nuevos: { estado },
         });
         await client.query('COMMIT');
-        return r.rows[0];
-    } catch (err) {
+        return resultadoConsulta.rows[0];
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
+        throw error;
     } finally {
         client.release();
     }
@@ -140,38 +143,38 @@ async function cambiarEstado(idUsuario, estado, idResponsable) {
 
 // La baja definitiva conserva las relaciones historicas y retira la identificacion de la ficha.
 async function anonimizarUsuario(idUsuario, confirmacion, idResponsable) {
-    const id=idPositivo(idUsuario), responsable=idPositivo(idResponsable);
-    if(id===responsable) throw new ErrorHttp(400,'No puedes anonimizar tu propia cuenta');
-    if(confirmacion!=='ANONIMIZAR') throw new ErrorHttp(400,'Escribe ANONIMIZAR para confirmar la baja definitiva');
-    const client=await pool.connect();
+    const id = idPositivo(idUsuario), responsable = idPositivo(idResponsable);
+    if (id === responsable) throw new ErrorHttp(400, 'No puedes anonimizar tu propia cuenta');
+    if (confirmacion !== 'ANONIMIZAR') throw new ErrorHttp(400, 'Escribe ANONIMIZAR para confirmar la baja definitiva');
+    const client = await pool.connect();
     try {
         await client.query('BEGIN');
         // Serializa la baja con reactivaciones y nuevas asignaciones al usuario.
-        const anterior=(await client.query('SELECT id_usuario, estado, rut, nombres, apellidos, email FROM usuario WHERE id_usuario=$1 FOR UPDATE',[id])).rows[0];
-        if(!anterior) throw new ErrorHttp(404,'Usuario no encontrado');
-        if(anterior.estado==='Anonimizado') {
+        const anterior = (await client.query('SELECT id_usuario, estado, rut, nombres, apellidos, email FROM usuario WHERE id_usuario=$1 FOR UPDATE', [id])).rows[0];
+        if (!anterior) throw new ErrorHttp(404, 'Usuario no encontrado');
+        if (anterior.estado === 'Anonimizado') {
             await client.query('COMMIT');
             return anterior;
         }
-        if(anterior.estado!=='Inactivo') throw new ErrorHttp(409,'Desactiva la cuenta antes de anonimizarla');
-        const obras=(await client.query(`SELECT EXISTS(SELECT 1 FROM obra WHERE id_tecnico=$1
-            AND estado IN ('En proceso','Suspendida')) AS pendientes`,[id])).rows[0];
-        if(obras.pendientes) throw new ErrorHttp(409,'Reasigna o resuelve sus obras en proceso o suspendidas antes de anonimizar');
+        if (anterior.estado !== 'Inactivo') throw new ErrorHttp(409, 'Desactiva la cuenta antes de anonimizarla');
+        const obras = (await client.query(`SELECT EXISTS(SELECT 1 FROM obra WHERE id_tecnico=$1
+            AND estado IN ('En proceso','Suspendida')) AS pendientes`, [id])).rows[0];
+        if (obras.pendientes) throw new ErrorHttp(409, 'Reasigna o resuelve sus obras en proceso o suspendidas antes de anonimizar');
         // Incluye egresos y reversas para comprobar el saldo real de cada asignacion.
-        const movimientos=(await client.query(`SELECT m.*,r.id_usuario_receptor FROM movimiento_cardex m
+        const movimientos = (await client.query(`SELECT m.*,r.id_usuario_receptor FROM movimiento_cardex m
             LEFT JOIN recepcion_material r ON r.id_recepcion=m.id_recepcion
             WHERE m.id_articulo IN (SELECT a.id_articulo FROM movimiento_cardex a
                 JOIN recepcion_material ar ON ar.id_recepcion=a.id_recepcion
-                WHERE a.tipo_movimiento='USO_INTERNO' AND ar.id_usuario_receptor=$1)`,[id])).rows;
-        const resumen=analizar(movimientos);
-        if(movimientos.some(m=>m.tipo_movimiento==='USO_INTERNO' && m.id_usuario_receptor===id && restante(m,resumen)>0n)) {
-            throw new ErrorHttp(409,'Tiene materiales asignados pendientes. Registra su consumo o devolución antes de anonimizar');
+                WHERE a.tipo_movimiento='USO_INTERNO' AND ar.id_usuario_receptor=$1)`, [id])).rows;
+        const resumen = analizar(movimientos);
+        if (movimientos.some(movimiento => movimiento.tipo_movimiento === 'USO_INTERNO' && movimiento.id_usuario_receptor === id && restante(movimiento, resumen) > 0n)) {
+            throw new ErrorHttp(409, 'Tiene materiales asignados pendientes. Registra su consumo o devolución antes de anonimizar');
         }
-        const hash=await bcrypt.hash(randomBytes(32).toString('hex'),10);
-        const usuario=(await client.query(`UPDATE usuario SET rut=$2,nombres='Usuario',apellidos=$3,email=$4,
+        const hash = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+        const usuario = (await client.query(`UPDATE usuario SET rut=$2,nombres='Usuario',apellidos=$3,email=$4,
             password_hash=$5,estado='Anonimizado' WHERE id_usuario=$1
             RETURNING id_usuario,rut,nombres,apellidos,email,estado`,
-        [id,`AN${id}`,`anonimizado #${id}`,`usuario-${id}-${randomBytes(12).toString('hex')}@anon.invalid`,hash])).rows[0];
+        [id,`AN${id}`,`anonimizado #${id}`,`usuario-${id}-${randomBytes(12).toString('hex')}@anon.invalid`, hash])).rows[0];
         // Retira snapshots personales de esta ficha, incluso versiones antiguas o anidadas.
         // Conserva identificadores, estado, rol, accion, fecha y responsable de cada evento.
         await client.query(`UPDATE registro_auditoria SET
@@ -179,15 +182,23 @@ async function anonimizarUsuario(idUsuario, confirmacion, idResponsable) {
                 'id_usuario',$1::int,'estado',valores_anteriores->'estado','id_rol',valores_anteriores->'id_rol','datos_personales_retirados',true)) END,
             valores_nuevos=CASE WHEN valores_nuevos IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object(
                 'id_usuario',$1::int,'estado',valores_nuevos->'estado','id_rol',valores_nuevos->'id_rol','datos_personales_retirados',true)) END
-            WHERE tabla_afectada='usuario' AND id_registro_afectado=$1`,[id]);
-        await registrarAuditoria(client,{id_usuario:responsable,tabla_afectada:'usuario',id_registro_afectado:id,
-            accion:'ANONIMIZAR_USUARIO',valores_anteriores:{estado:'Inactivo'},valores_nuevos:{id_usuario:id,estado:'Anonimizado'}});
+            WHERE tabla_afectada='usuario' AND id_registro_afectado=$1`, [id]);
+        await registrarAuditoria(client, {
+            id_usuario: responsable,
+            tabla_afectada: 'usuario',
+            id_registro_afectado: id,
+            accion: 'ANONIMIZAR_USUARIO',
+            valores_anteriores: {estado: 'Inactivo'},
+            valores_nuevos: {id_usuario: id, estado: 'Anonimizado'}
+        });
         await client.query('COMMIT');
         return usuario;
-    } catch(err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
-    } finally {client.release();}
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 module.exports = { listarUsuarios, crearUsuario, cambiarEstado, anonimizarUsuario };

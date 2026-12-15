@@ -13,7 +13,7 @@ const vacio = { rut: '', nombres: '', apellidos: '', email: '', password: '', id
 // La creación conserva los campos y validaciones del formulario original.
 export default function CrearUsuario() {
     const navigate = useNavigate();
-    const [form, setForm] = useState(vacio);
+    const [formulario, setFormulario] = useState(vacio);
     const [roles, setRoles] = useState([]);
     const [errorRoles, setErrorRoles] = useState('');
     const [version, setVersion] = useState(0);
@@ -23,27 +23,36 @@ export default function CrearUsuario() {
     useEffect(() => {
         let vigente = true;
         api('/api/roles')
-            .then((lista) => { if (vigente) { setRoles(lista); setErrorRoles(''); } })
-            .catch((err) => { if (vigente) setErrorRoles(err.message); });
-        return () => { vigente = false; };
+            .then((lista) => {
+                if (vigente) {
+                setRoles(lista);
+                setErrorRoles('');
+            }
+            })
+            .catch((errorOperacion) => {
+                if (vigente) setErrorRoles(errorOperacion.message);
+            });
+        return () => {
+            vigente = false;
+        };
     }, [version]);
-    function cambiar(e) {
-        setForm((anterior) => ({ ...anterior, [e.target.name]: e.target.value }));
+    function cambiar(evento) {
+        setFormulario((anterior) => ({ ...anterior, [evento.target.name]: evento.target.value }));
     }
-    async function crear(e) {
-        e.preventDefault();
+    async function crear(evento) {
+        evento.preventDefault();
         setError('');
         setErrores({});
         setGuardando(true);
         try {
             await api('/api/usuarios', {
                 method: 'POST',
-                body: { ...form, id_rol: Number(form.id_rol) },
+                body: { ...formulario, id_rol: Number(formulario.id_rol) },
             });
             navigate('/admin/usuarios', { state: { mensaje: 'Usuario creado' } });
-        } catch (err) {
-            setError(err.message);
-            setErrores(err.errores || {});
+        } catch (errorOperacion) {
+            setError(errorOperacion.message);
+            setErrores(errorOperacion.errores || {});
         } finally {
             setGuardando(false);
         }
@@ -52,32 +61,32 @@ export default function CrearUsuario() {
         <p><Link className="boton" to="/admin/usuarios"><i className="bi bi-arrow-left" aria-hidden="true" /> Volver a usuarios</Link></p>
         <header className="encabezado-pagina"><h1>Crear usuario</h1></header>
         {errorRoles && <p role="alert">No se pudieron cargar los roles: {errorRoles}
-            <button type="button" onClick={() => setVersion((v) => v + 1)}>Reintentar</button></p>}
+            <button type="button" onClick={() => setVersion((valorActual) => valorActual + 1)}>Reintentar</button></p>}
             <form onSubmit={crear}>
                 <fieldset className="alpha-usuario-formulario" disabled={guardando || !roles.length || Boolean(errorRoles)}>
                 <fieldset className="alpha-campos"><legend>Datos personales</legend>
-                <label>RUT *<input name="rut" maxLength={12} placeholder="Ej.: 12345678-5" value={form.rut} onChange={cambiar} required />
+                <label>RUT *<input name="rut" maxLength={12} placeholder="Ej.: 12345678-5" value={formulario.rut} onChange={cambiar} required />
                 {errores.rut && <small>{errores.rut}</small>}</label>
 
-                <label>Nombres *<input name="nombres" autoComplete="given-name" maxLength={80} value={form.nombres} onChange={cambiar} required />
+                <label>Nombres *<input name="nombres" autoComplete="given-name" maxLength={80} value={formulario.nombres} onChange={cambiar} required />
                 {errores.nombres && <small>{errores.nombres}</small>}</label>
 
-                <label>Apellidos *<input name="apellidos" autoComplete="family-name" maxLength={80} value={form.apellidos} onChange={cambiar} required />
+                <label>Apellidos *<input name="apellidos" autoComplete="family-name" maxLength={80} value={formulario.apellidos} onChange={cambiar} required />
                 {errores.apellidos && <small>{errores.apellidos}</small>}</label>
                 </fieldset>
                 <fieldset className="alpha-campos"><legend>Acceso al sistema</legend>
 
-                <label>Correo electrónico *<input name="email" type="email" autoComplete="off" maxLength={120} value={form.email} onChange={cambiar} required />
+                <label>Correo electrónico *<input name="email" type="email" autoComplete="off" maxLength={120} value={formulario.email} onChange={cambiar} required />
                 {errores.email && <small>{errores.email}</small>}</label>
 
-                <label>Contraseña *<input autoComplete="new-password" name="password" type="password" maxLength={72} value={form.password} onChange={cambiar} required minLength={8} aria-describedby="usuario-password-ayuda" />
+                <label>Contraseña *<input autoComplete="new-password" name="password" type="password" maxLength={72} value={formulario.password} onChange={cambiar} required minLength={8} aria-describedby="usuario-password-ayuda" />
                 <span className="alpha-usuario-ayuda" id="usuario-password-ayuda">Al menos 8 caracteres, con una letra y un número.</span>
                 {errores.password && <small>{errores.password}</small>}</label>
 
-                <label>Rol *<select name="id_rol" value={form.id_rol} onChange={cambiar} required>
+                <label>Rol *<select name="id_rol" value={formulario.id_rol} onChange={cambiar} required>
                     <option value="">Selecciona un rol</option>
-                    {roles.map((r) => (
-                        <option key={r.id_rol} value={r.id_rol}>{r.nombre_rol}</option>
+                    {roles.map((registro) => (
+                        <option key={registro.id_rol} value={registro.id_rol}>{registro.nombre_rol}</option>
                     ))}
                 </select>
                 {errores.id_rol && <small>{errores.id_rol}</small>}</label>

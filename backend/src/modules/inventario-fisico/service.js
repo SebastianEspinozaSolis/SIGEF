@@ -1,3 +1,6 @@
+// Conteos de bodega y diferencias respecto de la referencia registrada.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
@@ -14,36 +17,36 @@ function resumen(alias) {
 // Busca artículos para contar sin exponer costos ni exigir permiso de edición del catálogo.
 async function listarArticulos(filtros = {}) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
-    const where = '(nombre ILIKE $1 OR codigo_interno ILIKE $1 OR codigo_barras ILIKE $1)';
-    const total = await pool.query(`SELECT COUNT(*) AS total FROM articulo WHERE ${where}`, [patron]);
-    const r = await pool.query(
+    const filtroSql = '(nombre ILIKE $1 OR codigo_interno ILIKE $1 OR codigo_barras ILIKE $1)';
+    const total = await pool.query(`SELECT COUNT(*) AS total FROM articulo WHERE ${filtroSql}`, [patron]);
+    const resultadoConsulta = await pool.query(
         `SELECT id_articulo, codigo_interno, nombre, unidad_medida FROM articulo
-         WHERE ${where} ORDER BY nombre, id_articulo LIMIT $2 OFFSET $3`, [patron, limite, offset]
+         WHERE ${filtroSql} ORDER BY nombre, id_articulo LIMIT $2 OFFSET $3`, [patron, limite, offset]
     );
-    return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
+    return { registros: resultadoConsulta.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 
 async function listar(filtros = {}) {
     const { pagina, limite, offset } = filtrosListado(filtros);
     const valores = [];
-    let where = '';
+    let filtroSql = '';
     if (filtros.estado !== undefined && filtros.estado !== '') {
         if (!['En proceso', 'Finalizado'].includes(filtros.estado)) throw new ErrorHttp(400, 'Estado inválido');
         valores.push(filtros.estado);
-        where = 'WHERE estado = $1';
+        filtroSql = 'WHERE estado = $1';
     }
-    const total = await pool.query(`SELECT COUNT(*) AS total FROM inventario_fisico ${where}`, valores);
-    const r = await pool.query(
-        `SELECT *, ${resumen('inventario_fisico')} FROM inventario_fisico ${where} ORDER BY fecha_conteo DESC, id_inventario DESC
+    const total = await pool.query(`SELECT COUNT(*) AS total FROM inventario_fisico ${filtroSql}`, valores);
+    const resultadoConsulta = await pool.query(
+        `SELECT *, ${resumen('inventario_fisico')} FROM inventario_fisico ${filtroSql} ORDER BY fecha_conteo DESC, id_inventario DESC
          LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`, [...valores, limite, offset]
     );
-    return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
+    return { registros: resultadoConsulta.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 
 async function obtener(idInventario) {
     const id = idPositivo(idInventario);
     // Una sola consulta mantiene coherentes la cabecera y los detalles de esta lectura.
-    const r = await pool.query(
+    const resultadoConsulta = await pool.query(
         `SELECT i.*, ${resumen('i')},
             (SELECT MAX(a.fecha_hora) FROM registro_auditoria a
              WHERE a.tabla_afectada = 'inventario_fisico' AND a.id_registro_afectado = i.id_inventario
@@ -64,29 +67,32 @@ async function obtener(idInventario) {
             ) fila
          ), '[]'::json) AS detalles FROM inventario_fisico i WHERE i.id_inventario = $1`, [id]
     );
-    if (!r.rows[0]) throw new ErrorHttp(404, 'Inventario no encontrado');
-    return r.rows[0];
+    if (!resultadoConsulta.rows[0]) throw new ErrorHttp(404, 'Inventario no encontrado');
+    return resultadoConsulta.rows[0];
 }
 
+// Abre un conteo sin copiar el catálogo completo ni modificar existencias.
 async function crear(idResponsable) {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
-        const r = await client.query(
+        const resultadoConsulta = await client.query(
             `INSERT INTO inventario_fisico (id_usuario)
              VALUES ($1) RETURNING *, 0 AS total_contados, 0 AS total_con_diferencia`, [idResponsable]
         );
-        const inventario = r.rows[0];
+        const inventario = resultadoConsulta.rows[0];
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'inventario_fisico',
-            id_registro_afectado: inventario.id_inventario, accion: 'CREAR_INVENTARIO',
+            id_usuario: idResponsable,
+            tabla_afectada: 'inventario_fisico',
+            id_registro_afectado: inventario.id_inventario,
+            accion: 'CREAR_INVENTARIO',
             valores_nuevos: inventario,
         });
         await client.query('COMMIT');
         return inventario;
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
+        throw error;
     } finally {
         client.release();
     }
@@ -96,12 +102,13 @@ async function crear(idResponsable) {
 async function bloquearEnProceso(client, id, incluirResumen = false) {
     // Al finalizar se conserva el resumen anterior para la auditoría; guardar no lo necesita.
     const columnasResumen = incluirResumen ? `, ${resumen('inventario_fisico')}` : '';
-    const r = await client.query(`SELECT *${columnasResumen} FROM inventario_fisico WHERE id_inventario = $1 FOR UPDATE`, [id]);
-    if (!r.rows[0]) throw new ErrorHttp(404, 'Inventario no encontrado');
-    if (r.rows[0].estado !== 'En proceso') throw new ErrorHttp(409, 'El inventario ya está finalizado');
-    return r.rows[0];
+    const resultadoConsulta = await client.query(`SELECT *${columnasResumen} FROM inventario_fisico WHERE id_inventario = $1 FOR UPDATE`, [id]);
+    if (!resultadoConsulta.rows[0]) throw new ErrorHttp(404, 'Inventario no encontrado');
+    if (resultadoConsulta.rows[0].estado !== 'En proceso') throw new ErrorHttp(409, 'El inventario ya está finalizado');
+    return resultadoConsulta.rows[0];
 }
 
+// Guarda o corrige un artículo contado, conservando la referencia tomada en su primer registro.
 async function guardarConteo(idInventario, idArticulo, datos, idResponsable) {
     const id = idPositivo(idInventario);
     const articulo = idPositivo(idArticulo);
@@ -136,7 +143,7 @@ async function guardarConteo(idInventario, idArticulo, datos, idResponsable) {
         }
         // Al corregir el conteo se conserva la referencia del primer registro de ese artículo.
         const referencia = anterior ? anterior.stock_sistema : saldo.rows[0].stock_bodega;
-        const r = await client.query(
+        const resultadoConsulta = await client.query(
             `INSERT INTO detalle_inventario_fisico
                 (id_inventario, id_articulo, stock_sistema, stock_fisico)
              VALUES ($1, $2, $3::numeric, $4::numeric)
@@ -144,23 +151,27 @@ async function guardarConteo(idInventario, idArticulo, datos, idResponsable) {
              SET stock_fisico = EXCLUDED.stock_fisico
              RETURNING *, (stock_fisico - stock_sistema)::numeric(12,3) AS diferencia`, [id, articulo, referencia, String(datos.stock_fisico)]
         );
-        const detalle = r.rows[0];
+        const detalle = resultadoConsulta.rows[0];
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'detalle_inventario_fisico',
-            id_registro_afectado: detalle.id_detalle_inventario, accion: 'GUARDAR_CONTEO',
-            valores_anteriores: anterior, valores_nuevos: detalle,
+            id_usuario: idResponsable,
+            tabla_afectada: 'detalle_inventario_fisico',
+            id_registro_afectado: detalle.id_detalle_inventario,
+            accion: 'GUARDAR_CONTEO',
+            valores_anteriores: anterior,
+            valores_nuevos: detalle,
         });
         // Solo guarda evidencia: no crea movimientos Cardex ni cambia stock o PMP.
         await client.query('COMMIT');
         return detalle;
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
+        throw error;
     } finally {
         client.release();
     }
 }
 
+// Cierra el conteo y lo deja de solo lectura; los ajustes de stock se registran por separado.
 async function finalizar(idInventario, idResponsable) {
     const id = idPositivo(idInventario);
     const client = await pool.connect();
@@ -168,18 +179,21 @@ async function finalizar(idInventario, idResponsable) {
         await client.query('BEGIN');
         const anterior = await bloquearEnProceso(client, id, true);
         // Finalizar únicamente cierra el conteo; no aplica las diferencias al inventario real.
-        const r = await client.query(`UPDATE inventario_fisico SET estado = 'Finalizado' WHERE id_inventario = $1 RETURNING *, ${resumen('inventario_fisico')}`, [id]);
-        const inventario = r.rows[0];
+        const resultadoConsulta = await client.query(`UPDATE inventario_fisico SET estado = 'Finalizado' WHERE id_inventario = $1 RETURNING *, ${resumen('inventario_fisico')}`, [id]);
+        const inventario = resultadoConsulta.rows[0];
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'inventario_fisico',
-            id_registro_afectado: id, accion: 'FINALIZAR_INVENTARIO',
-            valores_anteriores: anterior, valores_nuevos: inventario,
+            id_usuario: idResponsable,
+            tabla_afectada: 'inventario_fisico',
+            id_registro_afectado: id,
+            accion: 'FINALIZAR_INVENTARIO',
+            valores_anteriores: anterior,
+            valores_nuevos: inventario,
         });
         await client.query('COMMIT');
         return inventario;
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
+        throw error;
     } finally {
         client.release();
     }

@@ -40,34 +40,58 @@ function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
     const [errorNueva, setErrorNueva] = useState('');
     const [creando, setCreando] = useState(false);
     const envioEnCurso = useRef(false);
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/tareas-servicio?id_categoria_servicio=${categoria}&activo=true`);
+    const { datos, error, cargando, recargar, q: busquedaActual, buscar, pagina, setPagina } = useListado(`/api/tareas-servicio?id_categoria_servicio=${categoria}&activo=true`);
     function cerrarNueva() {
-        setNueva(false); setNombre(''); setPrecio(''); setErrorNueva('');
+        setNueva(false);
+        setNombre('');
+        setPrecio('');
+        setErrorNueva('');
     }
     async function crearTarea() {
         if (envioEnCurso.current) return;
-        if (!nombre.trim()) { setErrorNueva('Ingresa el nombre de la tarea.'); return; }
-        if (!/^\d{1,14}$/.test(precio)) { setErrorNueva('Ingresa un precio neto entero, igual o mayor que cero.'); return; }
+        if (!nombre.trim()) {
+            setErrorNueva('Ingresa el nombre de la tarea.');
+            return;
+        }
+        if (!/^\d{1,14}$/.test(precio)) {
+            setErrorNueva('Ingresa un precio neto entero, igual o mayor que cero.');
+            return;
+        }
         envioEnCurso.current = true;
-        setCreando(true); alCreando(true); setErrorNueva('');
+        setCreando(true);
+        alCreando(true);
+        setErrorNueva('');
         try {
             const tarea = await api('/api/tareas-servicio', {method:'POST', body:{
                 id_categoria_servicio:categoria, nombre_tarea:nombre.trim(), precio_neto:precio, activo:true,
             }});
-            agregar(tarea); recargar(); cerrarNueva();
-        } catch (err) { setErrorNueva(err.message); }
-        finally { envioEnCurso.current = false; setCreando(false); alCreando(false); }
+            agregar(tarea);
+            recargar();
+            cerrarNueva();
+        } catch (errorOperacion) {
+            setErrorNueva(errorOperacion.message);
+        }
+        finally {
+            envioEnCurso.current = false;
+            setCreando(false);
+            alCreando(false);
+        }
     }
     return <fieldset className="alpha-campos alpha-presupuesto-catalogo"><legend>Agregar tareas</legend>
-        <label>Buscar tarea <input type="search" maxLength={150} value={q} onChange={e => buscar(e.target.value)} /></label>
+        <label>Buscar tarea <input type="search" maxLength={150} value={busquedaActual} onChange={evento => buscar(evento.target.value)} /></label>
         <button type="button" aria-expanded={nueva} aria-controls="nueva-tarea-presupuesto" disabled={nueva} onClick={() => setNueva(true)}>Nueva tarea</button>
         {nueva && <fieldset id="nueva-tarea-presupuesto" className="alpha-ejecutivos" disabled={creando}
-            onKeyDown={evento => { if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') { evento.preventDefault(); crearTarea(); } }}>
+            onKeyDown={evento => {
+                if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') {
+                evento.preventDefault();
+                crearTarea();
+            }
+            }}>
             <legend>Nueva tarea</legend>
             <p>Se guardará en el catálogo de esta categoría y se agregará al presupuesto.</p>
             <div className="alpha-campos">
-                <label>Nombre de la tarea * <input id="nombre-nueva-tarea" aria-required="true" maxLength={150} value={nombre} onChange={e => setNombre(e.target.value)} /></label>
-                <label>Precio neto (CLP) * <input id="precio-nueva-tarea" aria-required="true" type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={precio} onChange={e => setPrecio(e.target.value)} /></label>
+                <label>Nombre de la tarea * <input id="nombre-nueva-tarea" aria-required="true" maxLength={150} value={nombre} onChange={evento => setNombre(evento.target.value)} /></label>
+                <label>Precio neto (CLP) * <input id="precio-nueva-tarea" aria-required="true" type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={precio} onChange={evento => setPrecio(evento.target.value)} /></label>
             </div>
             {errorNueva && <p role="alert">{errorNueva}</p>}
             <button type="button" onClick={crearTarea}>{creando ? 'Guardando...' : 'Guardar y agregar'}</button>
@@ -76,7 +100,10 @@ function TareasDisponibles({ categoria, detalles, agregar, alCreando }) {
         {cargando && <p role="status">Cargando tareas…</p>}
         {error && <p role="alert">{error.message} <button type="button" onClick={recargar}>Reintentar</button></p>}
         {datos && <><div className="alpha-tabla"><table><thead><tr><th>Tarea</th><th>Precio neto (CLP)</th><th>Acción</th></tr></thead>
-            <tbody>{datos.registros.map(t => { const usada = detalles.some(d => String(d.id_tarea) === String(t.id_tarea)); return <tr key={t.id_tarea}><td>{t.nombre_tarea}</td><td>{pesos(t.precio_neto)}</td><td><button type="button" disabled={usada} onClick={() => agregar(t)}>{usada ? 'Agregada' : 'Agregar'}</button></td></tr>; })}</tbody></table></div>
+            <tbody>{datos.registros.map(tareaCatalogo => {
+                const usada = detalles.some(datosRegistro => String(datosRegistro.id_tarea) === String(tareaCatalogo.id_tarea));
+                return <tr key={tareaCatalogo.id_tarea}><td>{tareaCatalogo.nombre_tarea}</td><td>{pesos(tareaCatalogo.precio_neto)}</td><td><button type="button" disabled={usada} onClick={() => agregar(tareaCatalogo)}>{usada ? 'Agregada' : 'Agregar'}</button></td></tr>;
+            })}</tbody></table></div>
             {!datos.total && <p>No hay tareas activas en esta categoría.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} />
         </>}
@@ -96,40 +123,51 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
     const editable = usuario.rol !== ROLES.SUPERVISOR && (!registro || registro.estado === 'Pendiente');
     const modificado = Boolean(registro && (cliente !== String(registro.id_cliente)
         || categoria !== String(registro.id_categoria_servicio) || JSON.stringify(detalles) !== JSON.stringify(registro.detalles)));
-    const subtotal = detalles.reduce((total, d) => total + subtotalLinea(d), 0n);
+    const subtotal = detalles.reduce((total, datosRegistro) => total + subtotalLinea(datosRegistro), 0n);
     const iva = (subtotal * 19n + 50n) / 100n;
 
     function cambiarCategoria(valor) {
         if (valor === categoria) return;
         if (detalles.length && !window.confirm('Cambiar la categoría quitará las tareas seleccionadas. ¿Continuar?')) return;
-        setCategoria(valor); setDetalles([]);
+        setCategoria(valor);
+        setDetalles([]);
     }
 
     function cambiarDetalle(indice, campo, valor) {
-        setDetalles(actuales => actuales.map((d, i) => i === indice ? { ...d, [campo]: valor } : d));
+        setDetalles(actuales => actuales.map((datosRegistro, i) => i === indice ? { ...datosRegistro, [campo]: valor } : datosRegistro));
     }
 
-    async function guardar(e) {
-        e.preventDefault();
+    async function guardar(evento) {
+        evento.preventDefault();
         if (creandoTarea || guardando || (registro && !modificado)) return;
-        setGuardando(true); setError(null);
+        setGuardando(true);
+        setError(null);
         try {
             const r = await api(`/api/presupuestos${registro ? `/${registro.id_presupuesto}` : ''}`, {
                 method: registro ? 'PUT' : 'POST', body: { id_cliente: cliente, id_categoria_servicio: categoria, detalles: detalles.map(({ id_tarea, descripcion, cantidad, precio_neto_unitario }) => ({ id_tarea, descripcion, cantidad, precio_neto_unitario })) },
             });
             navigate(registro ? '/presupuestos' : `/presupuestos/${r.id_presupuesto}`, { replace: true, state: { mensaje: 'Presupuesto guardado correctamente.' } });
-        } catch (err) { setError(err); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setError(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
 
     async function decidir(estado) {
         if (!window.confirm(`¿Marcar este presupuesto como ${estado}? Después no podrá editarse.`)) return;
-        setGuardando(true); setError(null);
+        setGuardando(true);
+        setError(null);
         try {
             await api(`/api/presupuestos/${registro.id_presupuesto}/estado`, { method: 'PATCH', body: { estado } });
             navigate('/presupuestos');
-        } catch (err) { setError(err); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setError(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
 
     if (!editable) return <>
@@ -142,7 +180,7 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         </dl>
         <h2>Tareas contratadas</h2>
         <div className="alpha-tabla"><table><thead><tr><th>Tarea</th><th>Cantidad</th><th>Precio neto unitario (CLP)</th><th>Subtotal neto (CLP)</th></tr></thead>
-            <tbody>{detalles.map(d => <tr key={d.id_tarea}><td>{d.descripcion}</td><td>{Number(d.cantidad)}</td><td>{pesos(d.precio_neto_unitario)}</td><td>{pesos(subtotalLinea(d))}</td></tr>)}</tbody></table></div>
+            <tbody>{detalles.map(datosRegistro => <tr key={datosRegistro.id_tarea}><td>{datosRegistro.descripcion}</td><td>{Number(datosRegistro.cantidad)}</td><td>{pesos(datosRegistro.precio_neto_unitario)}</td><td>{pesos(subtotalLinea(datosRegistro))}</td></tr>)}</tbody></table></div>
         <TotalesPresupuesto subtotal={subtotal} iva={iva} />
         {gestionaObras && registro?.estado === 'Aprobado' && <p>{registro.id_obra
             ? <Link className="boton-principal" to={`/obras/${registro.id_obra}`}>Ver obra</Link>
@@ -156,20 +194,20 @@ function Formulario({ registro, clienteInicial, nombreClienteInicial }) {
         <form onSubmit={guardar}><fieldset className="alpha-presupuesto-formulario" disabled={guardando || creandoTarea || !editable}>
             <fieldset className="alpha-campos"><legend>Cliente y servicio</legend>
             <SelectorPaginado compacto etiqueta="Cliente" ruta="/api/presupuestos/clientes" valor={cliente} seleccionado={registro?.razon_social || nombreClienteInicial}
-                alCambiar={setCliente} campoId="id_cliente" nombre={c => `${c.razon_social} — ${c.rut_cliente}`} />
+                alCambiar={setCliente} campoId="id_cliente" nombre={campo => `${campo.razon_social} — ${campo.rut_cliente}`} />
                 <SelectorPaginado compacto etiqueta="Categoría de servicio" ruta="/api/categorias-servicio" valor={categoria} seleccionado={registro?.nombre_servicio}
-                    alCambiar={cambiarCategoria} campoId="id_categoria_servicio" nombre={c => c.nombre_servicio} />
+                    alCambiar={cambiarCategoria} campoId="id_categoria_servicio" nombre={campo => campo.nombre_servicio} />
             </fieldset>
-                {editable && categoria && <TareasDisponibles key={categoria} categoria={categoria} detalles={detalles} alCreando={setCreandoTarea} agregar={t => setDetalles(actuales => actuales.some(d => String(d.id_tarea) === String(t.id_tarea)) ? actuales : [...actuales, { id_tarea: t.id_tarea, descripcion: t.nombre_tarea, cantidad: '1', precio_neto_unitario: String(Number(t.precio_neto)) }])} />}
+                {editable && categoria && <TareasDisponibles key={categoria} categoria={categoria} detalles={detalles} alCreando={setCreandoTarea} agregar={tareaCatalogo => setDetalles(actuales => actuales.some(datosRegistro => String(datosRegistro.id_tarea) === String(tareaCatalogo.id_tarea)) ? actuales : [...actuales, { id_tarea: tareaCatalogo.id_tarea, descripcion: tareaCatalogo.nombre_tarea, cantidad: '1', precio_neto_unitario: String(Number(tareaCatalogo.precio_neto)) }])} />}
             <div className="alpha-campos">
                 <h2 className="alpha-ejecutivos">Tareas del presupuesto</h2>
                 {!detalles.length && <p>Agrega al menos una tarea.</p>}
-                {detalles.map((d, i) => <fieldset className="alpha-ejecutivos" key={d.id_tarea}><legend>Tarea {i + 1}</legend><div className="alpha-campos">
-                    <label>Descripción * <input required maxLength={255} value={d.descripcion} onChange={e => cambiarDetalle(i, 'descripcion', e.target.value)} /></label>
-                    <label>Cantidad * <input required type="number" min="1" max="100" step="1" inputMode="numeric" value={Number.isInteger(Number(d.cantidad)) ? String(Number(d.cantidad)) : d.cantidad} onChange={e => cambiarDetalle(i, 'cantidad', e.target.value)} /></label>
-                    <label>Precio neto unitario (CLP) * <input required type="number" min="0" max="999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={d.precio_neto_unitario} onChange={e => cambiarDetalle(i, 'precio_neto_unitario', e.target.value)} /></label>
-                    <dl className="alpha-presupuesto-subtotal alpha-ejecutivos"><div><dt>Subtotal neto</dt><dd>{pesos(subtotalLinea(d))} CLP</dd></div></dl>
-                    {editable && <button type="button" onClick={() => setDetalles(actuales => actuales.filter((_, indice) => indice !== i))}>Quitar tarea</button>}
+                {detalles.map((datosRegistro, itemChecklist) => <fieldset className="alpha-ejecutivos" key={datosRegistro.id_tarea}><legend>Tarea {itemChecklist + 1}</legend><div className="alpha-campos">
+                    <label>Descripción * <input required maxLength={255} value={datosRegistro.descripcion} onChange={evento => cambiarDetalle(itemChecklist, 'descripcion', evento.target.value)} /></label>
+                    <label>Cantidad * <input required type="number" min="1" max="100" step="1" inputMode="numeric" value={Number.isInteger(Number(datosRegistro.cantidad)) ? String(Number(datosRegistro.cantidad)) : datosRegistro.cantidad} onChange={evento => cambiarDetalle(itemChecklist, 'cantidad', evento.target.value)} /></label>
+                    <label>Precio neto unitario (CLP) * <input required type="number" min="0" max="999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={datosRegistro.precio_neto_unitario} onChange={evento => cambiarDetalle(itemChecklist, 'precio_neto_unitario', evento.target.value)} /></label>
+                    <dl className="alpha-presupuesto-subtotal alpha-ejecutivos"><div><dt>Subtotal neto</dt><dd>{pesos(subtotalLinea(datosRegistro))} CLP</dd></div></dl>
+                    {editable && <button type="button" onClick={() => setDetalles(actuales => actuales.filter((_, indice) => indice !== itemChecklist))}>Quitar tarea</button>}
                 </div></fieldset>)}
                 <TotalesPresupuesto subtotal={subtotal} iva={iva} />
             {editable && <button type="submit" disabled={!detalles.length || Boolean(registro && !modificado)}>{guardando ? 'Guardando…' : registro ? modificado ? 'Guardar cambios' : 'Sin cambios pendientes' : 'Guardar presupuesto'}</button>}

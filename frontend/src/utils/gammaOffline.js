@@ -133,6 +133,51 @@ export async function corregirHojaRechazada(usuarioId, idDetalle, numeroUnidad=1
     return navigator.locks ? navigator.locks.request('sigef-gamma-sincronizacion',ejecutar) : ejecutar();
 }
 
+// Recupera un cierre rechazado como borrador; el nuevo envío recibirá otro UUID.
+export async function corregirCierreRechazado(usuarioId, idObra) {
+    const ejecutar = async () => {
+        const descarga = await descargarDatos(usuarioId);
+        const obra = (descarga.obras || []).find(item => Number(item.id_obra) === Number(idObra));
+        if (!obra || obra.estado !== 'En proceso' || obra.firma_conformidad) {
+            throw new Error('La obra ya no admite corregir su cierre. Revisa su estado en oficina.');
+        }
+        const db = await base();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction('registros', 'readwrite');
+            const almacen = tx.objectStore('registros');
+            const inicio = prefijo(usuarioId);
+            let fallo;
+            const solicitud = almacen.getAll(IDBKeyRange.bound(inicio, `${inicio}\uffff`));
+            solicitud.onsuccess = () => {
+                const cierres = solicitud.result.filter(item => item.tipo === 'CIERRE' && Number(item.datos?.id_obra) === Number(idObra));
+                const rechazados = cierres.filter(item => item.estado === 'rechazada').sort((a, b) => a.creado_en.localeCompare(b.creado_en));
+                if (!rechazados.length || cierres.some(item => ['pendiente', 'enviada'].includes(item.estado))) {
+                    fallo = new Error('El cierre cambió. Actualiza Pendientes antes de corregirlo.');
+                    tx.abort();
+                    return;
+                }
+                const clave = `${inicio}borrador:CIERRE:${idObra}`;
+                // Un borrador que el técnico ya editó tiene prioridad sobre el envío rechazado.
+                if (!solicitud.result.some(item => item.clave === clave)) {
+                    const datos = rechazados.at(-1).datos;
+                    almacen.put({ clave, datos: { ...datos,
+                        respuestas: Object.fromEntries((datos.respuestas || []).map(item => [item.id_item, item.valor_respuesta])),
+                        materiales: Object.fromEntries((datos.materiales || []).map(item => [item.id_movimiento_asignacion, item.cantidad])),
+                        firma_conformidad: datos.firma_conformidad || datos.firma_cliente_base64 || '',
+                    } });
+                }
+                for (const anterior of rechazados) almacen.put({ ...anterior, estado: 'sustituida' });
+            };
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(fallo || tx.error);
+            tx.onabort = () => reject(fallo || tx.error);
+        });
+        window.dispatchEvent(new Event('gamma-datos-locales'));
+    };
+    if (sincronizacion) throw new Error('Espera a que termine la sincronización.');
+    return navigator.locks ? navigator.locks.request('sigef-gamma-sincronizacion', ejecutar) : ejecutar();
+}
+
 // Retira la copia y la firma tras confirmar el servidor la entrega del trabajo.
 async function retirarObraLocal(usuarioId, idObra) {
     const db = await base();

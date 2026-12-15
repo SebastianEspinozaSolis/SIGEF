@@ -1,3 +1,6 @@
+// Alertas operativas de stock, vencimientos y trabajos pendientes.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 const { unidadesPendientesSql } = require('../../utils/estadoTareasObra');
 const pool = require('../../db');
 const { roles } = require('../../config');
@@ -19,8 +22,8 @@ async function listar(tipo, rol, filtros = {}) {
     const { pagina, limite, offset } = filtrosListado({ pagina: filtros.pagina, limite: 5 });
     // Se usa la misma regla de mínimo del catálogo; solo participan artículos activos.
     const hoy = `(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santiago')::date`;
-    const cliente=tipo.startsWith('clientes-');
-    const totalSql=cliente?totalFacturaClienteSql:totalDocumentoSql;
+    const cliente = tipo.startsWith('clientes-');
+    const totalSql = cliente ? totalFacturaClienteSql: totalDocumentoSql;
     const origen = tipo === 'obras-por-cerrar'
         ? `SELECT o.id_obra,o.nombre_obra,o.fecha_creacion,c.razon_social
             FROM obra o JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto
@@ -51,11 +54,11 @@ async function listar(tipo, rol, filtros = {}) {
         : tipo === 'presupuestos-pendientes' ? 'fecha_emision,id_presupuesto'
             : tipo === 'stock' ? 'stock_disponible-stock_minimo,id_articulo' : 'fecha_vencimiento,id_documento';
     // Total y página se obtienen en una misma lectura, incluso si no hay resultados.
-    const r = await pool.query(`WITH alertas AS (${origen})
+    const resultadoConsulta = await pool.query(`WITH alertas AS (${origen})
         SELECT COUNT(*) AS total,COALESCE((SELECT json_agg(fila) FROM (
             SELECT * FROM alertas ORDER BY ${orden} LIMIT $1 OFFSET $2
         ) fila),'[]'::json) AS registros FROM alertas`, [limite, offset]);
-    return { registros: r.rows[0].registros, total: Number(r.rows[0].total), pagina, limite };
+    return { registros: resultadoConsulta.rows[0].registros, total: Number(resultadoConsulta.rows[0].total), pagina, limite };
 }
 
 module.exports = { listar };

@@ -1,18 +1,19 @@
 // Archivo principal de la API
-// Carga Middlewares, rutas y conexiones
-const config = require('./config'); // Trae variables
-const express = require('express'); //Framework
-const cors = require('cors'); // Permisos para API
-const helmet = require('helmet'); // Seguridad
-const pool = require('./db'); // Conexión a db.js
+// Configura middlewares, registra rutas e inicia el servidor.
+const config = require('./config'); // Configuración del servidor.
+const express = require('express'); // Framework para definir la API.
+const cors = require('cors'); // Control de los orígenes permitidos en el navegador.
+const helmet = require('helmet'); // Cabeceras HTTP de seguridad.
+const pool = require('./db'); // Pool de conexiones a PostgreSQL.
 const ErrorHttp = require('./utils/ErrorHttp');
 
-const app = express(); //Instancia de express
+const app = express(); // Instancia de Express.
 
-app.use(helmet()); // cabeceras http
+app.use(helmet());
+// CORS controla los orígenes del navegador; las rutas aplican la autenticación y los roles.
 app.use(cors({
   origin(origen, responder) {
-    // Herramientas de consola y consultas del servidor pueden no enviar Origin; siguen requiriendo autenticación.
+    // Las peticiones sin Origin también pasan por los controles definidos en cada ruta.
     if (!origen || config.corsOrigins.includes(origen)) return responder(null, true);
     return responder(new ErrorHttp(403, 'Origen no permitido'));
   },
@@ -22,20 +23,20 @@ app.use(cors({
 }));
 // Las firmas de terreno requieren más espacio que los formularios del ERP.
 app.use('/api/gamma', express.json({ limit: '1mb' }), require('./modules/gamma/routes'));
-app.use(express.json());      // permite leer el cuerpo JSON de las peticiones
+app.use(express.json()); // Permite leer el cuerpo JSON de las peticiones.
 
 // Ruta de prueba: comprueba el servidor y la base de datos
 app.get('/api/health', async (req, res) => {
   try {
-    const r = await pool.query('SELECT COUNT(*) AS roles FROM rol');
-    res.json({ estado: 'ok', roles: Number(r.rows[0].roles) });
-  } catch (err) {
-    console.error(err);
+    const resultadoRoles = await pool.query('SELECT COUNT(*) AS roles FROM rol');
+    res.json({ estado: 'ok', roles: Number(resultadoRoles.rows[0].roles) });
+  } catch (error) {
+    console.error(error);
     res.status(500).json({ estado: 'error', mensaje: 'No se pudo consultar la base de datos' });
   }
 });
 
-// Modulos
+// Rutas de los módulos.
 app.use('/api/auth', require('./modules/auth/routes'));
 app.use('/api/usuarios', require('./modules/usuarios/routes'));
 app.use('/api/roles', require('./modules/roles/routes'));
@@ -60,17 +61,18 @@ app.use('/api/presupuestos', require('./modules/presupuestos/routes'));
 app.use('/api/obras', require('./modules/obras/routes'));
 app.use('/api/facturas-cliente', require('./modules/facturas-cliente/routes'));
 
-// Manejo de errores
-app.use((err, req, res, next) => {
-  if (err.type === 'entity.too.large') return res.status(413).json({ mensaje: 'El contenido enviado es demasiado grande' });
+// Convierte los errores en respuestas JSON para el frontend.
+// Express reconoce este manejador por sus cuatro parámetros.
+app.use((error, req, res, next) => {
+  if (error.type === 'entity.too.large') return res.status(413).json({ mensaje: 'El contenido enviado es demasiado grande' });
   // Los servicios lanzan estos errores para conservar los mensajes y estados esperados
-  if (err instanceof ErrorHttp) {
-    const respuesta = { mensaje: err.message };
-    if (err.errores) respuesta.errores = err.errores;
-    return res.status(err.status).json(respuesta);
+  if (error instanceof ErrorHttp) {
+    const respuesta = { mensaje: error.message };
+    if (error.errores) respuesta.errores = error.errores;
+    return res.status(error.status).json(respuesta);
   }
-  console.error(err);
-  res.status(500).json({mensaje:'Error interno del servidor'});
-})
+  console.error(error);
+  res.status(500).json({ mensaje: 'Error interno del servidor' });
+});
 
 app.listen(config.port, () => console.log(`Servidor en http://localhost:${config.port}`));

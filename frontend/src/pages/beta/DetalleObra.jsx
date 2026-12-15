@@ -27,12 +27,17 @@ export default function DetalleObra() {
     async function cambiarEstado(estado) {
         if (estado === 'Cancelada' && !window.confirm('¿Cancelar esta obra? Esta acción no revierte los materiales ya entregados y no permite reabrirla.')) return;
         if (estado === 'Finalizada' && !window.confirm('¿Finalizar esta obra? El servidor comprobará las tareas, horas, materiales y firma de conformidad. No podrá reabrirse.')) return;
-        setGuardando(true); setFallo(null);
+        setGuardando(true);
+        setFallo(null);
         try {
             await api(`/api/obras/${id}/estado`, { method: 'PATCH', body: { estado } });
             recargar();
-        } catch (err) { setFallo(err); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setFallo(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
     if (cargando) return <p role="status">Cargando obra…</p>;
     if (error) return <ErrorCarga error={error} noEncontrado="Obra no encontrada" volver={gestionaObra?"/obras":"/resumen"} reintentar={recargar} />;
@@ -69,7 +74,7 @@ export default function DetalleObra() {
         <h2>Materiales entregados</h2>
         <p className="alpha-obra-referencia">Egresos asociados a la obra, descontando sus reversas.</p>
         <div className="alpha-tabla"><table><thead><tr><th>Artículo</th><th>Cantidad neta</th><th>Costo unitario neto (CLP)</th><th>Costo neto (CLP)</th></tr></thead>
-            <tbody>{datos.materiales.map(m => <tr key={m.id_movimiento}><td><strong>{m.nombre}</strong><p>Movimiento #{m.id_movimiento}</p></td><td>{cantidadVisible(m.cantidad_neta)} {({UN:'unidades',M:'metros',M2:'metros cuadrados',M3:'metros cúbicos',KG:'kilogramos',L:'litros'})[m.unidad_medida] || m.unidad_medida}</td><td>{pesos(m.costo_unitario)}</td><td>{pesos(m.costo_neto)}</td></tr>)}</tbody></table></div>
+            <tbody>{datos.materiales.map(material => <tr key={material.id_movimiento}><td><strong>{material.nombre}</strong><p>Movimiento #{material.id_movimiento}</p></td><td>{cantidadVisible(material.cantidad_neta)} {({UN:'unidades',M:'metros',M2:'metros cuadrados',M3:'metros cúbicos',KG:'kilogramos',L:'litros'})[material.unidad_medida] || material.unidad_medida}</td><td>{pesos(material.costo_unitario)}</td><td>{pesos(material.costo_neto)}</td></tr>)}</tbody></table></div>
         {!datos.materiales.length && <p>No hay egresos registrados para esta obra.</p>}
         <section className="alpha-panel-totales"><dl className="alpha-totales"><div><dt>Costo neto de materiales entregados</dt><dd>{pesos(datos.costo_materiales)} CLP</dd></div></dl></section>
     </section>;

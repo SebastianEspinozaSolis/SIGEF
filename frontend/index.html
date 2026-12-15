@@ -7,8 +7,10 @@
       // El teléfono identifica Gamma antes de cargar React, incluida su pantalla de arranque.
       if (/^\/(?:gamma|terreno)(?:\/|$)/.test(location.pathname)) {
         const icono = document.getElementById('icono-sitio');
+        // Conserva el icono del ERP para poder recuperarlo al cambiar de área.
         icono.dataset.erp = icono.getAttribute('href');
         icono.href = '/gamma-icon-192-v2.png';
+        // El manifiesto permite instalar la PWA; apple-touch-icon define su icono en dispositivos Apple.
         for (const [id, rel, href] of [
           ['gamma-manifest', 'manifest', '/gamma.webmanifest'],
           ['gamma-apple-icon', 'apple-touch-icon', '/gamma-icon-180-v2.png'],
@@ -26,6 +28,7 @@
     <title>Frio y Agroindustria SpA</title>
   </head>
   <body>
+    <!-- React monta aquí las pantallas a partir de main.jsx. -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

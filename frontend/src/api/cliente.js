@@ -15,7 +15,7 @@ export async function api(ruta, { method = 'GET', body, archivo = false, sesion,
     const token = localStorage.getItem(claveToken); //Comprueba si hay token
 
     //El token lo agrega a la cabecera de peticion 
-    const res = await fetch(`${API_URL}${ruta}`, {
+    const respuesta = await fetch(`${API_URL}${ruta}`, {
         method,
         signal,
         headers: {
@@ -25,23 +25,24 @@ export async function api(ruta, { method = 'GET', body, archivo = false, sesion,
         body: body ? JSON.stringify(body) : undefined, // Solo agrega body JSON si hay contenido
     });
 
-    if (archivo && res.ok) return res.blob();
-    const data = await res.json().catch(() => ({})); // Evita errores si la respuesta no es JSON
+    if (archivo && respuesta.ok) return respuesta.blob();
+    const datos = await respuesta.json().catch(() => ({})); // Evita errores si la respuesta no es JSON
     // Cancelar una lectura no debe tratarse como un fallo ni cerrar la sesión.
     signal?.throwIfAborted();
 
     // Manejo de errores centralizado
-    if (!res.ok) {
-        if (res.status === 401 && token && ruta !== '/api/auth/login') { // Si el token es invalido o expiro, se elimina y se notifica al resto de la app
+    if (!respuesta.ok) {
+        // Una respuesta de la sesión anterior no debe cerrar una sesión iniciada mientras esperaba.
+        if (respuesta.status === 401 && token && localStorage.getItem(claveToken) === token && ruta !== '/api/auth/login') {
             localStorage.removeItem(claveToken); // Elimina token invalido
             window.dispatchEvent(new CustomEvent('sesion-invalida', { detail: { sesion: area } })); // Lleva al login
         }
-        const error = new Error(data.mensaje || 'Error en la petición');
-        error.status = res.status;
-        error.errores = data.errores;
+        const error = new Error(datos.mensaje || 'Error en la petición');
+        error.status = respuesta.status;
+        error.errores = datos.errores;
         throw error;
     }
-    return data;
+    return datos;
 }
 
 // Las descargas conservan el token y el mismo tratamiento de errores de la API.

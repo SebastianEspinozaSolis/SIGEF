@@ -1,3 +1,6 @@
+// Tareas del catálogo, precios sugeridos y comprobaciones de checklist.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
@@ -32,6 +35,7 @@ router.put('/:id', autorizar(config.roles.ADMIN, config.roles.ADMINISTRACION), c
     res.json(await servicio.guardar(req.body || {}, req.user.id_usuario, req.params.id));
 });
 
+// PUT /api/tareas-servicio/:id/checklist
 router.put('/:id/checklist', autorizar(config.roles.ADMIN, config.roles.SUPERVISOR), async (req, res) => {
     res.json(await servicio.guardar(req.body || {}, req.user.id_usuario, req.params.id, true));
 });

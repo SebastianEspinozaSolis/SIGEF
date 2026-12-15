@@ -34,9 +34,9 @@ export default function ListadoFichas({ tipo }) {
     const base = `${tipo === 'clientes' ? '/clientes' : tipo === 'proveedores' ? '/compras/proveedores' : '/inventario/categorias'}`;
     const { datos, error, cargando, recargar } = useRegistro(`/api/${tipo}?${new URLSearchParams({ q: busqueda, pagina })}`, 250);
     const errorListado = error?.message;
-    function cambiarConsulta(q, pagina) {
+    function cambiarConsulta(busquedaActual, pagina) {
         setDetalleAbierto(null);
-        setParametros({ q, pagina: String(pagina) }, { replace: true });
+        setParametros({ q: busquedaActual, pagina: String(pagina) }, { replace: true });
     }
     return <section className="alpha">
         <Link className="boton" to="/">Volver al inicio</Link>
@@ -49,7 +49,9 @@ export default function ListadoFichas({ tipo }) {
             <h2>Registros</h2>
             <label>Buscar {tipo === 'categorias' ? 'por nombre' : 'por RUT o razón social'}
                 <input type="search" maxLength={150} value={busqueda}
-                    onChange={(e) => { cambiarConsulta(e.target.value, 1); }} />
+                    onChange={(evento) => {
+                        cambiarConsulta(evento.target.value, 1);
+                    }} />
             </label>
             {errorListado && <p role="alert">No se pudo cargar el listado: {errorListado}
                 <button onClick={recargar}>Reintentar</button></p>}
@@ -66,7 +68,7 @@ export default function ListadoFichas({ tipo }) {
                             <td>{registro.comuna || '—'}<p>{registro.region || '—'}</p></td>
                         </> : campos.map(([campo]) => <td key={campo}>{registro[campo] || '—'}</td>)}
                         {tipo === 'proveedores' && <td>{registro.ejecutivos?.length ? <details className="alpha-detalle-ficha"><summary>Ver ejecutivos ({registro.ejecutivos.length})</summary><ul className="alpha-detalles-ficha">
-                            {registro.ejecutivos.map((e) => <li key={e.id_ejecutivo}><ContactoDesplegable contacto={e} /></li>)}
+                            {registro.ejecutivos.map((ejecutivo) => <li key={ejecutivo.id_ejecutivo}><ContactoDesplegable contacto={ejecutivo} /></li>)}
                         </ul></details> : 'Sin ejecutivos'}</td>}
                         {tipo === 'proveedores' && <td>{registro.cuentas_bancarias?.length ? <details className="alpha-detalle-ficha"><summary>Ver cuentas ({registro.cuentas_bancarias.length})</summary><ul className="alpha-detalles-ficha">{registro.cuentas_bancarias.map((cuenta) =>
                             <li key={cuenta.id_datos_bancarios}><details className="alpha-detalle-ficha">
@@ -74,7 +76,7 @@ export default function ListadoFichas({ tipo }) {
                                 <dl>{camposBanco.map(([campo, etiqueta]) => <div key={campo}><dt>{etiqueta}</dt><dd>{cuenta[campo]}</dd></div>)}</dl>
                             </details></li>)}</ul></details> : 'Sin cuentas bancarias'}</td>}
                         {tipo === 'clientes' && <td>{areasCliente.map(([lista, tituloArea]) => <div key={lista}>{registro[lista]?.length ? <details className="alpha-detalle-ficha"><summary>{tituloArea} ({registro[lista].length})</summary><ul className="alpha-detalles-ficha">
-                            {registro[lista].map((c) => <li key={c.id_contacto}><ContactoDesplegable contacto={c} /></li>)}
+                            {registro[lista].map((contacto) => <li key={contacto.id_contacto}><ContactoDesplegable contacto={contacto} /></li>)}
                         </ul></details> : <p>{tituloArea}: sin contactos</p>}</div>)}</td>}
                         <td><div className="alpha-acciones-ficha">
                             <Link className="boton" to={`${base}/${registro[id]}/editar${location.search}`}>Editar</Link>{tipo === 'clientes' && <>
@@ -95,9 +97,13 @@ export default function ListadoFichas({ tipo }) {
                 </table></div>
                 {datos.registros.length === 0 && <p>No hay registros para esta búsqueda.</p>}
                 <nav aria-label="Paginación">
-                    <button disabled={pagina <= 1} onClick={() => { cambiarConsulta(busqueda, pagina - 1); }}>Anterior</button>
+                    <button disabled={pagina <= 1} onClick={() => {
+                        cambiarConsulta(busqueda, pagina - 1);
+                    }}>Anterior</button>
                     <span>Página {pagina}</span>
-                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => { cambiarConsulta(busqueda, pagina + 1); }}>Siguiente</button>
+                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => {
+                        cambiarConsulta(busqueda, pagina + 1);
+                    }}>Siguiente</button>
                 </nav>
             </>}
     </section>;

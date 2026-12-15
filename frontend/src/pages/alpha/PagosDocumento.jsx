@@ -26,19 +26,31 @@ export default function PagosDocumento({ cliente = false }) {
     const [observacionAbierta, setObservacionAbierta] = useState(null);
     const confirmacion = useRef(null);
     const volver = desdeFacturasPorPagar && !cliente ? '/compras/facturas-por-pagar' : cliente ? `/facturas-clientes/${id}` : `/compras/proveedores/${proveedor}/documentos`;
-    async function guardar(e) {
-        e.preventDefault();
-        if (fecha > fechaSantiago()) {setFallo(new Error('La fecha de pago no puede ser posterior a hoy'));return;}
+    async function guardar(evento) {
+        evento.preventDefault();
+        if (fecha > fechaSantiago()) {
+            setFallo(new Error('La fecha de pago no puede ser posterior a hoy'));
+            return;
+        }
         if (!window.confirm(`¿Registrar un pago de ${pesos(monto)} CLP? Comprueba el monto antes de confirmar.`)) return;
-        setGuardando(true); setFallo(null); setMensaje('');
+        setGuardando(true);
+        setFallo(null);
+        setMensaje('');
         try {
             const solicitud = JSON.stringify({ id, monto, fecha, observaciones });
             if (confirmacion.current?.solicitud !== solicitud) confirmacion.current = { solicitud, id_operacion: crypto.randomUUID() };
             await api(`/api/pagos-documento/${id}`, { method: 'POST', body: { monto, fecha_pago: fecha, observaciones, id_operacion: confirmacion.current.id_operacion } });
             confirmacion.current = null;
-            setMonto(''); setObservaciones(''); recargar(); setMensaje('Pago registrado');
-        } catch (err) { setFallo(err); }
-        finally { setGuardando(false); }
+            setMonto('');
+            setObservaciones('');
+            recargar();
+            setMensaje('Pago registrado');
+        } catch (errorOperacion) {
+            setFallo(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
     if (error) return <section className="alpha"><ErrorCarga error={error} noEncontrado="Documento no encontrado" volver={volver} reintentar={recargar} /></section>;
     return <section className="alpha alpha-pagos"><Link className="boton" to={volver}><i className="bi bi-arrow-left" aria-hidden="true" /> {desdeFacturasPorPagar && !cliente ? 'Volver a facturas por pagar' : cliente ? 'Volver a la factura' : 'Volver a documentos'}</Link>
@@ -61,16 +73,16 @@ export default function PagosDocumento({ cliente = false }) {
             <h2>{cliente ? 'Registrar cobro' : 'Registrar pago'}</h2>
             <p>Puedes registrar un abono parcial o el saldo completo, en pesos enteros.</p>
             <form onSubmit={guardar}><fieldset className="alpha-campos alpha-pagos-campos" disabled={guardando}>
-                <label>{cliente?'Monto recibido (CLP) *':'Monto pagado (CLP) *'}<input required type="number" min="1" max={datos.documento.saldo_pendiente} step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={monto} onChange={e => setMonto(e.target.value)} /></label>
-                <label>Fecha del pago *<input required type="date" max={fechaSantiago()} value={fecha} onChange={e => setFecha(e.target.value)} />{fallo?.errores?.fecha_pago && <small>{fallo.errores.fecha_pago}</small>}</label>
-                <label className="alpha-ejecutivos">Observaciones (opcional)<textarea rows={2} maxLength={2000} value={observaciones} onChange={e => setObservaciones(e.target.value)} /></label>
+                <label>{cliente?'Monto recibido (CLP) *':'Monto pagado (CLP) *'}<input required type="number" min="1" max={datos.documento.saldo_pendiente} step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={monto} onChange={evento => setMonto(evento.target.value)} /></label>
+                <label>Fecha del pago *<input required type="date" max={fechaSantiago()} value={fecha} onChange={evento => setFecha(evento.target.value)} />{fallo?.errores?.fecha_pago && <small>{fallo.errores.fecha_pago}</small>}</label>
+                <label className="alpha-ejecutivos">Observaciones (opcional)<textarea rows={2} maxLength={2000} value={observaciones} onChange={evento => setObservaciones(evento.target.value)} /></label>
                 <div className="alpha-ejecutivos"><button type="submit">{guardando ? 'Registrando…' : cliente ? 'Registrar cobro' : 'Registrar pago'}</button></div>
             </fieldset></form></>}
             <h2>{cliente ? 'Historial de cobros' : 'Historial de pagos'}</h2>
             <div className="alpha-tabla"><table><thead><tr><th scope="col">Fecha de pago</th><th scope="col">Monto (CLP)</th><th scope="col">Registrado por</th><th scope="col">Observaciones</th></tr></thead>
-                <tbody>{datos.registros.map(p => <Fragment key={p.id_pago}><tr><td>{String(p.fecha_pago).slice(0, 10).split('-').reverse().join('-')}</td><td>{pesos(p.monto)}</td><td>{p.nombres} {p.apellidos}</td>
-                    <td>{p.observaciones ? <button type="button" aria-expanded={observacionAbierta===p.id_pago} aria-controls={`observacion-pago-${p.id_pago}`} onClick={()=>setObservacionAbierta(observacionAbierta===p.id_pago?null:p.id_pago)}>{observacionAbierta===p.id_pago?'Ocultar observación':'Ver observación'}</button> : '—'}</td>
-                </tr>{observacionAbierta===p.id_pago && p.observaciones && <tr id={`observacion-pago-${p.id_pago}`}><td colSpan={4}><section className="alpha-nota-documento"><h3>Observación del pago</h3><p>{p.observaciones}</p></section></td></tr>}</Fragment>)}</tbody></table></div>
+                <tbody>{datos.registros.map(pago => <Fragment key={pago.id_pago}><tr><td>{String(pago.fecha_pago).slice(0, 10).split('-').reverse().join('-')}</td><td>{pesos(pago.monto)}</td><td>{pago.nombres} {pago.apellidos}</td>
+                    <td>{pago.observaciones ? <button type="button" aria-expanded={observacionAbierta===pago.id_pago} aria-controls={`observacion-pago-${pago.id_pago}`} onClick={()=>setObservacionAbierta(observacionAbierta===pago.id_pago?null:pago.id_pago)}>{observacionAbierta===pago.id_pago?'Ocultar observación':'Ver observación'}</button> : '—'}</td>
+                </tr>{observacionAbierta===pago.id_pago && pago.observaciones && <tr id={`observacion-pago-${pago.id_pago}`}><td colSpan={4}><section className="alpha-nota-documento"><h3>Observación del pago</h3><p>{pago.observaciones}</p></section></td></tr>}</Fragment>)}</tbody></table></div>
             {!datos.total && <p>No hay pagos registrados.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} etiqueta="Paginación de pagos" />
             </>}

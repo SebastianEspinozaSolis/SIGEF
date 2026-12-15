@@ -10,11 +10,11 @@ import { hojaActual, unidadesObra, misMateriales, identidadMaterial } from '../.
 import { fechaSantiago } from '../../utils/fechas';
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Route, Routes, useParams, useLocation } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useParams, useLocation, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo-fyag.png';
 import InstalarGamma from './InstalarGamma';
 import { useAuth } from '../../context/AuthContext';
-import { leerDescarga, descargarDatos, guardarOperacion, listarOperaciones, sincronizarPendientes } from '../../utils/gammaOffline';
+import { leerDescarga, descargarDatos, guardarOperacion, listarOperaciones, sincronizarPendientes, corregirCierreRechazado } from '../../utils/gammaOffline';
 import Firma from './Firma';
 import ResumenTrabajo from '../../components/ResumenTrabajo';
 import './gamma.css';
@@ -37,13 +37,13 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
     const [guardado, setGuardado] = useState(false);
     const [estadoFirma, setEstadoFirma] = useState({ procesando: false, error: '' });
     const obra = snapshot.obras.find(item => String(item.id_obra) === String(datos.id_obra));
-    const resumenHojas=tipo==='CIERRE' ? unidadesObra(obra).map(t=>{
-        const hoja=hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad);
-        return {id_detalle_presupuesto:t.id_detalle_presupuesto,numero_unidad:t.numero_unidad,cantidad_contratada:t.cantidad,descripcion:t.descripcion,
+    const resumenHojas=tipo==='CIERRE' ? unidadesObra(obra).map(unidadContratada=>{
+        const hoja=hojaActual(snapshot,operaciones,unidadContratada.id_detalle_presupuesto,unidadContratada.numero_unidad);
+        return {id_detalle_presupuesto:unidadContratada.id_detalle_presupuesto,numero_unidad:unidadContratada.numero_unidad,cantidad_contratada:unidadContratada.cantidad,descripcion:unidadContratada.descripcion,
             estado:hoja?.estado || 'Sin iniciar',horas_trabajadas:hoja?.horas_trabajadas || '0',
-            materiales:(hoja?.materiales || []).map(m=>{
-                return {...m,...identidadMaterial(snapshot,m.id_movimiento_asignacion)};
-            }).filter(m=>Number(m.cantidad)>0)};
+            materiales:(hoja?.materiales || []).map(material=>{
+                return {...material,...identidadMaterial(snapshot,material.id_movimiento_asignacion)};
+            }).filter(material=>Number(material.cantidad)>0)};
     }) : [];
     const recepciones = snapshot.recepciones || [];
     const disponibles = snapshot.obras.filter(item => item.estado === 'En proceso');
@@ -60,24 +60,28 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
             if (estadoFirma.procesando || estadoFirma.error) throw new Error(estadoFirma.error || 'Espera a que termine de guardarse la firma.');
             if (tipo !== 'FIRMA_RECEPCION' && obra?.estado !== 'En proceso') throw new Error('Selecciona una obra en proceso.');
             if (tipo === 'FIRMA_RECEPCION' && (!datos.firma || !recepcion || recepcion.firmada || recepcionesEnCola.has(String(datos.id_recepcion)))) throw new Error('Selecciona una recepción pendiente y captura su firma.');
-            if (tipo === 'CIERRE' && operaciones.some(item => item.tipo === 'CIERRE' && item.estado !== 'enviada' && String(item.datos.id_obra) === String(datos.id_obra))) throw new Error('Ya hay un cierre pendiente para esta obra. Revisa Pendientes antes de crear otro.');
+            if (tipo === 'CIERRE' && operaciones.some(item => item.tipo === 'CIERRE' && !['enviada', 'sustituida'].includes(item.estado) && String(item.datos.id_obra) === String(datos.id_obra))) throw new Error('Ya hay un cierre pendiente para esta obra. Revisa Pendientes antes de crear otro.');
             const firmaConformidad = datos.firma_conformidad || datos.firma_cliente_base64 || '';
             if (tipo === 'CIERRE' && !firmaConformidad) throw new Error('Captura la firma de conformidad del cliente para finalizar.');
             // Conserva trabajo adicional de borradores de cierre anteriores.
             const trabajoAnterior = tipo === 'CIERRE' && (Number(datos.horas_trabajadas)>0 || Object.keys(datos.materiales || {}).length || Object.keys(datos.respuestas || {}).length);
-            const payload = esCierre && !trabajoAnterior ? { id_obra:Number(datos.id_obra), firma_conformidad:firmaConformidad } : esCierre ? {
+            const datosEnvio = esCierre && !trabajoAnterior ? { id_obra:Number(datos.id_obra), firma_conformidad:firmaConformidad } : esCierre ? {
                 id_obra: Number(datos.id_obra), fecha_servicio: datos.fecha_servicio, horas_trabajadas: Number(datos.horas_trabajadas),
                 firma_cliente_base64:firmaConformidad,
                 respuestas: Object.entries(datos.respuestas || {}).map(([id,valor])=>({id_item:Number(id),valor_respuesta:valor})),
                 materiales: Object.entries(datos.materiales).filter(([, cantidad]) => Number(cantidad) > 0).map(([id, cantidad]) => ({ id_movimiento_asignacion: Number(id), cantidad: Number(cantidad) })),
             } : { id_recepcion: Number(datos.id_recepcion), firma: datos.firma };
-            await guardarOperacion(usuarioId, tipo, payload);
+            await guardarOperacion(usuarioId, tipo, datosEnvio);
             setGuardado(true);
             setMensaje('Operación guardada en este dispositivo. Revisa Pendientes para enviarla.');
             await limpiar();
             await alGuardar();
-        } catch (err) { setFallo(errorTexto(err)); }
-        finally { setOcupado(false); }
+        } catch (errorOperacion) {
+            setFallo(errorTexto(errorOperacion));
+        }
+        finally {
+            setOcupado(false);
+        }
     }
 
     return <form className="gamma-panel" onSubmit={guardar}>
@@ -120,26 +124,30 @@ function FormularioTerreno({ usuarioId, snapshot, tipo, operaciones, alGuardar, 
             </>}
             {(esCierre || (recepcion && recepcionesPendientes.length > 0)) && <button type="submit" className="gamma-principal" disabled={bloqueado || estadoFirma.procesando || Boolean(estadoFirma.error)}>{ocupado ? 'Guardando…' : esCierre ? 'Guardar para sincronizar' : 'Guardar confirmación de recepción'}</button>}
         </fieldset>
-        {guardado ? <button type="button" onClick={() => { setGuardado(false); setMensaje(''); }}>Crear otro registro</button> : null}
+        {guardado ? <button type="button" onClick={() => {
+            setGuardado(false);
+            setMensaje('');
+        }}>Crear otro registro</button> : null}
     </form>;
 }
 
-function Pendientes({ envios, snapshot, pendientes, ocupado, online, ejecutar }) {
+function Pendientes({ envios, snapshot, pendientes, ocupado, online, ejecutar, corregirCierre }) {
     const tarjeta = item => {
-        const tarea = (snapshot?.obras || []).flatMap(o => o.tareas || []).find(t => Number(t.id_detalle_presupuesto) === Number(item.datos.id_detalle_presupuesto));
-        const errores = item.versiones.filter(v => v.error);
+        const tarea = (snapshot?.obras || []).flatMap(operacionLocal => operacionLocal.tareas || []).find(tareaCatalogo => Number(tareaCatalogo.id_detalle_presupuesto) === Number(item.datos.id_detalle_presupuesto));
+        const errores = item.versiones.filter(valorActual => valorActual.error);
         return <article className="gamma-panel gamma-envio" key={item.id_operacion_offline}>
             <div className="gamma-fila"><h3>{item.tipo === 'CIERRE' ? 'Entrega del trabajo' : item.tipo === 'HOJA' ? tarea?.descripcion || 'Hoja de servicio' : item.tipo === 'PRESUPUESTO' ? 'Presupuesto' : 'Firma de recepción'}</h3>
                 <span className="gamma-etiqueta">{({ pendiente: 'Por enviar', rechazada: 'Rechazado', enviada: 'Recibido en oficina' })[item.estado] || item.estado}</span></div>
-            <p>{item.datos.id_obra ? obraNombre(snapshot?.obras.find(o => o.id_obra === Number(item.datos.id_obra)) || { id_obra: item.datos.id_obra }) : `Recepción #${item.datos.id_recepcion}`}</p>
+            <p>{item.datos.id_obra ? obraNombre(snapshot?.obras.find(operacionLocal => operacionLocal.id_obra === Number(item.datos.id_obra)) || { id_obra: item.datos.id_obra }) : `Recepción #${item.datos.id_recepcion}`}</p>
             {item.tipo === 'HOJA' && <p className="gamma-ayuda">Unidad {item.datos.numero_unidad ?? 'sin indicar'} · {item.datos.estado === 'Borrador' ? 'En curso' : item.datos.estado || 'Borrador'}</p>}
             {errores.length > 0 && <details className="gamma-envio-errores" open={item.estado === 'rechazada'}><summary>{item.estado === 'rechazada' ? 'Motivo del rechazo' : 'Avisos de envíos anteriores'}</summary>
-                {errores.map(v => <p key={v.id_operacion_offline}>{typeof v.error === 'string' ? v.error : v.error.mensaje || 'No se pudo enviar el registro.'}</p>)}
+                {errores.map(valorActual => <p key={valorActual.id_operacion_offline}>{typeof valorActual.error === 'string' ? valorActual.error : valorActual.error.mensaje || 'No se pudo enviar el registro.'}</p>)}
             </details>}
-            {item.tipo === 'HOJA' && item.versiones.some(v => v.estado === 'rechazada') && <Link className="gamma-volver" to={`/terreno/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
+            {item.tipo === 'HOJA' && item.versiones.some(versionEnvio => versionEnvio.estado === 'rechazada') && <Link className="gamma-volver" to={`/terreno/obras/${item.datos.id_obra}/tareas/${item.datos.id_detalle_presupuesto}/unidades/${item.datos.numero_unidad ?? 1}`}>Revisar y corregir hoja</Link>}
+            {item.tipo === 'CIERRE' && item.estado === 'rechazada' && <button type="button" className="gamma-volver" disabled={ocupado || !online} onClick={() => corregirCierre(item.datos.id_obra)}>Corregir cierre</button>}
         </article>;
     };
-    const porEnviar = envios.filter(item => item.versiones.some(v => v.estado === 'pendiente'));
+    const porEnviar = envios.filter(item => item.versiones.some(versionEnvio => versionEnvio.estado === 'pendiente'));
     const rechazados = envios.filter(item => !porEnviar.includes(item) && item.estado === 'rechazada');
     const restantes = envios.filter(item => !porEnviar.includes(item) && !rechazados.includes(item));
     return <section><h2>Pendientes y envíos</h2>
@@ -154,24 +162,25 @@ function Pendientes({ envios, snapshot, pendientes, ocupado, online, ejecutar })
 }
 
 function Actividad({ snapshot, operaciones }) {
-    const nombreTarea=id=>(snapshot?.obras || []).flatMap(o=>o.tareas || []).find(t=>Number(t.id_detalle_presupuesto)===Number(id))?.descripcion;
+    const nombreTarea=id=>(snapshot?.obras || []).flatMap(obraDisponible=>obraDisponible.tareas || []).find(tareaCatalogo=>Number(tareaCatalogo.id_detalle_presupuesto)===Number(id))?.descripcion;
     const claveHoja=(id,unidad,alternativa)=>id!=null?`hoja:${id}:${unidad ?? 'anterior'}`:alternativa;
     const registros = [
-        ...operaciones.filter(o=>o.estado!=='sustituida').map(o=>({clave:o.tipo==='HOJA'?claveHoja(o.datos.id_detalle_presupuesto,o.datos.numero_unidad,o.id_operacion_offline):o.id_operacion_offline,fecha:o.creado_en,
-            texto:o.tipo==='HOJA'
-                ? `Hoja de servicio${nombreTarea(o.datos.id_detalle_presupuesto)?`: ${nombreTarea(o.datos.id_detalle_presupuesto)}`:''} · Unidad ${o.datos.numero_unidad ?? 'sin indicar'} - ${o.datos.estado || 'Borrador'} - ${o.estado==='enviada'?'sincronizada':o.estado}`
-                : `${o.tipo === 'CIERRE' ? 'Entrega del trabajo' : o.tipo === 'PRESUPUESTO' ? 'Presupuesto' : 'Recepción'} - ${o.estado}`})),
-        ...(snapshot?.hojas || []).filter(h=>!operaciones.some(o=>o.id_operacion_offline===h.id_operacion_offline || (o.tipo==='HOJA' && Number(o.datos.id_detalle_presupuesto)===Number(h.id_detalle_presupuesto) && Number(o.datos.numero_unidad ?? 1)===Number(h.numero_unidad))))
-            .map(h=>({clave:claveHoja(h.id_detalle_presupuesto,h.numero_unidad,`servidor:${h.id_hoja_servicio}`),fecha:h.fecha_servicio,
-                texto:`Hoja de servicio${nombreTarea(h.id_detalle_presupuesto)?`: ${nombreTarea(h.id_detalle_presupuesto)}`:''} · Unidad ${h.numero_unidad} - ${h.estado || 'Borrador'} - sincronizada`}))
+        ...operaciones.filter(operacionLocal=>operacionLocal.estado!=='sustituida').map(operacionLocal=>({clave:operacionLocal.tipo==='HOJA'?claveHoja(operacionLocal.datos.id_detalle_presupuesto,operacionLocal.datos.numero_unidad,operacionLocal.id_operacion_offline):operacionLocal.id_operacion_offline,fecha:operacionLocal.creado_en,
+            texto:operacionLocal.tipo==='HOJA'
+                ? `Hoja de servicio${nombreTarea(operacionLocal.datos.id_detalle_presupuesto)?`: ${nombreTarea(operacionLocal.datos.id_detalle_presupuesto)}`:''} · Unidad ${operacionLocal.datos.numero_unidad ?? 'sin indicar'} - ${operacionLocal.datos.estado || 'Borrador'} - ${operacionLocal.estado==='enviada'?'sincronizada':operacionLocal.estado}`
+                : `${operacionLocal.tipo === 'CIERRE' ? 'Entrega del trabajo' : operacionLocal.tipo === 'PRESUPUESTO' ? 'Presupuesto' : 'Recepción'} - ${operacionLocal.estado}`})),
+        ...(snapshot?.hojas || []).filter(hojaServicio=>!operaciones.some(operacionLocal=>operacionLocal.id_operacion_offline===hojaServicio.id_operacion_offline || (operacionLocal.tipo==='HOJA' && Number(operacionLocal.datos.id_detalle_presupuesto)===Number(hojaServicio.id_detalle_presupuesto) && Number(operacionLocal.datos.numero_unidad ?? 1)===Number(hojaServicio.numero_unidad))))
+            .map(hojaServicio=>({clave:claveHoja(hojaServicio.id_detalle_presupuesto,hojaServicio.numero_unidad,`servidor:${hojaServicio.id_hoja_servicio}`),fecha:hojaServicio.fecha_servicio,
+                texto:`Hoja de servicio${nombreTarea(hojaServicio.id_detalle_presupuesto)?`: ${nombreTarea(hojaServicio.id_detalle_presupuesto)}`:''} · Unidad ${hojaServicio.numero_unidad} - ${hojaServicio.estado || 'Borrador'} - sincronizada`}))
     ].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
     // Muestra la última versión por tarea, sin eliminar operaciones de la cola.
     const vistas=new Set();
-    const recientes=registros.filter(r=>{
-        if(vistas.has(r.clave))return false;
-        vistas.add(r.clave);return true;
+    const recientes=registros.filter(registro=>{
+        if(vistas.has(registro.clave))return false;
+        vistas.add(registro.clave);
+        return true;
     }).slice(0,5);
-    return <section className="gamma-panel"><h2>Actividad reciente</h2>{recientes.length ? <ul>{recientes.map(r=><li key={r.clave}>{r.texto}</li>)}</ul> : <p>Todavía no hay actividad descargada o local.</p>}</section>;
+    return <section className="gamma-panel"><h2>Actividad reciente</h2>{recientes.length ? <ul>{recientes.map(registro=><li key={registro.clave}>{registro.texto}</li>)}</ul> : <p>Todavía no hay actividad descargada o local.</p>}</section>;
 }
 
 function MisMateriales({ snapshot, operaciones }) {
@@ -180,21 +189,21 @@ function MisMateriales({ snapshot, operaciones }) {
         <p className="gamma-ayuda">Materiales a tu cargo que aún no has utilizado. Las cantidades consideran los consumos guardados en este dispositivo.</p>
         <p className="gamma-ayuda">Última descarga: {snapshot.actualizado_en ? new Date(snapshot.actualizado_en).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha disponible'}</p>
         {!materiales.length && <div className="gamma-panel"><strong>Sin materiales pendientes de usar</strong><p className="gamma-ayuda">Si recibiste una nueva entrega, sincroniza para actualizar los datos.</p></div>}
-        <div className="gamma-materiales-lista">{materiales.map(m => <article className="gamma-panel gamma-material-fila" key={m.id_articulo}>
-            <div><h3>{m.nombre}</h3>{m.codigo_interno && <p className="gamma-ayuda">{m.codigo_interno}</p>}</div>
-            <div className="gamma-material-cantidad"><strong>{cantidadVisible(m.cantidad)}</strong>
-                <span>{({UN: Number(m.cantidad) === 1 ? 'unidad' : 'unidades', M: Number(m.cantidad) === 1 ? 'metro' : 'metros', M2:'m²', M3:'m³', KG: Number(m.cantidad) === 1 ? 'kilogramo' : 'kilogramos', L: Number(m.cantidad) === 1 ? 'litro' : 'litros'})[m.unidad_medida] || m.unidad_medida}</span></div>
+        <div className="gamma-materiales-lista">{materiales.map(material => <article className="gamma-panel gamma-material-fila" key={material.id_articulo}>
+            <div><h3>{material.nombre}</h3>{material.codigo_interno && <p className="gamma-ayuda">{material.codigo_interno}</p>}</div>
+            <div className="gamma-material-cantidad"><strong>{cantidadVisible(material.cantidad)}</strong>
+                <span>{({UN: Number(material.cantidad) === 1 ? 'unidad' : 'unidades', M: Number(material.cantidad) === 1 ? 'metro' : 'metros', M2:'m²', M3:'m³', KG: Number(material.cantidad) === 1 ? 'kilogramo' : 'kilogramos', L: Number(material.cantidad) === 1 ? 'litro' : 'litros'})[material.unidad_medida] || material.unidad_medida}</span></div>
         </article>)}</div>
     </section>;
 }
 
 function Obras({ snapshot, operaciones }) {
-    const obras = snapshot.obras.filter(o => o.estado !== 'Cancelada').sort((a,b)=>Number(b.nombre_servicio === 'Emergencia')-Number(a.nombre_servicio === 'Emergencia') || a.id_obra-b.id_obra);
+    const obras = snapshot.obras.filter(obraDisponible => obraDisponible.estado !== 'Cancelada').sort((a,b)=>Number(b.nombre_servicio === 'Emergencia')-Number(a.nombre_servicio === 'Emergencia') || a.id_obra-b.id_obra);
     return <section><h2>Mis obras</h2>
         {!obras.length && <p>No hay obras asignadas en la descarga.</p>}
         <div className="gamma-obras">{obras.map(obra=>{
             const unidades = unidadesObra(obra);
-            const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
+            const completadas = unidades.filter(unidadContratada => hojaActual(snapshot, operaciones, unidadContratada.id_detalle_presupuesto, unidadContratada.numero_unidad)?.estado === 'Completada').length;
             return <Link className="gamma-tarjeta gamma-obra-tarjeta" key={obra.id_obra} to={`/terreno/obras/${obra.id_obra}`}>
                 <div className="gamma-fila"><strong>{obraNombre(obra)}</strong><span className="gamma-etiqueta">{obra.estado}</span></div>
                 <span>{obra.razon_social}</span>
@@ -213,43 +222,55 @@ function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar, bloqueado })
     const [mensaje,setMensaje]=useState('');
     const [ocupado,setOcupado]=useState(false);
     const detalles=datos.detalles || [];
-    const tareas=(snapshot.tareas || []).filter(t=>String(t.id_categoria_servicio)===String(datos.id_categoria_servicio));
-    const subtotal=detalles.reduce((n,l)=>n+(/^\d+$/.test(String(l.cantidad)) && /^\d+$/.test(String(l.precio_neto_unitario)) ? BigInt(l.cantidad)*BigInt(l.precio_neto_unitario) : 0n),0n);
+    const tareas=(snapshot.tareas || []).filter(tareaCatalogo=>String(tareaCatalogo.id_categoria_servicio)===String(datos.id_categoria_servicio));
+    const subtotal=detalles.reduce((numero,linea)=>numero+(/^\d+$/.test(String(linea.cantidad)) && /^\d+$/.test(String(linea.precio_neto_unitario)) ? BigInt(linea.cantidad)*BigInt(linea.precio_neto_unitario) : 0n),0n);
     const iva=(subtotal*19n+50n)/100n;
-    function modificar(indice,campo,valor) {cambiar({...datos,detalles:detalles.map((l,i)=>i===indice?{...l,[campo]:valor}:l)});}
-    async function guardar(e) {
-        e.preventDefault();setFallo('');setOcupado(true);
+    function modificar(indice,campo,valor) {
+        cambiar({...datos,detalles:detalles.map((linea,i)=>i===indice?{...linea,[campo]:valor}:linea)});
+    }
+    async function guardar(evento) {
+        evento.preventDefault();
+        setFallo('');
+        setOcupado(true);
         try {
             if(!detalles.length) throw new Error('Agrega al menos una tarea.');
-            if(detalles.some(l=>!/^\d{1,3}$/.test(String(l.cantidad)) || Number(l.cantidad)<1 || Number(l.cantidad)>100 || !/^\d{1,14}$/.test(String(l.precio_neto_unitario)) || !l.descripcion.trim())) throw new Error('Revisa cantidades entre 1 y 100, descripciones y precios.');
+            if(detalles.some(linea=>!/^\d{1,3}$/.test(String(linea.cantidad)) || Number(linea.cantidad)<1 || Number(linea.cantidad)>100 || !/^\d{1,14}$/.test(String(linea.precio_neto_unitario)) || !linea.descripcion.trim())) throw new Error('Revisa cantidades entre 1 y 100, descripciones y precios.');
             if(subtotal+iva>999999999999n) throw new Error('El total supera el importe permitido.');
             await guardarOperacion(usuarioId,'PRESUPUESTO',{id_obra:obra.id_obra,id_categoria_servicio:Number(datos.id_categoria_servicio),detalles});
-            await limpiar();await alGuardar();setMensaje('Presupuesto guardado. Envía desde Pendientes para su revisión en oficina.');
-        } catch(err) {setFallo(errorTexto(err));} finally {setOcupado(false);}
+            await limpiar();
+            await alGuardar();
+            setMensaje('Presupuesto guardado. Envía desde Pendientes para su revisión en oficina.');
+        } catch(errorOperacion) {
+            setFallo(errorTexto(errorOperacion));
+        } finally {
+            setOcupado(false);
+        }
     }
     return <form className="gamma-panel" onSubmit={guardar}><h2>Crear presupuesto</h2><p>Cliente: <strong>{obra.razon_social}</strong></p>
         {!snapshot.categorias && <p role="status">Vuelve al inicio y descarga los datos para disponer de las categorías y tareas.</p>}
         {error && <p role="alert">{error}</p>}{fallo && <p role="alert">{fallo}</p>}{mensaje && <p role="status">{mensaje}</p>}
         <fieldset disabled={!listo || ocupado || (bloqueado && !iniciado)}>
-            <label>Categoría de servicio<select required value={datos.id_categoria_servicio} onChange={e=>{if(!detalles.length || window.confirm('Cambiar categoría quitará las tareas seleccionadas.')) cambiar({...datos,id_categoria_servicio:e.target.value,detalles:[]});}}><option value="">Selecciona una categoría</option>{(snapshot.categorias || []).map(c=><option key={c.id_categoria_servicio} value={c.id_categoria_servicio}>{c.nombre_servicio}</option>)}</select></label>
+            <label>Categoría de servicio<select required value={datos.id_categoria_servicio} onChange={evento=>{
+                if(!detalles.length || window.confirm('Cambiar categoría quitará las tareas seleccionadas.')) cambiar({...datos,id_categoria_servicio:evento.target.value,detalles:[]});
+            }}><option value="">Selecciona una categoría</option>{(snapshot.categorias || []).map(categoria=><option key={categoria.id_categoria_servicio} value={categoria.id_categoria_servicio}>{categoria.nombre_servicio}</option>)}</select></label>
             {datos.id_categoria_servicio && <details className="gamma-presupuesto-catalogo"><summary>Agregar tareas del catálogo</summary>
                 {!tareas.length && <p>No hay tareas de esta categoría en la descarga.</p>}
-                <ul className="gamma-recepcion-materiales">{tareas.map(t => {
-                    const agregada = detalles.some(l => l.id_tarea === t.id_tarea);
-                    return <li key={t.id_tarea}><div><strong>{t.nombre_tarea}</strong><span className="gamma-ayuda">Precio neto sugerido: ${pesos(t.precio_neto)}</span></div>
+                <ul className="gamma-recepcion-materiales">{tareas.map(tareaCatalogo => {
+                    const agregada = detalles.some(linea => linea.id_tarea === tareaCatalogo.id_tarea);
+                    return <li key={tareaCatalogo.id_tarea}><div><strong>{tareaCatalogo.nombre_tarea}</strong><span className="gamma-ayuda">Precio neto sugerido: ${pesos(tareaCatalogo.precio_neto)}</span></div>
                         <button type="button" disabled={agregada} onClick={() => {
-                            if (!agregada) cambiar({...datos,detalles:[...detalles,{id_tarea:t.id_tarea,descripcion:t.nombre_tarea,cantidad:'1',precio_neto_unitario:String(t.precio_neto).split('.')[0]}]});
+                            if (!agregada) cambiar({...datos,detalles:[...detalles,{id_tarea:tareaCatalogo.id_tarea,descripcion:tareaCatalogo.nombre_tarea,cantidad:'1',precio_neto_unitario:String(tareaCatalogo.precio_neto).split('.')[0]}]});
                         }}>{agregada ? 'Agregada' : '+ Agregar'}</button></li>;
                 })}</ul>
             </details>}
             {datos.id_categoria_servicio && <div className="gamma-presupuesto-seleccion"><h3>Tareas del presupuesto <span className="gamma-etiqueta">{detalles.length}</span></h3>
                 {!detalles.length && <p className="gamma-ayuda">Abre el catálogo y agrega las tareas que necesitas.</p>}
             </div>}
-            {detalles.map((l,i)=><fieldset className="gamma-panel gamma-presupuesto-tarea" key={l.id_tarea}><legend>Tarea {i + 1}</legend>
-                <p className="gamma-presupuesto-tarea-nombre"><strong>{l.descripcion}</strong></p>
-                <div className="gamma-campos"><label>Cantidad<input required type="number" min="1" max="100" step="1" inputMode="numeric" value={l.cantidad} onChange={e=>modificar(i,'cantidad',e.target.value)} /></label>
-                <label>Precio neto unitario (CLP)<input required type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={l.precio_neto_unitario} onChange={e=>modificar(i,'precio_neto_unitario',e.target.value)} /></label></div>
-                <button type="button" onClick={()=>cambiar({...datos,detalles:detalles.filter((_,j)=>j!==i)})}>Quitar tarea</button>
+            {detalles.map((linea,itemChecklist)=><fieldset className="gamma-panel gamma-presupuesto-tarea" key={linea.id_tarea}><legend>Tarea {itemChecklist + 1}</legend>
+                <p className="gamma-presupuesto-tarea-nombre"><strong>{linea.descripcion}</strong></p>
+                <div className="gamma-campos"><label>Cantidad<input required type="number" min="1" max="100" step="1" inputMode="numeric" value={linea.cantidad} onChange={evento=>modificar(itemChecklist,'cantidad',evento.target.value)} /></label>
+                <label>Precio neto unitario (CLP)<input required type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={linea.precio_neto_unitario} onChange={evento=>modificar(itemChecklist,'precio_neto_unitario',evento.target.value)} /></label></div>
+                <button type="button" onClick={()=>cambiar({...datos,detalles:detalles.filter((_,j)=>j!==itemChecklist)})}>Quitar tarea</button>
             </fieldset>)}
             <dl className="gamma-presupuesto-totales" aria-label="Totales del presupuesto en pesos chilenos">
                 <div><dt>Neto</dt><dd>${pesos(subtotal.toString())}</dd></div>
@@ -263,7 +284,7 @@ function PresupuestoTerreno({ usuarioId, snapshot, obra, alGuardar, bloqueado })
 
 function HojaDeObra({usuarioId,snapshot,operaciones,obra,alGuardar,bloqueado}) {
     const {idDetalle,unidad}=useParams();
-    const tarea=(obra.tareas || []).find(t=>String(t.id_detalle_presupuesto)===idDetalle);
+    const tarea=(obra.tareas || []).find(tareaCatalogo=>String(tareaCatalogo.id_detalle_presupuesto)===idDetalle);
     if(!tarea) return <p role="alert">La tarea no pertenece a esta obra o no esta descargada.</p>;
     const numeroUnidad=Number(unidad || 1);
     if(!Number.isInteger(numeroUnidad)||numeroUnidad<1||numeroUnidad>Number(tarea.cantidad))return <p role="alert">La unidad no pertenece a esta tarea contratada.</p>;
@@ -274,17 +295,17 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar, bloqueado }
     const {idObra}=useParams();
     const ubicacionObra = useLocation();
     const enDetalle = new RegExp(`^/terreno/obras/${idObra}/?$`).test(ubicacionObra.pathname);
-    const obra=snapshot.obras.find(o=>String(o.id_obra)===idObra);
+    const obra=snapshot.obras.find(obraDisponible=>String(obraDisponible.id_obra)===idObra);
     if(!obra) return <section className="gamma-panel"><h2>Obra no disponible</h2><p>La obra no está en los datos descargados o ya finalizó.</p><Link className="gamma-volver" to="/terreno/obras">Volver a mis obras</Link></section>;
-    const hojas=(snapshot.hojas || []).filter(h=>String(h.id_obra)===idObra);
-    const locales=operaciones.filter(o=>o.tipo==='HOJA' && String(o.datos.id_obra)===idObra && !['rechazada','sustituida'].includes(o.estado));
-    const cierre=operaciones.some(o=>o.tipo==='CIERRE' && String(o.datos.id_obra)===idObra && o.estado!=='rechazada');
+    const hojas=(snapshot.hojas || []).filter(hojaServicio=>String(hojaServicio.id_obra)===idObra);
+    const locales=operaciones.filter(operacionLocal=>operacionLocal.tipo==='HOJA' && String(operacionLocal.datos.id_obra)===idObra && !['rechazada','sustituida'].includes(operacionLocal.estado));
+    const cierre=operaciones.some(operacionLocal=>operacionLocal.tipo==='CIERRE' && String(operacionLocal.datos.id_obra)===idObra && !['rechazada', 'sustituida'].includes(operacionLocal.estado));
     const suspendida = obra.estado === 'Suspendida';
     const puedeTrabajar=obra.estado==='En proceso' && !cierre;
     const unidades=unidadesObra(obra);
-    const puedeCerrar=puedeTrabajar && !!unidades.length && unidades.every(t=>hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado==='Completada');
-    const completadas = unidades.filter(t => hojaActual(snapshot, operaciones, t.id_detalle_presupuesto, t.numero_unidad)?.estado === 'Completada').length;
-    const cierrePendiente = operaciones.some(o => o.tipo === 'CIERRE' && String(o.datos.id_obra) === idObra && o.estado === 'pendiente');
+    const puedeCerrar=puedeTrabajar && !!unidades.length && unidades.every(unidadContratada=>hojaActual(snapshot,operaciones,unidadContratada.id_detalle_presupuesto,unidadContratada.numero_unidad)?.estado==='Completada');
+    const completadas = unidades.filter(unidadContratada => hojaActual(snapshot, operaciones, unidadContratada.id_detalle_presupuesto, unidadContratada.numero_unidad)?.estado === 'Completada').length;
+    const cierrePendiente = operaciones.some(operacionLocal => operacionLocal.tipo === 'CIERRE' && String(operacionLocal.datos.id_obra) === idObra && operacionLocal.estado === 'pendiente');
     return <section>{enDetalle && <Link className="gamma-volver" to="/terreno/obras">Volver a mis obras</Link>}
         <div className="gamma-obra-cabecera"><div className="gamma-fila"><h2>{obraNombre(obra)}</h2><span className="gamma-etiqueta">{obra.estado}</span></div>
             <p>{obra.razon_social}</p><p className={obra.nombre_servicio === 'Emergencia' ? 'gamma-emergencia' : 'gamma-ayuda'}>{obra.nombre_servicio === 'Emergencia' ? 'Prioridad: emergencia' : obra.nombre_servicio}</p></div>
@@ -295,13 +316,13 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar, bloqueado }
             <Route path="*" element={<>
                 {suspendida && <p role="status">Obra suspendida: se pueden enviar registros ya guardados, pero no iniciar ni continuar tareas.</p>}
                 <section className="gamma-panel"><div className="gamma-fila"><h3>Tareas</h3><span>{completadas} de {unidades.length} completadas</span></div>
-                    {!suspendida && unidades.length ? <div className="gamma-obras">{unidades.map(t=>{
-                        const hoja=hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad);
-                        return <Link className="gamma-tarjeta gamma-tarea-fila" key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`} to={`tareas/${t.id_detalle_presupuesto}/unidades/${t.numero_unidad}`}>
-                            <div><strong>{t.descripcion}</strong><span className="gamma-ayuda">Unidad {t.numero_unidad} de {Number(t.cantidad)}</span></div>
+                    {!suspendida && unidades.length ? <div className="gamma-obras">{unidades.map(unidadContratada=>{
+                        const hoja=hojaActual(snapshot,operaciones,unidadContratada.id_detalle_presupuesto,unidadContratada.numero_unidad);
+                        return <Link className="gamma-tarjeta gamma-tarea-fila" key={`${unidadContratada.id_detalle_presupuesto}:${unidadContratada.numero_unidad}`} to={`tareas/${unidadContratada.id_detalle_presupuesto}/unidades/${unidadContratada.numero_unidad}`}>
+                            <div><strong>{unidadContratada.descripcion}</strong><span className="gamma-ayuda">Unidad {unidadContratada.numero_unidad} de {Number(unidadContratada.cantidad)}</span></div>
                             <div><span className="gamma-etiqueta">{hoja?.estado === 'Borrador' ? 'En curso' : hoja?.estado || 'Sin iniciar'}</span><span className="gamma-tarea-accion">{!hoja?'Iniciar':hoja.estado==='Completada'?'Ver hoja':'Continuar'} <span aria-hidden="true">→</span></span></div></Link>;
-                    })}</div> : suspendida ? <ul>{unidades.map(t => <li key={`${t.id_detalle_presupuesto}:${t.numero_unidad}`}>{t.descripcion} · Unidad {t.numero_unidad} · {hojaActual(snapshot,operaciones,t.id_detalle_presupuesto,t.numero_unidad)?.estado || 'Sin iniciar'}</li>)}</ul> : <p>El presupuesto no contiene tareas detalladas. Revisa su definicion en el ERP.</p>}
-                    <details><summary>Estado de los registros</summary><p>Hojas recibidas en oficina: {hojas.length}. Actualizaciones en este dispositivo sin confirmar: {locales.filter(o=>o.estado!=='enviada').length}.</p></details>
+                    })}</div> : suspendida ? <ul>{unidades.map(unidadContratada => <li key={`${unidadContratada.id_detalle_presupuesto}:${unidadContratada.numero_unidad}`}>{unidadContratada.descripcion} · Unidad {unidadContratada.numero_unidad} · {hojaActual(snapshot,operaciones,unidadContratada.id_detalle_presupuesto,unidadContratada.numero_unidad)?.estado || 'Sin iniciar'}</li>)}</ul> : <p>El presupuesto no contiene tareas detalladas. Revisa su definicion en el ERP.</p>}
+                    <details><summary>Estado de los registros</summary><p>Hojas recibidas en oficina: {hojas.length}. Actualizaciones en este dispositivo sin confirmar: {locales.filter(obraDisponible=>obraDisponible.estado!=='enviada').length}.</p></details>
                 </section>
                 <section className="gamma-panel gamma-entrega"><h3>Entrega del trabajo</h3>
                     {suspendida ? <p>Obra suspendida. Puedes sincronizar los registros que ya guardaste.</p> : cierre ? <p role="status">{cierrePendiente ? 'Cierre y firma guardados en este dispositivo. Sincroniza para enviarlos a oficina.' : 'Cierre registrado. Consulta Pendientes para comprobar el resultado del envío.'}</p> : puedeCerrar ? <><p>Tareas completas. Falta la firma de conformidad del cliente.</p><Link className="gamma-tarjeta" to="cierre">Firmar conformidad y guardar cierre <span aria-hidden="true">→</span></Link></> : <p>Completa las {unidades.length - completadas} tareas restantes antes de firmar la conformidad.</p>}
@@ -315,6 +336,7 @@ function ApartadoObra({ snapshot, usuarioId, operaciones, alGuardar, bloqueado }
 export default function PortalGamma() {
     const { usuario, logout } = useAuth();
     const ubicacion = useLocation();
+    const navigate = useNavigate();
     const inicio = ['/terreno','/terreno/'].includes(ubicacion.pathname);
     // Los formularios de presupuesto y tareas regresan a su obra, incluso al recargar.
     const obraFormulario = ubicacion.pathname.match(/^\/terreno\/obras\/(\d+)\/(?:presupuesto|tareas\/\d+(?:\/unidades\/\d+)?)\/?$/)?.[1];
@@ -331,31 +353,68 @@ export default function PortalGamma() {
     useEffect(() => {
         let activo = true;
         Promise.all([leerDescarga(usuarioId), listarOperaciones(usuarioId)]).then(([datos, cola]) => {
-            if (activo) { setSnapshot(datos); setOperaciones(cola); }
-        }).catch(err => { if (activo) setError(errorTexto(err)); }).finally(() => { if (activo) setCargando(false); });
+            if (activo) {
+                setSnapshot(datos);
+                setOperaciones(cola);
+            }
+        }).catch(errorOperacion => {
+            if (activo) setError(errorTexto(errorOperacion));
+        }).finally(() => {
+            if (activo) setCargando(false);
+        });
         const conectado = () => setOnline(navigator.onLine);
         window.addEventListener('online', conectado);
         window.addEventListener('offline', conectado);
-        return () => { activo = false; window.removeEventListener('online', conectado); window.removeEventListener('offline', conectado); };
+        return () => {
+            activo = false;
+            window.removeEventListener('online', conectado);
+            window.removeEventListener('offline', conectado);
+        };
     }, [usuarioId]);
     useEffect(() => {
         let activo = true;
         const actualizar = () => {
             setAhora(Date.now());
-            listarOperaciones(usuarioId).then(cola => { if (activo) setOperaciones(cola); }).catch(() => {});
+            listarOperaciones(usuarioId).then(cola => {
+                if (activo) setOperaciones(cola);
+            }).catch(() => {});
         };
         const reloj = setInterval(actualizar, 60000);
         window.addEventListener('gamma-datos-locales', actualizar);
         window.addEventListener('focus', actualizar);
-        return () => { activo = false; clearInterval(reloj); window.removeEventListener('gamma-datos-locales', actualizar); window.removeEventListener('focus', actualizar); };
+        return () => {
+            activo = false;
+            clearInterval(reloj);
+            window.removeEventListener('gamma-datos-locales', actualizar);
+            window.removeEventListener('focus', actualizar);
+        };
     }, [usuarioId]);
     const actualizarCola = async () => setOperaciones(await listarOperaciones(usuarioId));
-    async function ejecutar() {
+    async function corregirCierre(idObra) {
         if (ocupado) return;
-        setOcupado(true); setError(''); setMensaje('');
+        setOcupado(true);
+        setError('');
+        setMensaje('');
         setRutaMensaje(ubicacion.pathname);
         try {
-            if (!operaciones.some(o => o.estado === 'pendiente')) {
+            await corregirCierreRechazado(usuarioId, idObra);
+            setSnapshot(await leerDescarga(usuarioId));
+            await actualizarCola();
+            navigate(`/terreno/obras/${idObra}/cierre`);
+        } catch (errorOperacion) {
+            setError(errorTexto(errorOperacion));
+        } finally {
+            setOcupado(false);
+        }
+    }
+    async function ejecutar() {
+        if (ocupado) return;
+        setOcupado(true);
+        setError('');
+        setMensaje('');
+        setRutaMensaje(ubicacion.pathname);
+        try {
+            if (!operaciones.some(obraDisponible => obraDisponible.estado === 'pendiente')) {
                 setSnapshot(await descargarDatos(usuarioId));
                 setMensaje('Datos descargados. Ya puedes preparar registros sin conexión.');
             } else {
@@ -364,8 +423,17 @@ export default function PortalGamma() {
                 if (resultado.errorDescarga) setError(resultado.errorDescarga);
                 setMensaje(`Sincronización: ${resultado.enviadas} enviadas, ${resultado.rechazadas} rechazadas, ${resultado.pendientes} pendientes. Los cambios de las obras se consultaron antes del envío.`);
             }
-        } catch (err) { setError(errorTexto(err)); }
-        finally { try { await actualizarCola(); } catch (err) { setError(errorTexto(err)); } setOcupado(false); }
+        } catch (errorOperacion) {
+            setError(errorTexto(errorOperacion));
+        }
+        finally {
+            try {
+            await actualizarCola();
+        } catch (errorOperacion) {
+            setError(errorTexto(errorOperacion));
+        }
+            setOcupado(false);
+        }
     }
     // Agrupa solo la presentación; la sincronización conserva todas las versiones.
     const gruposEnvio=new Map();
@@ -378,7 +446,7 @@ export default function PortalGamma() {
     }
     const limite = estadoCola(operaciones, ahora);
     const envios=[...gruposEnvio.values()];
-    const pendientes = envios.filter(item => item.versiones.some(v=>v.estado==='pendiente')).length;
+    const pendientes = envios.filter(item => item.versiones.some(versionEnvio=>versionEnvio.estado==='pendiente')).length;
     return <main className="gamma">
         <header><Link to="/terreno" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
         {!inicio && <Link className="gamma-volver" to={obraFormulario ? `/terreno/obras/${obraFormulario}` : '/terreno'}>{obraFormulario ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
@@ -396,7 +464,7 @@ export default function PortalGamma() {
                 <nav className="gamma-menu" aria-label="Portal de terreno"><NavLink to="/terreno/obras">Mis obras</NavLink><NavLink to="/terreno/materiales">Mis materiales</NavLink><NavLink to="/terreno/recepciones">Recepciones</NavLink><NavLink to="/terreno/pendientes">Pendientes ({pendientes})</NavLink></nav>
                 <Actividad snapshot={snapshot} operaciones={operaciones} />
             </>} />
-            <Route path="pendientes" element={<Pendientes envios={envios} snapshot={snapshot} pendientes={pendientes} ocupado={ocupado} online={online} ejecutar={ejecutar} />} />
+            <Route path="pendientes" element={<Pendientes envios={envios} snapshot={snapshot} pendientes={pendientes} ocupado={ocupado} online={online} ejecutar={ejecutar} corregirCierre={corregirCierre} />} />
             <Route path="obras" element={snapshot ? <Obras snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio antes de trabajar sin conexión.</p>} />
             <Route path="obras/:idObra/*" element={snapshot ? <ApartadoObra snapshot={snapshot} usuarioId={usuarioId} operaciones={operaciones} alGuardar={actualizarCola} bloqueado={limite.bloqueado} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="materiales" element={snapshot ? <MisMateriales snapshot={snapshot} operaciones={operaciones} /> : <p>Descarga los datos desde el inicio para consultar tus materiales.</p>} />

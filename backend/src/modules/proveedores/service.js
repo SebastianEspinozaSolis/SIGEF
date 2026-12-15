@@ -1,3 +1,6 @@
+// Fichas de proveedores, ejecutivos y cuentas bancarias.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 ﻿const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
@@ -10,13 +13,14 @@ const campos = ['rut_proveedor', 'razon_social', 'direccion', 'id_comuna', 'ciud
 const camposBancarios = ['banco', 'tipo_cuenta', 'numero_cuenta', 'email_pagos'];
 
 // Listado y consulta individual comparten los datos completos de la ficha.
-const consultaFicha = `SELECT p.id_proveedor, ${campos.map((c) => `p.${c}`).join(', ')}, co.nombre AS comuna, re.id_region, re.nombre AS region,
+const consultaFicha = `SELECT p.id_proveedor, ${campos.map((campo) => `p.${campo}`).join(', ')}, co.nombre AS comuna, re.id_region, re.nombre AS region,
     COALESCE((SELECT json_agg(b ORDER BY b.id_datos_bancarios) FROM datos_bancarios_proveedor b
         WHERE b.id_proveedor=p.id_proveedor), '[]'::json) AS cuentas_bancarias,
     COALESCE((SELECT json_agg(e ORDER BY e.id_ejecutivo) FROM ejecutivo_comercial e
         WHERE e.id_proveedor=p.id_proveedor), '[]'::json) AS ejecutivos
     FROM proveedor p JOIN comuna co ON co.id_comuna=p.id_comuna JOIN region re ON re.id_region=co.id_region`;
 
+// Valida la ficha, los ejecutivos y las cuentas bancarias sin escribir en la base de datos.
 function validar(datos) {
     const errores = {};
     // Igual que usuarios: quita puntos y espacios antes de validar el RUT.
@@ -27,17 +31,21 @@ function validar(datos) {
         id_comuna: null,
         ciudad: texto(datos.ciudad, 'ciudad', 100, errores),
     };
-    try { ficha.id_comuna = idPositivo(datos.id_comuna); }
-    catch { errores.id_comuna = 'Selecciona una comuna del listado'; }
+    try {
+        ficha.id_comuna = idPositivo(datos.id_comuna);
+    }
+    catch {
+        errores.id_comuna = 'Selecciona una comuna del listado';
+    }
     const mensajeRut = errorRut(ficha.rut_proveedor);
     if (mensajeRut) errores.rut_proveedor = mensajeRut;
     if (!Array.isArray(datos.cuentas_bancarias) || datos.cuentas_bancarias.length > 5) {
         errores.cuentas_bancarias = 'Envía una lista de hasta 5 cuentas (puede estar vacía)';
     }
     const idsCuentas = new Set();
-    const cuentas = (Array.isArray(datos.cuentas_bancarias) ? datos.cuentas_bancarias.slice(0, 5) : []).map((entrada, i) => {
+    const cuentas = (Array.isArray(datos.cuentas_bancarias) ? datos.cuentas_bancarias.slice(0, 5) : []).map((entrada, indice) => {
         const dato = entrada && typeof entrada === 'object' && !Array.isArray(entrada) ? entrada : {};
-        const prefijo = `cuentas_bancarias.${i}`;
+        const prefijo = `cuentas_bancarias.${indice}`;
         const cuenta = {
             banco: texto(dato.banco, `${prefijo}.banco`, 100, errores),
             tipo_cuenta: texto(dato.tipo_cuenta, `${prefijo}.tipo_cuenta`, 50, errores),
@@ -52,8 +60,12 @@ function validar(datos) {
         if (!validarEmail(cuenta.email_pagos)) errores[`${prefijo}.email_pagos`] = 'Correo para pagos inválido';
         if (typeof cuenta.activo !== 'boolean') errores[`${prefijo}.activo`] = 'Estado de cuenta inválido';
         if (dato.id_datos_bancarios !== undefined) {
-            try { cuenta.id_datos_bancarios = idPositivo(dato.id_datos_bancarios); }
-            catch { errores[`${prefijo}.banco`] = 'Identificador de cuenta inválido'; }
+            try {
+                cuenta.id_datos_bancarios = idPositivo(dato.id_datos_bancarios);
+            }
+            catch {
+                errores[`${prefijo}.banco`] = 'Identificador de cuenta inválido';
+            }
             if (idsCuentas.has(cuenta.id_datos_bancarios)) errores[`${prefijo}.banco`] = 'Cuenta repetida';
             idsCuentas.add(cuenta.id_datos_bancarios);
         }
@@ -72,8 +84,12 @@ function validar(datos) {
         if (vistos.has(ejecutivo.rut)) errores[`${prefijo}.rut`] = 'No repitas el RUT dentro del proveedor';
         vistos.add(ejecutivo.rut);
         if (dato.id_ejecutivo !== undefined) {
-            try { ejecutivo.id_ejecutivo = idPositivo(dato.id_ejecutivo); }
-            catch { errores[`${prefijo}.nombre`] = 'Identificador de ejecutivo inválido'; }
+            try {
+                ejecutivo.id_ejecutivo = idPositivo(dato.id_ejecutivo);
+            }
+            catch {
+                errores[`${prefijo}.nombre`] = 'Identificador de ejecutivo inválido';
+            }
             if (ids.has(ejecutivo.id_ejecutivo)) errores[`${prefijo}.nombre`] = 'Ejecutivo repetido';
             ids.add(ejecutivo.id_ejecutivo);
         }
@@ -85,14 +101,15 @@ function validar(datos) {
 
 async function listar(filtros) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
-    const where = 'p.rut_proveedor ILIKE $1 OR p.razon_social ILIKE $1';
-    const total = await pool.query(`SELECT COUNT(*) AS total FROM proveedor p WHERE ${where}`, [patron]);
+    const filtroSql = 'p.rut_proveedor ILIKE $1 OR p.razon_social ILIKE $1';
+    const total = await pool.query(`SELECT COUNT(*) AS total FROM proveedor p WHERE ${filtroSql}`, [patron]);
     // Una consulta trae todos los ejecutivos de cada ficha, sin consultas por cada fila.
-    const r = await pool.query(`${consultaFicha} WHERE ${where} ORDER BY p.razon_social, p.id_proveedor LIMIT $2 OFFSET $3`, [patron, limite, offset]);
-    return { registros: r.rows,
+    const resultadoConsulta = await pool.query(`${consultaFicha} WHERE ${filtroSql} ORDER BY p.razon_social, p.id_proveedor LIMIT $2 OFFSET $3`, [patron, limite, offset]);
+    return { registros: resultadoConsulta.rows,
         total: Number(total.rows[0].total), pagina, limite };
 }
 
+// Guarda ficha, cuentas y ejecutivos junto con su auditoría; las cuentas existentes se conservan.
 async function guardar(datos, idResponsable, idFicha) {
     const id = idFicha === undefined ? null : idPositivo(idFicha);
     const { ficha, ejecutivos, cuentas } = validar(datos);
@@ -103,7 +120,7 @@ async function guardar(datos, idResponsable, idFicha) {
         let anteriores = [];
         let cuentasAnteriores = [];
         if (id !== null) {
-            const consulta = await client.query(`SELECT p.id_proveedor, ${campos.map((c) => `p.${c}`).join(', ')}
+            const consulta = await client.query(`SELECT p.id_proveedor, ${campos.map((campo) => `p.${campo}`).join(', ')}
                 FROM proveedor p
                 WHERE p.id_proveedor=$1 FOR UPDATE OF p`, [id]);
             anterior = consulta.rows[0];
@@ -113,19 +130,19 @@ async function guardar(datos, idResponsable, idFicha) {
             cuentasAnteriores = (await client.query('SELECT * FROM datos_bancarios_proveedor WHERE id_proveedor=$1 ORDER BY id_datos_bancarios', [id])).rows;
             anterior.cuentas_bancarias = cuentasAnteriores;
         }
-        const propios = new Set(anteriores.map((e) => e.id_ejecutivo));
-        if (ejecutivos.some((e) => e.id_ejecutivo !== undefined && !propios.has(e.id_ejecutivo))) {
+        const propios = new Set(anteriores.map((ejecutivo) => ejecutivo.id_ejecutivo));
+        if (ejecutivos.some((ejecutivo) => ejecutivo.id_ejecutivo !== undefined && !propios.has(ejecutivo.id_ejecutivo))) {
             throw new ErrorHttp(400, 'Un ejecutivo no pertenece a este proveedor');
         }
-        const cuentasPropias = new Set(cuentasAnteriores.map((c) => c.id_datos_bancarios));
-        if (cuentas.some((c) => c.id_datos_bancarios !== undefined && !cuentasPropias.has(c.id_datos_bancarios))) {
+        const cuentasPropias = new Set(cuentasAnteriores.map((cuenta) => cuenta.id_datos_bancarios));
+        if (cuentas.some((cuenta) => cuenta.id_datos_bancarios !== undefined && !cuentasPropias.has(cuenta.id_datos_bancarios))) {
             throw new ErrorHttp(400, 'Una cuenta bancaria no pertenece a este proveedor');
         }
         const valores = campos.map((campo) => ficha[campo]);
-        const r = id === null
-            ? await client.query(`INSERT INTO proveedor (${campos.join(', ')}) VALUES (${campos.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id_proveedor, ${campos.join(', ')}`, valores)
-            : await client.query(`UPDATE proveedor SET ${campos.map((campo, i) => `${campo}=$${i + 1}`).join(', ')} WHERE id_proveedor=$6 RETURNING id_proveedor, ${campos.join(', ')}`, [...valores, id]);
-        const registro = r.rows[0];
+        const resultadoConsulta = id === null
+            ? await client.query(`INSERT INTO proveedor (${campos.join(', ')}) VALUES (${campos.map((_, indice) => `$${indice + 1}`).join(', ')}) RETURNING id_proveedor, ${campos.join(', ')}`, valores)
+            : await client.query(`UPDATE proveedor SET ${campos.map((campo, indice) => `${campo}=$${indice + 1}`).join(', ')} WHERE id_proveedor=$6 RETURNING id_proveedor, ${campos.join(', ')}`, [...valores, id]);
+        const registro = resultadoConsulta.rows[0];
         // Las cuentas guardadas se conservan; para retirarlas del uso se cambia su estado.
         for (const cuenta of cuentas) {
             const valoresCuenta = [...camposBancarios.map((campo) => cuenta[campo]), cuenta.activo];
@@ -138,7 +155,7 @@ async function guardar(datos, idResponsable, idFicha) {
             }
         }
         registro.cuentas_bancarias = (await client.query('SELECT * FROM datos_bancarios_proveedor WHERE id_proveedor=$1 ORDER BY id_datos_bancarios', [registro.id_proveedor])).rows;
-        const conservados = ejecutivos.filter((e) => e.id_ejecutivo !== undefined).map((e) => e.id_ejecutivo);
+        const conservados = ejecutivos.filter((ejecutivo) => ejecutivo.id_ejecutivo !== undefined).map((ejecutivo) => ejecutivo.id_ejecutivo);
         // Retirar un contacto del formulario lo elimina al guardar; la auditoría conserva el anterior.
         if (id !== null) await client.query('DELETE FROM ejecutivo_comercial WHERE id_proveedor=$1 AND NOT (id_ejecutivo = ANY($2::int[]))', [id, conservados]);
         for (const ejecutivo of ejecutivos) {
@@ -151,19 +168,25 @@ async function guardar(datos, idResponsable, idFicha) {
         }
         registro.ejecutivos = (await client.query('SELECT * FROM ejecutivo_comercial WHERE id_proveedor=$1 ORDER BY id_ejecutivo', [registro.id_proveedor])).rows;
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'proveedor', id_registro_afectado: registro.id_proveedor,
-            accion: id === null ? 'CREAR_FICHA' : 'EDITAR_FICHA', valores_anteriores: anterior, valores_nuevos: registro,
+            id_usuario: idResponsable,
+            tabla_afectada: 'proveedor',
+            id_registro_afectado: registro.id_proveedor,
+            accion: id === null ? 'CREAR_FICHA' : 'EDITAR_FICHA',
+            valores_anteriores: anterior,
+            valores_nuevos: registro,
         });
         await client.query('COMMIT');
         return registro;
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        if (err.code === '23503' && err.constraint === 'proveedor_id_comuna_fkey') {
+        if (error.code === '23503' && error.constraint === 'proveedor_id_comuna_fkey') {
             throw new ErrorHttp(400, 'Hay datos inválidos', { id_comuna: 'Selecciona una comuna existente' });
         }
-        if (err.code === '23505') throw new ErrorHttp(409, 'El RUT del proveedor o de un ejecutivo ya está registrado en esta ficha');
-        throw err;
-    } finally { client.release(); }
+        if (error.code === '23505') throw new ErrorHttp(409, 'El RUT del proveedor o de un ejecutivo ya está registrado en esta ficha');
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 async function obtener(id) {

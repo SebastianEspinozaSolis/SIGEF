@@ -38,7 +38,7 @@ async function cargarCategorias() {
     // Carga el catálogo completo para que ninguna categoría quede fuera del selector.
     const paginas = Math.ceil(primera.total / 100);
     const siguientes = await Promise.all(Array.from({ length: Math.max(0, paginas - 1) },
-        (_, i) => api(`/api/categorias?limite=100&pagina=${i + 2}`)));
+        (_, indice) => api(`/api/categorias?limite=100&pagina=${indice + 2}`)));
     return [...primera.registros, ...siguientes.flatMap((pagina) => pagina.registros)];
 }
 
@@ -48,7 +48,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
     const { usuario } = useAuth();
     const mostrarFormulario = soloFormulario;
     const tituloFormulario = useRef(null);
-    const [form, setForm] = useState(() => registroInicial ? Object.fromEntries(Object.keys(vacio).map((campo) => {
+    const [formulario, setFormulario] = useState(() => registroInicial ? Object.fromEntries(Object.keys(vacio).map((campo) => {
         const valor = registroInicial[campo] ?? vacio[campo];
         // NUMERIC llega como texto con escala fija; el campo editable no necesita ceros sobrantes.
         return [campo, campo === 'stock_minimo' ? String(Number(valor)) : valor];
@@ -75,45 +75,69 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
 
     useEffect(() => {
         let vigente = true;
-        cargarCategorias().then((lista) => { if (vigente) setCategorias(lista); })
-            .catch((err) => { if (vigente) setErrorCategorias(err.message); });
-        return () => { vigente = false; };
+        cargarCategorias().then((lista) => {
+            if (vigente) setCategorias(lista);
+        })
+            .catch((errorOperacion) => {
+                if (vigente) setErrorCategorias(errorOperacion.message);
+            });
+        return () => {
+            vigente = false;
+        };
     }, []);
 
     useEffect(() => {
         if (soloFormulario) return;
         let vigente = true;
         const temporizador = setTimeout(() => {
-            setCargando(true); setErrorListado('');
+            setCargando(true);
+            setErrorListado('');
             api(`/api/articulos?${new URLSearchParams({ ...filtros, pagina })}`)
-                .then((resultado) => { if (vigente) setDatos(resultado); })
-                .catch((err) => { if (vigente) setErrorListado(err.message); })
-                .finally(() => { if (vigente) setCargando(false); });
+                .then((resultado) => {
+                    if (vigente) setDatos(resultado);
+                })
+                .catch((errorOperacion) => {
+                    if (vigente) setErrorListado(errorOperacion.message);
+                })
+                .finally(() => {
+                    if (vigente) setCargando(false);
+                });
         }, 250);
-        return () => { vigente = false; clearTimeout(temporizador); };
+        return () => {
+            vigente = false;
+            clearTimeout(temporizador);
+        };
     }, [filtros, pagina, version, soloFormulario]);
 
-    function cambiar(e) {
-        const { name, value, type, checked } = e.target;
-        setForm((anterior) => ({ ...anterior, [name]: type === 'checkbox' ? checked : value }));
+    function cambiar(evento) {
+        const { name, value, type, checked } = evento.target;
+        setFormulario((anterior) => ({ ...anterior, [name]: type === 'checkbox' ? checked : value }));
     }
     function filtrar(campo, valor) {
         setFiltros((anteriores) => ({ ...anteriores, [campo]: valor }));
-        setPagina(1); setCargando(true);
+        setPagina(1);
+        setCargando(true);
     }
     function volver(mensaje) {
         navigate('/inventario/articulos', { state: { ...(location.state?.retorno || {}), ...(mensaje && { mensaje }) } });
     }
-    async function guardar(e) {
-        e.preventDefault();
-        setGuardando(true); setError(''); setErrores({});
+    async function guardar(evento) {
+        evento.preventDefault();
+        setGuardando(true);
+        setError('');
+        setErrores({});
         try {
             await api(`/api/articulos${editando === null ? '' : `/${editando}`}`, {
-                method: editando === null ? 'POST' : 'PUT', body: { ...form, id_categoria: Number(form.id_categoria) },
+                method: editando === null ? 'POST' : 'PUT', body: { ...formulario, id_categoria: Number(formulario.id_categoria) },
             });
             volver(editando === null ? 'Artículo creado' : 'Artículo actualizado');
-        } catch (err) { setError(err.message); setErrores(err.errores || {}); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setError(errorOperacion.message);
+            setErrores(errorOperacion.errores || {});
+        }
+        finally {
+            setGuardando(false);
+        }
     }
     function editar(articulo) {
         navigate(`/inventario/articulos/${articulo.id_articulo}/editar`, { state: { retorno: { filtros, pagina } } });
@@ -142,37 +166,37 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
             <fieldset disabled={guardando} className="alpha-campos">
                 {camposTexto.map(([campo, etiqueta, maximo, requerido]) => <label key={campo}>
                     {etiqueta}{requerido ? ' *' : ' (opcional)'}
-                    <input name={campo} value={form[campo]} maxLength={maximo} required={requerido} onChange={cambiar}
+                    <input name={campo} value={formulario[campo]} maxLength={maximo} required={requerido} onChange={cambiar}
                         aria-invalid={Boolean(errores[campo])} aria-describedby={errores[campo] ? `error-${campo}` : undefined} />
                     {errores[campo] && <small id={`error-${campo}`}>{errores[campo]}</small>}
                 </label>)}
                 <label>Unidad de medida *
-                    <select name="unidad_medida" value={form.unidad_medida} required onChange={cambiar}
+                    <select name="unidad_medida" value={formulario.unidad_medida} required onChange={cambiar}
                         aria-invalid={Boolean(errores.unidad_medida)}>
                         <option value="">Selecciona una unidad</option>
-                        {form.unidad_medida && !unidades.some(([codigo]) => codigo === form.unidad_medida)
-                            && <option value={form.unidad_medida} disabled>{form.unidad_medida} — selecciona una unidad válida</option>}
+                        {formulario.unidad_medida && !unidades.some(([codigo]) => codigo === formulario.unidad_medida)
+                            && <option value={formulario.unidad_medida} disabled>{formulario.unidad_medida} — selecciona una unidad válida</option>}
                         {unidades.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
                     </select>
                     {errores.unidad_medida && <small>{errores.unidad_medida}</small>}
                 </label>
                 <label>Categoría *
-                    <select name="id_categoria" value={form.id_categoria} required onChange={cambiar}>
+                    <select name="id_categoria" value={formulario.id_categoria} required onChange={cambiar}>
                         <option value="">Selecciona una categoría</option>
                         {categorias.map((categoria) => <option key={categoria.id_categoria} value={categoria.id_categoria}>{categoria.nombre_categoria}</option>)}
                     </select>{errores.id_categoria && <small>{errores.id_categoria}</small>}
                 </label>
-                <label>Descripción (opcional)<textarea name="descripcion" maxLength={5000} value={form.descripcion} onChange={cambiar} />
+                <label>Descripción (opcional)<textarea name="descripcion" maxLength={5000} value={formulario.descripcion} onChange={cambiar} />
                     {errores.descripcion && <small>{errores.descripcion}</small>}
                 </label>
-                <label>Precio de lista (CLP) *<input name="precio_lista" type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={form.precio_lista} onChange={cambiar} />
+                <label>Precio de lista (CLP) *<input name="precio_lista" type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} required value={formulario.precio_lista} onChange={cambiar} />
                     {errores.precio_lista && <small>{errores.precio_lista}</small>}
                 </label>
-                <label>Stock mínimo *<input name="stock_minimo" type="number" min="0" max={form.unidad_medida === 'UN' ? '999999999' : '999999999.999'} step={form.unidad_medida === 'UN' ? '1' : '0.001'}
-                    value={form.stock_minimo} required onChange={cambiar} />
+                <label>Stock mínimo *<input name="stock_minimo" type="number" min="0" max={formulario.unidad_medida === 'UN' ? '999999999' : '999999999.999'} step={formulario.unidad_medida === 'UN' ? '1' : '0.001'}
+                    value={formulario.stock_minimo} required onChange={cambiar} />
                     {errores.stock_minimo && <small>{errores.stock_minimo}</small>}
                 </label>
-                <label><span>Estado</span><span><input name="activo" type="checkbox" checked={form.activo} onChange={cambiar} /> Activo</span>
+                <label><span>Estado</span><span><input name="activo" type="checkbox" checked={formulario.activo} onChange={cambiar} /> Activo</span>
                     {errores.activo && <small>{errores.activo}</small>}
                 </label>
                 <div><button disabled={categorias.length === 0 || Boolean(errorCategorias)} type="submit">{guardando ? 'Guardando…' : 'Guardar'}</button>
@@ -185,17 +209,17 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
         <h2>Existencias y búsqueda</h2>
         <div className="alpha-filtros">
             <label>Nombre, código interno o barras<input type="search" list="sugerencias-articulos" maxLength={150}
-                value={filtros.q} onChange={(e) => filtrar('q', e.target.value)} />
+                value={filtros.q} onChange={(evento) => filtrar('q', evento.target.value)} />
                 <datalist id="sugerencias-articulos">{datos.registros.map((articulo) =>
                     <option key={articulo.id_articulo} value={articulo.codigo_interno}>{articulo.nombre}</option>)}</datalist>
             </label>
-            <label>Categoría<select value={filtros.id_categoria} onChange={(e) => filtrar('id_categoria', e.target.value)}>
+            <label>Categoría<select value={filtros.id_categoria} onChange={(evento) => filtrar('id_categoria', evento.target.value)}>
                 <option value="">Todas</option>{categorias.map((categoria) => <option key={categoria.id_categoria} value={categoria.id_categoria}>{categoria.nombre_categoria}</option>)}
             </select></label>
-            <label>Estado<select value={filtros.activo} onChange={(e) => filtrar('activo', e.target.value)}>
+            <label>Estado<select value={filtros.activo} onChange={(evento) => filtrar('activo', evento.target.value)}>
                 <option value="">Todos</option><option value="true">Activos</option><option value="false">Inactivos</option>
             </select></label>
-            <label>Existencias<select value={filtros.critico} onChange={(e) => filtrar('critico', e.target.value)}>
+            <label>Existencias<select value={filtros.critico} onChange={(evento) => filtrar('critico', evento.target.value)}>
                 <option value="">Todas</option><option value="true">En mínimo o bajo mínimo</option>
             </select></label>
         </div>
@@ -245,8 +269,14 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                 </Fragment>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>No hay artículos para estos filtros.</p>}
-            <nav aria-label="Paginación"><button disabled={pagina <= 1} onClick={() => { setCargando(true); setPagina((valor) => valor - 1); }}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setCargando(true); setPagina((valor) => valor + 1); }}>Siguiente</button>
+            <nav aria-label="Paginación"><button disabled={pagina <= 1} onClick={() => {
+                setCargando(true);
+                setPagina((valor) => valor - 1);
+            }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => {
+                    setCargando(true);
+                    setPagina((valor) => valor + 1);
+                }}>Siguiente</button>
             </nav>
         </>}
         </>}

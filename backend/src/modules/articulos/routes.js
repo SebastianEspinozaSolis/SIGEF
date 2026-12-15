@@ -1,3 +1,6 @@
+// Catálogo de artículos, consulta del Cardex e informe de bodega.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
@@ -12,6 +15,7 @@ router.get('/informe-bodega', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(await servicio.obtenerInformeBodega(req.query));
 });
+// GET /api/articulos/informe-bodega/pdf
 router.get('/informe-bodega/pdf', async (req, res) => {
     const datos = await servicio.obtenerInformeBodega(req.query);
     const pdf = await exportaciones.generarPdf(exportaciones.htmlBodega(datos));
@@ -22,15 +26,20 @@ router.get('/informe-bodega/pdf', async (req, res) => {
 });
 
 // Exporta los mismos filtros sin limitarse a la pagina visible.
-router.get('/excel', async (req,res) => {
-    const datos=await servicio.listar(req.query,true);
-    res.set('Cache-Control','no-store');res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.attachment('existencias.xlsx');
-    res.send(exportaciones.crearExcelExistencias(datos,req.query));
+router.get('/excel', async (req, res) => {
+    const datos = await servicio.listar(req.query, true);
+    res.set('Cache-Control', 'no-store');
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.attachment('existencias.xlsx');
+    res.send(exportaciones.crearExcelExistencias(datos, req.query));
 });
-router.get('/:id/cardex/excel', async (req,res) => {
-    const datos=await servicio.listarCardex(req.params.id,req.query,true);
-    res.set('Cache-Control','no-store');res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.attachment(`cardex-${datos.articulo.codigo_interno}.xlsx`);
-    res.send(exportaciones.crearExcelCardex(datos,req.query));
+// GET /api/articulos/:id/cardex/excel
+router.get('/:id/cardex/excel', async (req, res) => {
+    const datos = await servicio.listarCardex(req.params.id, req.query, true);
+    res.set('Cache-Control', 'no-store');
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.attachment(`cardex-${datos.articulo.codigo_interno}.xlsx`);
+    res.send(exportaciones.crearExcelCardex(datos, req.query));
 });
 
 // GET /api/articulos/obras

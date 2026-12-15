@@ -24,18 +24,19 @@ const alertas = [
 const UNIDADES = { stock: ['artículo', 'artículos'], 'obras-por-cerrar': ['obra', 'obras'], 'presupuestos-pendientes': ['presupuesto', 'presupuestos'] };
 
 export default function AlertasInicio({ rol }) {
+    // Cambiar este contador renueva las tarjetas y vuelve a consultar sus alertas.
     const [recarga, setRecarga] = useState(0);
     if (![ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.BODEGA, ROLES.SUPERVISOR].includes(rol)) return null;
-    const visibles = alertas.filter(a => a.tipo === 'presupuestos-pendientes'
+    const visibles = alertas.filter(alerta => alerta.tipo === 'presupuestos-pendientes'
         ? [ROLES.ADMIN, ROLES.ADMINISTRACION].includes(rol)
-        : a.tipo === 'obras-por-cerrar' ? [ROLES.ADMIN, ROLES.SUPERVISOR].includes(rol)
-        : rol === ROLES.ADMIN || rol === ROLES.ADMINISTRACION || (rol === ROLES.BODEGA && a.tipo === 'stock'));
+        : alerta.tipo === 'obras-por-cerrar' ? [ROLES.ADMIN, ROLES.SUPERVISOR].includes(rol)
+        : rol === ROLES.ADMIN || rol === ROLES.ADMINISTRACION || (rol === ROLES.BODEGA && alerta.tipo === 'stock'));
     return <section aria-labelledby="titulo-alertas">
         <div className="alpha-alertas-titulo"><h2 id="titulo-alertas">Alertas</h2>
-            <button type="button" onClick={() => setRecarga(r => r + 1)}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Actualizar</button>
+            <button type="button" onClick={() => setRecarga(recargaActual => recargaActual + 1)}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Actualizar</button>
         </div>
         <div className={`alpha-alertas${[ROLES.ADMIN, ROLES.ADMINISTRACION].includes(rol) ? ' alpha-alertas-parejas' : ''}`}>{visibles
-            .map(a => <TarjetaAlerta key={`${rol}-${a.tipo}-${recarga}`} {...a} rol={rol} />)}</div>
+            .map(alerta => <TarjetaAlerta key={`${rol}-${alerta.tipo}-${recarga}`} {...alerta} rol={rol} />)}</div>
     </section>;
 }
 
@@ -54,29 +55,29 @@ function TarjetaAlerta({ tipo, titulo, descripcion, rol }) {
             ? <p role="alert">{error.message}<button onClick={recargar}>Reintentar</button></p>
             : <>
                 {!datos.total && <p className="alpha-alerta-ok"><i className="bi bi-check-circle-fill" aria-hidden="true" /> Todo al día</p>}
-                <ul>{datos.registros.map(r => <li key={tipo === 'stock' ? r.id_articulo : tipo === 'obras-por-cerrar' ? r.id_obra : tipo === 'presupuestos-pendientes' ? r.id_presupuesto : r.id_documento}>
+                <ul>{datos.registros.map(registroAlerta => <li key={tipo === 'stock' ? registroAlerta.id_articulo : tipo === 'obras-por-cerrar' ? registroAlerta.id_obra : tipo === 'presupuestos-pendientes' ? registroAlerta.id_presupuesto : registroAlerta.id_documento}>
                     {tipo === 'obras-por-cerrar' ? <>
-                        <Link className="boton" to={`/obras/${r.id_obra}`}>{r.nombre_obra} — {r.razon_social}</Link>
+                        <Link className="boton" to={`/obras/${registroAlerta.id_obra}`}>{registroAlerta.nombre_obra} — {registroAlerta.razon_social}</Link>
                         <p>Tareas completadas. Pendiente de revisión y cierre.</p>
                     </> : tipo === 'presupuestos-pendientes' ? <>
-                        <Link className="boton" to={`/presupuestos/${r.id_presupuesto}`}>Presupuesto #{r.id_presupuesto} — {r.razon_social}</Link>
-                        <p>Total: {pesos(r.monto_total)} CLP · Origen: {r.origen}</p>
+                        <Link className="boton" to={`/presupuestos/${registroAlerta.id_presupuesto}`}>Presupuesto #{registroAlerta.id_presupuesto} — {registroAlerta.razon_social}</Link>
+                        <p>Total: {pesos(registroAlerta.monto_total)} CLP · Origen: {registroAlerta.origen}</p>
                     </> : tipo === 'stock' ? <>
                         {[ROLES.ADMIN, ROLES.BODEGA].includes(rol)
-                            ? <Link className="boton" to={`/inventario/articulos/${r.id_articulo}/movimientos`}>{r.codigo_interno} — {r.nombre}</Link>
-                            : <span>{r.codigo_interno} — {r.nombre}</span>}
-                        <p>Disponible: {cantidadVisible(r.stock_disponible)} {nombreUnidad(r.unidad_medida)} · Mínimo: {cantidadVisible(r.stock_minimo)} {nombreUnidad(r.unidad_medida)}</p>
+                            ? <Link className="boton" to={`/inventario/articulos/${registroAlerta.id_articulo}/movimientos`}>{registroAlerta.codigo_interno} — {registroAlerta.nombre}</Link>
+                            : <span>{registroAlerta.codigo_interno} — {registroAlerta.nombre}</span>}
+                        <p>Disponible: {cantidadVisible(registroAlerta.stock_disponible)} {nombreUnidad(registroAlerta.unidad_medida)} · Mínimo: {cantidadVisible(registroAlerta.stock_minimo)} {nombreUnidad(registroAlerta.unidad_medida)}</p>
                     </> : <>
-                        <Link className="boton" to={tipo.startsWith('clientes-')?`/facturas-clientes/${r.id_documento}`:`/compras/proveedores/${r.id_proveedor}/documentos/${r.id_documento}/comprobante`}>Factura {r.folio} — {r.razon_social}</Link>
-                        <p>Vencimiento: {String(r.fecha_vencimiento).slice(0, 10).split('-').reverse().join('-')}</p>
-                        <p>Saldo pendiente: {pesos(r.saldo_pendiente)} CLP</p>
-                        {r.dias_restantes!=null && <p>{r.dias_restantes<0?`Vencida hace ${Math.abs(r.dias_restantes)} días`:r.dias_restantes===0?'Vence hoy':`Vence en ${r.dias_restantes} días`}</p>}
+                        <Link className="boton" to={tipo.startsWith('clientes-')?`/facturas-clientes/${registroAlerta.id_documento}`:`/compras/proveedores/${registroAlerta.id_proveedor}/documentos/${registroAlerta.id_documento}/comprobante`}>Factura {registroAlerta.folio} — {registroAlerta.razon_social}</Link>
+                        <p>Vencimiento: {String(registroAlerta.fecha_vencimiento).slice(0, 10).split('-').reverse().join('-')}</p>
+                        <p>Saldo pendiente: {pesos(registroAlerta.saldo_pendiente)} CLP</p>
+                        {registroAlerta.dias_restantes!=null && <p>{registroAlerta.dias_restantes<0?`Vencida hace ${Math.abs(registroAlerta.dias_restantes)} días`:registroAlerta.dias_restantes===0?'Vence hoy':`Vence en ${registroAlerta.dias_restantes} días`}</p>}
                     </>}
                 </li>)}</ul>
                 {datos.total > datos.limite && <nav aria-label={`Páginas de ${titulo.toLowerCase()}`}>
-                    <button disabled={pagina <= 1} onClick={() => setPagina(p => p - 1)}>Anterior</button>
+                    <button disabled={pagina <= 1} onClick={() => setPagina(paginaActual => paginaActual - 1)}>Anterior</button>
                     <span>Página {pagina}</span>
-                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(p => p + 1)}>Siguiente</button>
+                    <button disabled={pagina * datos.limite >= datos.total} onClick={() => setPagina(paginaActual => paginaActual + 1)}>Siguiente</button>
                 </nav>}
             </>}
     </article>;

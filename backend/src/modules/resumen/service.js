@@ -1,14 +1,18 @@
+// Indicadores gerenciales y actualización de sus vistas materializadas.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { filtrosListado, idPositivo } = require('../../utils/catalogos');
 
+// Consulta la copia materializada del mes y la situación financiera calculada en su último refresco.
 async function obtener(filtros = {}, exportar = false) {
     const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
     const mes = filtros.mes ?? hoy.slice(0, 7);
     if (typeof mes !== 'string' || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new ErrorHttp(400, 'Selecciona un mes válido');
     const { pagina, limite, offset } = filtrosListado({ pagina: filtros.pagina, limite: 20 });
     // Una sola lectura mantiene coherentes tarjetas, gráficos y tablas.
-    const r = await pool.query(`WITH
+    const resultadoConsulta = await pool.query(`WITH
         fechas AS (SELECT $1::date AS inicio, ($1::date + interval '1 month') AS fin,
             (SELECT (actualizado_en AT TIME ZONE 'America/Santiago')::date FROM mv_resumen_control) AS hoy),
         periodo AS (SELECT m.* FROM mv_resumen_movimientos m CROSS JOIN fechas f WHERE m.mes=f.inicio),
@@ -95,8 +99,8 @@ async function obtener(filtros = {}, exportar = false) {
             'materiales',json_build_object('total',(SELECT COUNT(*)::int FROM materiales),
                 'registros',COALESCE((SELECT json_agg(x) FROM (
                     SELECT * FROM materiales ORDER BY nombre,id_articulo,tipo LIMIT $2 OFFSET $3) x),'[]'::json))
-        ) END AS resultado`, [`${mes}-01`, exportar ? null : limite, exportar ? 0 : offset, exportar]).catch(errorVistas);
-    const datos = r.rows[0].resultado;
+        ) END AS resultado`, [`${mes}-01`, exportar ? null : limite, exportar ? 0 : offset, exportar]).catch (errorVistas);
+    const datos = resultadoConsulta.rows[0].resultado;
     if (exportar && datos === null) throw new ErrorHttp(413, 'El informe supera el límite de 10.000 filas para una descarga');
     return { ...datos, mes,
         materiales: { ...datos.materiales, pagina, limite } };
@@ -105,29 +109,31 @@ async function obtener(filtros = {}, exportar = false) {
 // Consulta financiera autorizada por la ruta; nunca reconstruye los costos al abrir una obra.
 async function obtenerResultadoObra(idObra) {
     const id = idPositivo(idObra);
-    const r = await pool.query(`SELECT c.actualizado_en,
+    const resultadoConsulta = await pool.query(`SELECT c.actualizado_en,
         (SELECT json_build_object('id_documento',d.id_documento,'folio',d.folio,
             'venta_neta',d.venta_neta::text,'notas_credito_netas',d.notas_credito_netas::text,
             'costo_materiales_neto',d.costo_materiales_neto::text,'resultado_comercial_parcial',d.resultado_comercial_parcial::text,
             'total',d.total::text,'total_notas_credito',d.total_notas_credito::text,'pagado',d.pagado::text,'saldo',d.saldo::text)
         FROM mv_resumen_documentos d WHERE d.id_obra=$1 AND d.id_proveedor IS NULL AND d.tipo_documento='factura'
         ORDER BY d.id_documento LIMIT 1) AS factura
-        FROM mv_resumen_control c`,[id]).catch(errorVistas);
-    return r.rows[0];
+        FROM mv_resumen_control c`, [id]).catch (errorVistas);
+    return resultadoConsulta.rows[0];
 }
 
-function errorVistas(err) {
-    if (['42P01','55000','42703'].includes(err.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vista_resumen_nombre_obra.sql sin recrear las tablas.');
-    throw err;
+// Convierte errores de vistas ausentes o incompatibles en un mensaje de servicio no disponible.
+function errorVistas(error) {
+    if (['42P01', '55000', '42703'].includes(error.code)) throw new ErrorHttp(503, 'Las vistas del resumen faltan o necesitan actualizarse. Ejecuta db/actualizar_vista_resumen_nombre_obra.sql sin recrear las tablas.');
+    throw error;
 }
 
+// Refresca las vistas juntas, con exclusión de actualizaciones simultáneas y espera mínima de cinco minutos.
 async function actualizar() {
     const client = await pool.connect();
     let bloqueo = false, transaccion = false;
     try {
         // El bloqueo de sesion se toma antes de abrir la instantanea del refresco.
-        const r = await client.query('SELECT pg_try_advisory_lock(75273, 1) AS adquirido');
-        bloqueo = r.rows[0].adquirido;
+        const resultadoConsulta = await client.query('SELECT pg_try_advisory_lock(75273, 1) AS adquirido');
+        bloqueo = resultadoConsulta.rows[0].adquirido;
         if (!bloqueo) throw new ErrorHttp(409, 'El resumen ya se esta actualizando. Intenta consultarlo en unos momentos.');
         await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
         transaccion = true;
@@ -148,14 +154,18 @@ async function actualizar() {
         await client.query('COMMIT');
         transaccion = false;
         return { ...nuevo.rows[0], actualizado: true };
-    } catch (err) {
+    } catch (error) {
         if (transaccion) await client.query('ROLLBACK');
-        errorVistas(err);
+        errorVistas(error);
     } finally {
         let errorLiberacion;
         if (bloqueo) {
-            try { await client.query('SELECT pg_advisory_unlock(75273, 1)'); }
-            catch (err) { errorLiberacion = err; }
+            try {
+                await client.query('SELECT pg_advisory_unlock(75273, 1)');
+            }
+            catch (error) {
+                errorLiberacion = error;
+            }
         }
         // Si no se pudo desbloquear, pg descarta la conexion y su bloqueo de sesion.
         client.release(errorLiberacion);

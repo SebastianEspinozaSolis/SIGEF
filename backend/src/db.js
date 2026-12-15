@@ -3,7 +3,8 @@ const { Pool, types } = require('pg');
 // carga configuraciones del sistema
 const config = require('./config');
 
-// DATE representa un día del calendario, sin convertirlo a la zona horaria de Node.
+// 1082 es el identificador del tipo DATE en PostgreSQL.
+// Se conserva como texto para representar el día sin convertirlo a la zona horaria de Node.
 types.setTypeParser(1082, valor => valor);
 // Las horas sin zona recibidas por PostgreSQL se interpretan en Santiago.
 const pool = new Pool({ connectionString: config.databaseUrl, options: '-c timezone=America/Santiago' });

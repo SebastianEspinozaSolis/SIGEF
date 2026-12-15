@@ -19,12 +19,17 @@ export default function InventarioFisico() {
     const { datos, error, cargando, recargar } = useRegistro(`/api/inventario-fisico?${new URLSearchParams({ pagina, estado })}`);
 
     async function crear() {
-        setCreando(true); setErrorCrear('');
+        setCreando(true);
+        setErrorCrear('');
         try {
             const inventario = await api('/api/inventario-fisico', { method: 'POST' });
             navigate(`/inventario/conteos/${inventario.id_inventario}`);
-        } catch (err) { setErrorCrear(err.message); }
-        finally { setCreando(false); }
+        } catch (errorOperacion) {
+            setErrorCrear(errorOperacion.message);
+        }
+        finally {
+            setCreando(false);
+        }
     }
 
     return <section className="alpha">
@@ -34,7 +39,10 @@ export default function InventarioFisico() {
         <button disabled={creando} onClick={crear}>{creando ? 'Creando…' : 'Crear conteo'}</button>
         {errorCrear && <p role="alert">{errorCrear}</p>}
         <div className="alpha-filtros"><label>Estado
-            <select value={estado} onChange={(e) => { setEstado(e.target.value); setPagina(1); }}>
+            <select value={estado} onChange={(evento) => {
+                setEstado(evento.target.value);
+                setPagina(1);
+            }}>
                 <option value="">Todos</option><option>En proceso</option><option>Finalizado</option>
             </select>
         </label></div>
@@ -42,16 +50,20 @@ export default function InventarioFisico() {
         {cargando ? <p role="status">Cargando conteos…</p> : !error && <>
             <div className="alpha-tabla"><table>
                 <thead><tr><th>Conteo</th><th>Fecha</th><th>Estado</th><th>Artículos contados</th><th>Con diferencia</th><th>Acciones</th></tr></thead>
-                <tbody>{datos.registros.map((i) => <tr key={i.id_inventario}>
-                    <td>#{i.id_inventario}</td><td>{new Date(i.fecha_conteo).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</td><td>{i.estado}</td>
-                    <td>{i.total_contados ?? 0}</td><td>{i.total_con_diferencia ?? 0}</td>
-                    <td><Link className="boton" to={`/inventario/conteos/${i.id_inventario}`}>{i.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
+                <tbody>{datos.registros.map((indice) => <tr key={indice.id_inventario}>
+                    <td>#{indice.id_inventario}</td><td>{new Date(indice.fecha_conteo).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</td><td>{indice.estado}</td>
+                    <td>{indice.total_contados ?? 0}</td><td>{indice.total_con_diferencia ?? 0}</td>
+                    <td><Link className="boton" to={`/inventario/conteos/${indice.id_inventario}`}>{indice.estado === 'En proceso' ? 'Continuar conteo' : 'Ver detalle'}</Link></td>
                 </tr>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>No hay conteos para este filtro.</p>}
             <nav aria-label="Paginación de inventarios">
-                <button disabled={pagina <= 1} onClick={() => { setPagina((p) => p - 1); }}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setPagina((p) => p + 1); }}>Siguiente</button>
+                <button disabled={pagina <= 1} onClick={() => {
+                    setPagina((paginaActual) => paginaActual - 1);
+                }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => {
+                    setPagina((paginaActual) => paginaActual + 1);
+                }}>Siguiente</button>
             </nav>
         </>}
     </section>;

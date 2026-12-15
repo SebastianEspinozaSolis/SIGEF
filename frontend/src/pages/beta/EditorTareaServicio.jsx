@@ -22,30 +22,36 @@ function Formulario({ registro, categoriaInicial, regreso }) {
     const [error, setError] = useState(null);
     const [guardando, setGuardando] = useState(false);
     const cambiar = (campo, valor) => setFicha(actual => ({ ...actual, [campo]: valor }));
-    async function guardar(e) {
-        e.preventDefault(); setGuardando(true); setError(null);
+    async function guardar(evento) {
+        evento.preventDefault();
+        setGuardando(true);
+        setError(null);
         try {
             const { id_categoria_servicio, nombre_tarea, precio_neto, activo } = ficha;
             await api(`/api/tareas-servicio${registro ? `/${registro.id_tarea}${soloChecklist ? '/checklist' : ''}` : ''}`, { method: registro ? 'PUT' : 'POST', body: soloChecklist ? { items: ficha.items || [] } : { id_categoria_servicio, nombre_tarea, precio_neto, activo, ...(gestionaChecklist ? { items: ficha.items || [] } : {}) } });
             navigate(regreso);
-        } catch (err) { setError(err); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setError(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
     return <form onSubmit={guardar}><fieldset className="alpha-tarea-formulario" disabled={guardando}>
         <fieldset className="alpha-campos"><legend>{soloChecklist ? 'Tarea de servicio' : 'Datos de la tarea'}</legend>
         {!soloChecklist && <>
-        <label className="alpha-ejecutivos">Nombre de la tarea * <input required maxLength={150} value={ficha.nombre_tarea} onChange={e => cambiar('nombre_tarea', e.target.value)} /></label>
-        <label>Precio neto sugerido (CLP) * <input required type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={ficha.precio_neto} onChange={e => cambiar('precio_neto', e.target.value)} /></label>
-        <label>Estado <select value={String(ficha.activo)} onChange={e => cambiar('activo', e.target.value === 'true')}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+        <label className="alpha-ejecutivos">Nombre de la tarea * <input required maxLength={150} value={ficha.nombre_tarea} onChange={evento => cambiar('nombre_tarea', evento.target.value)} /></label>
+        <label>Precio neto sugerido (CLP) * <input required type="number" min="0" max="99999999999999" step="1" inputMode="numeric" onWheel={evitarCambioConRueda} value={ficha.precio_neto} onChange={evento => cambiar('precio_neto', evento.target.value)} /></label>
+        <label>Estado <select value={String(ficha.activo)} onChange={evento => cambiar('activo', evento.target.value === 'true')}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
         </>}
         {soloChecklist && <p className="alpha-ejecutivos"><strong>{ficha.nombre_tarea}</strong><br />Solo se modifican sus comprobaciones técnicas.</p>}
         </fieldset>
         {gestionaChecklist && <fieldset className="alpha-ejecutivos alpha-tarea-checklist"><legend>Comprobaciones de la tarea</legend>
             <p className="alpha-tarea-ayuda">Puntos que el técnico revisará en la hoja de servicio.</p>
             {!(ficha.items || []).length && <p>Aún no hay comprobaciones. Puedes añadirlas con el botón de abajo.</p>}
-            {(ficha.items || []).map((item,i)=><div className="alpha-tarea-item" key={item.id_item || `nuevo-${i}`}>
-                <label>Comprobación {i+1}<input required maxLength={255} value={item.pregunta} onChange={e=>cambiar('items',ficha.items.map((it,j)=>i===j?{...it,pregunta:e.target.value}:it))} /></label>
-                <button type="button" aria-label={`Quitar comprobación ${i+1}`} onClick={()=>cambiar('items',ficha.items.filter((_,j)=>i!==j))}><i className="bi bi-trash" aria-hidden="true" /> Quitar</button>
+            {(ficha.items || []).map((item,itemChecklist)=><div className="alpha-tarea-item" key={item.id_item || `nuevo-${itemChecklist}`}>
+                <label>Comprobación {itemChecklist+1}<input required maxLength={255} value={item.pregunta} onChange={evento=>cambiar('items',ficha.items.map((it,j)=>itemChecklist===j?{...it,pregunta:evento.target.value}:it))} /></label>
+                <button type="button" aria-label={`Quitar comprobación ${itemChecklist+1}`} onClick={()=>cambiar('items',ficha.items.filter((_,j)=>itemChecklist!==j))}><i className="bi bi-trash" aria-hidden="true" /> Quitar</button>
             </div>)}
             <button type="button" disabled={(ficha.items || []).length>=100} onClick={()=>cambiar('items',[...(ficha.items || []),{pregunta:''}])}><i className="bi bi-plus-lg" aria-hidden="true" /> Agregar comprobación</button>
         </fieldset>}

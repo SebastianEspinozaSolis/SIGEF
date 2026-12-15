@@ -10,21 +10,34 @@ export default function ContinuidadGamma({ limite, mostrarEspacio }) {
     const [ocupado, setOcupado] = useState(false);
     useEffect(() => {
         let activo = true;
-        const actualizar = () => { consultarEspacio().then(valor => { if (activo) setEspacio(valor); }); };
+        const actualizar = () => {
+            consultarEspacio().then(valor => {
+            if (activo) setEspacio(valor);
+        });
+        };
         actualizar();
         window.addEventListener('focus', actualizar);
         window.addEventListener('gamma-datos-locales', actualizar);
-        return () => { activo = false; window.removeEventListener('focus', actualizar); window.removeEventListener('gamma-datos-locales', actualizar); };
+        return () => {
+            activo = false;
+            window.removeEventListener('focus', actualizar);
+            window.removeEventListener('gamma-datos-locales', actualizar);
+        };
     }, []);
     async function proteger() {
-        setOcupado(true); setMensaje('');
+        setOcupado(true);
+        setMensaje('');
         try {
             const concedido = await solicitarPersistencia();
             setMensaje(concedido ? 'Almacenamiento protegido por el navegador. Conserva tus datos hasta sincronizarlos.'
                 : 'El navegador no concedió la protección. Puedes seguir trabajando; sincroniza con frecuencia y evita borrar los datos del sitio.');
             setEspacio(await consultarEspacio());
-        } catch { setMensaje('No se pudo solicitar la protección. Tus registros guardados se conservan; vuelve a intentarlo.'); }
-        finally { setOcupado(false); }
+        } catch {
+            setMensaje('No se pudo solicitar la protección. Tus registros guardados se conservan; vuelve a intentarlo.');
+        }
+        finally {
+            setOcupado(false);
+        }
     }
     return <>
         {limite.aviso && <section className={`gamma-panel gamma-continuidad ${limite.bloqueado ? 'gamma-continuidad-limite' : ''}`} role="status" aria-atomic="true">
@@ -37,7 +50,8 @@ export default function ContinuidadGamma({ limite, mostrarEspacio }) {
         </section>}
         {mostrarEspacio && <section className="gamma-panel gamma-almacenamiento" aria-label="Almacenamiento del dispositivo">
             <h2>Datos guardados en este dispositivo</h2>
-            <p>{espacio?.disponible ? `${espacioVisible(espacio.usado)} usados de ${espacioVisible(espacio.capacidad)} estimados para este sitio.` : 'El navegador no informa cuánto espacio tiene disponible este sitio.'}</p>
+            <p>{espacio?.disponible ? `Este sitio utiliza ${espacioVisible(espacio.usado)}. Cuota estimada del navegador: ${espacioVisible(espacio.capacidad)}.` : 'El navegador no informa el uso y la cuota de almacenamiento de este sitio.'}</p>
+            <p className="gamma-ayuda">Esta cuota no representa el espacio libre total del dispositivo.</p>
             <p className="gamma-ayuda">{espacio?.persistente === true ? 'Protección del almacenamiento activada. Esto no reemplaza la sincronización.'
                 : 'Evita borrar los datos del navegador mientras tengas trabajo sin enviar.'}</p>
             {espacio?.puedeSolicitar && espacio.persistente !== true && <button type="button" disabled={ocupado} onClick={proteger}>{ocupado ? 'Solicitando…' : 'Proteger datos sin conexión'}</button>}

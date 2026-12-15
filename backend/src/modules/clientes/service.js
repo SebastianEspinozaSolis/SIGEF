@@ -1,3 +1,6 @@
+// Fichas de clientes y contactos de proyectos y finanzas.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 ﻿const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
@@ -44,8 +47,12 @@ function validarContactos(datos, lista, errores) {
         // Un contacto existente lleva ID; uno nuevo no. Aquí se valida y evita repetirlo.
         // La pertenencia de ese ID al cliente se comprueba después, en guardar().
         if (entrada.id_contacto !== undefined) {
-            try { contacto.id_contacto = idPositivo(entrada.id_contacto); }
-            catch { errores[`${prefijo}.nombre`] = 'Identificador de contacto inválido'; }
+            try {
+                contacto.id_contacto = idPositivo(entrada.id_contacto);
+            }
+            catch {
+                errores[`${prefijo}.nombre`] = 'Identificador de contacto inválido';
+            }
             if (ids.has(contacto.id_contacto)) errores[`${prefijo}.nombre`] = 'Contacto repetido';
             ids.add(contacto.id_contacto);
         }
@@ -53,6 +60,7 @@ function validarContactos(datos, lista, errores) {
     });
 }
 
+// Normaliza la ficha y valida los contactos de ambas áreas antes de abrir la transacción.
 function validar(datos) {
     const errores = {};
     // Igual que usuarios: quita puntos y espacios antes de validar el RUT.
@@ -64,8 +72,12 @@ function validar(datos) {
         id_comuna: null,
         ciudad: texto(datos.ciudad, 'ciudad', 100, errores),
     };
-    try { ficha.id_comuna = idPositivo(datos.id_comuna); }
-    catch { errores.id_comuna = 'Selecciona una comuna del listado'; }
+    try {
+        ficha.id_comuna = idPositivo(datos.id_comuna);
+    }
+    catch {
+        errores.id_comuna = 'Selecciona una comuna del listado';
+    }
     const mensajeRut = errorRut(ficha.rut_cliente);
     if (mensajeRut) errores.rut_cliente = mensajeRut;
     const contactos = Object.fromEntries(areas.map(({ lista }) => [lista, validarContactos(datos[lista], lista, errores)]));
@@ -75,13 +87,14 @@ function validar(datos) {
 
 async function listar(filtros) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
-    const where = 'c.rut_cliente ILIKE $1 OR c.razon_social ILIKE $1';
-    const total = await pool.query(`SELECT COUNT(*) AS total FROM cliente c WHERE ${where}`, [patron]);
-    const r = await pool.query(`${consultaFicha} WHERE ${where} ORDER BY c.razon_social, c.id_cliente LIMIT $2 OFFSET $3`, [patron, limite, offset]);
-    return { registros: r.rows,
+    const filtroSql = 'c.rut_cliente ILIKE $1 OR c.razon_social ILIKE $1';
+    const total = await pool.query(`SELECT COUNT(*) AS total FROM cliente c WHERE ${filtroSql}`, [patron]);
+    const resultadoConsulta = await pool.query(`${consultaFicha} WHERE ${filtroSql} ORDER BY c.razon_social, c.id_cliente LIMIT $2 OFFSET $3`, [patron, limite, offset]);
+    return { registros: resultadoConsulta.rows,
         total: Number(total.rows[0].total), pagina, limite };
 }
 
+// Guarda la ficha y las listas de contactos; los contactos retirados quedan reflejados en auditoría.
 async function guardar(datos, idResponsable, idFicha) {
     const id = idFicha === undefined ? null : idPositivo(idFicha);
     const { ficha, contactos } = validar(datos);
@@ -93,27 +106,27 @@ async function guardar(datos, idResponsable, idFicha) {
             const consulta = await client.query(`SELECT id_cliente, ${campos.join(', ')} FROM cliente WHERE id_cliente=$1 FOR UPDATE`, [id]);
             anterior = consulta.rows[0];
             if (!anterior) throw new ErrorHttp(404, 'Registro no encontrado');
-            if(anterior.rut_cliente!==ficha.rut_cliente || anterior.razon_social!==ficha.razon_social) {
-                const facturado=await client.query("SELECT d.id_documento FROM documento_tributario d JOIN obra o USING(id_obra) JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto WHERE p.id_cliente=$1 AND d.id_proveedor IS NULL AND d.tipo_documento='factura' LIMIT 1",[id]);
-                if(facturado.rows.length)throw new ErrorHttp(409,'El RUT y la razón social respaldan facturas confirmadas y no pueden cambiarse');
+            if (anterior.rut_cliente !== ficha.rut_cliente || anterior.razon_social !== ficha.razon_social) {
+                const facturado = await client.query("SELECT d.id_documento FROM documento_tributario d JOIN obra o USING(id_obra) JOIN presupuesto p ON p.id_presupuesto=o.id_presupuesto WHERE p.id_cliente=$1 AND d.id_proveedor IS NULL AND d.tipo_documento='factura' LIMIT 1", [id]);
+                if (facturado.rows.length)throw new ErrorHttp(409, 'El RUT y la razón social respaldan facturas confirmadas y no pueden cambiarse');
             }
         }
         // Primero comprueba todas las referencias para no modificar contactos de otra empresa o área.
         for (const { lista, area } of areas) {
             const anteriores = id === null ? [] : (await client.query('SELECT * FROM contacto_cliente WHERE id_cliente=$1 AND area=$2 ORDER BY id_contacto', [id, area])).rows;
             if (anterior) anterior[lista] = anteriores;
-            const propios = new Set(anteriores.map((c) => c.id_contacto));
-            if (contactos[lista].some((c) => c.id_contacto !== undefined && !propios.has(c.id_contacto))) {
+            const propios = new Set(anteriores.map((campo) => campo.id_contacto));
+            if (contactos[lista].some((campo) => campo.id_contacto !== undefined && !propios.has(campo.id_contacto))) {
                 throw new ErrorHttp(400, 'Un contacto no pertenece a este cliente o área');
             }
         }
         const valores = campos.map((campo) => ficha[campo]);
-        const r = id === null
-            ? await client.query(`INSERT INTO cliente (${campos.join(', ')}) VALUES (${campos.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id_cliente, ${campos.join(', ')}`, valores)
-            : await client.query(`UPDATE cliente SET ${campos.map((campo, i) => `${campo}=$${i + 1}`).join(', ')} WHERE id_cliente=$7 RETURNING id_cliente, ${campos.join(', ')}`, [...valores, id]);
-        const registro = r.rows[0];
+        const resultadoConsulta = id === null
+            ? await client.query(`INSERT INTO cliente (${campos.join(', ')}) VALUES (${campos.map((_, indice) => `$${indice + 1}`).join(', ')}) RETURNING id_cliente, ${campos.join(', ')}`, valores)
+            : await client.query(`UPDATE cliente SET ${campos.map((campo, indice) => `${campo}=$${indice + 1}`).join(', ')} WHERE id_cliente=$7 RETURNING id_cliente, ${campos.join(', ')}`, [...valores, id]);
+        const registro = resultadoConsulta.rows[0];
         for (const { lista, area } of areas) {
-            const conservados = contactos[lista].filter((c) => c.id_contacto !== undefined).map((c) => c.id_contacto);
+            const conservados = contactos[lista].filter((campo) => campo.id_contacto !== undefined).map((campo) => campo.id_contacto);
             if (id !== null) await client.query('DELETE FROM contacto_cliente WHERE id_cliente=$1 AND NOT (id_contacto = ANY($2::int[])) AND area=$3', [id, conservados, area]);
             for (const contacto of contactos[lista]) {
                 const valoresContacto = [contacto.nombre, contacto.rut, contacto.cargo, contacto.email, contacto.telefono, registro.id_cliente];
@@ -126,19 +139,25 @@ async function guardar(datos, idResponsable, idFicha) {
             registro[lista] = (await client.query('SELECT * FROM contacto_cliente WHERE id_cliente=$1 AND area=$2 ORDER BY id_contacto', [registro.id_cliente, area])).rows;
         }
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'cliente', id_registro_afectado: registro.id_cliente,
-            accion: id === null ? 'CREAR_FICHA' : 'EDITAR_FICHA', valores_anteriores: anterior, valores_nuevos: registro,
+            id_usuario: idResponsable,
+            tabla_afectada: 'cliente',
+            id_registro_afectado: registro.id_cliente,
+            accion: id === null ? 'CREAR_FICHA' : 'EDITAR_FICHA',
+            valores_anteriores: anterior,
+            valores_nuevos: registro,
         });
         await client.query('COMMIT');
         return registro;
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        if (err.code === '23503' && err.constraint === 'cliente_id_comuna_fkey') {
+        if (error.code === '23503' && error.constraint === 'cliente_id_comuna_fkey') {
             throw new ErrorHttp(400, 'Hay datos inválidos', { id_comuna: 'Selecciona una comuna existente' });
         }
-        if (err.code === '23505') throw new ErrorHttp(409, 'El RUT del cliente o de un contacto ya está registrado en esta área');
-        throw err;
-    } finally { client.release(); }
+        if (error.code === '23505') throw new ErrorHttp(409, 'El RUT del cliente o de un contacto ya está registrado en esta área');
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 async function obtener(id) {

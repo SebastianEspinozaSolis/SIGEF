@@ -1,3 +1,6 @@
+// Gestión de cuentas, estados y anonimización con trazabilidad.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
@@ -28,7 +31,7 @@ router.patch('/:id/estado', async (req, res) => {
 
 // La confirmacion se exige aparte del cambio reversible Activo/Inactivo.
 router.post('/:id/anonimizar', async (req, res) => {
-    res.json(await servicio.anonimizarUsuario(req.params.id,req.body?.confirmacion,req.user.id_usuario));
+    res.json(await servicio.anonimizarUsuario(req.params.id, req.body?.confirmacion, req.user.id_usuario));
 });
 
 module.exports = router;

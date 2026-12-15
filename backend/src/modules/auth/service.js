@@ -1,3 +1,6 @@
+// Autenticación, consulta de la sesión y cambio de contraseña personal.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 // Logica de autenticacion. Recibe datos y devuelve resultados, sin req ni res
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -17,14 +20,14 @@ async function login(datos) {
     }
 
     // Busca usuario por email y trae su rol
-    const r = await pool.query(
+    const resultadoConsulta = await pool.query(
         `SELECT u.id_usuario, u.nombres, u.apellidos, u.password_hash, u.estado, r.nombre_rol
         FROM usuario u
         JOIN rol r ON r.id_rol = u.id_rol
         WHERE u.email = $1`,
         [String(email).trim().toLowerCase()]
     );
-    const usuario = r.rows[0];
+    const usuario = resultadoConsulta.rows[0];
 
     // Valida que exista, este activo o clave correcta
     const valido =
@@ -48,24 +51,24 @@ async function login(datos) {
     return {
         token,
         usuario: {
-            id_usuario: usuario.id_usuario,
-            nombres: usuario.nombres,
-            apellidos: usuario.apellidos,
-            rol: usuario.nombre_rol,
-        },
+        id_usuario: usuario.id_usuario,
+        nombres: usuario.nombres,
+        apellidos: usuario.apellidos,
+        rol: usuario.nombre_rol,
+    },
     };
 }
 
 // Obtiene los datos del usuario identificado por el token
 async function obtenerUsuario(idUsuario) {
-    const r = await pool.query(
+    const resultadoConsulta = await pool.query(
         `SELECT u.id_usuario, u.nombres, u.apellidos, u.email, r.nombre_rol AS rol
         FROM usuario u
         JOIN rol r ON r.id_rol = u.id_rol
         WHERE u.id_usuario = $1`,
         [idUsuario]
     );
-    return r.rows[0];
+    return resultadoConsulta.rows[0];
 }
 
 // Cambia solamente la contraseña del usuario autenticado
@@ -89,9 +92,9 @@ async function cambiarPassword(idUsuario, datos) {
     // Busca el hash del usuario identificado por el token, no por un id del formulario
     // Asi cada usuario solo puede cambiar su propia contraseña
     // $1 recibe el id como parametro separado del SQL
-    const r = await pool.query('SELECT password_hash FROM usuario WHERE id_usuario = $1', [idUsuario]);
+    const resultadoConsulta = await pool.query('SELECT password_hash FROM usuario WHERE id_usuario = $1', [idUsuario]);
     // rows[0] es el usuario encontrado. ?. devuelve undefined si no existe
-    const anterior = r.rows[0]?.password_hash;
+    const anterior = resultadoConsulta.rows[0]?.password_hash;
 
     // Compara la contraseña actual con el hash guardado, sin descifrarlo
     // Si no hay hash o la contraseña no coincide, detiene el cambio
@@ -130,9 +133,9 @@ async function cambiarPassword(idUsuario, datos) {
         await client.query('COMMIT');
         // Confirma el cambio sin devolver contraseñas ni hashes al frontend
         return { mensaje: 'Contraseña actualizada' };
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        throw err;
+        throw error;
     } finally {
         client.release();
     }

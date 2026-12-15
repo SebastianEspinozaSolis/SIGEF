@@ -29,6 +29,7 @@ export default function Layout() {
         setMenuAbierto(false);
     }
 
+    // Prepara las credenciales de Gamma antes de seguir el enlace al portal de terreno.
     function abrirTerreno(evento) {
         try {
             if (prepararSesionTerreno(usuario)) return;
@@ -52,9 +53,9 @@ export default function Layout() {
                     {secciones.map((seccion) => (
                         <div key={seccion.titulo} className="erp-nav-grupo">
                             <p className="erp-nav-titulo">{seccion.titulo}</p>
-                            {seccion.opciones.map((o) => (
-                                <NavLink key={o.to} to={o.to} className="erp-nav-enlace" onClick={o.terreno ? abrirTerreno : undefined}>
-                                    <i className={`bi ${o.icono}`} aria-hidden="true" /> {o.titulo}
+                            {seccion.opciones.map((opcion) => (
+                                <NavLink key={opcion.to} to={opcion.to} className="erp-nav-enlace" onClick={opcion.terreno ? abrirTerreno : undefined}>
+                                    <i className={`bi ${opcion.icono}`} aria-hidden="true" /> {opcion.titulo}
                                 </NavLink>
                             ))}
                         </div>

@@ -13,25 +13,27 @@ export default function Firma({ value = '', onChange, onEstadoChange, label = 'F
     const callbacks = useRef({ onChange, onEstadoChange, disabled });
     const [estado, setEstado] = useState({ procesando: false, error: '' });
     const id = useId();
-    useEffect(() => { callbacks.current = { onChange, onEstadoChange, disabled }; }, [onChange, onEstadoChange, disabled]);
+    useEffect(() => {
+        callbacks.current = { onChange, onEstadoChange, disabled };
+    }, [onChange, onEstadoChange, disabled]);
 
     useEffect(() => {
         const elemento = canvas.current;
-        const pad = new SignaturePad(elemento, { penColor: '#172b42', minWidth: 0.5, maxWidth: 2.5 });
-        const c = { pad, ancho: 600, alto: 200, version: 0, ultimo: '', anterior: '', restaurando: false };
-        control.current = c;
-        c.avisar = (procesando, error = '') => {
+        const capturadorFirma = new SignaturePad(elemento, { penColor: '#172b42', minWidth: 0.5, maxWidth: 2.5 });
+        const controlFirma = { pad: capturadorFirma, ancho: 600, alto: 200, version: 0, ultimo: '', anterior: '', restaurando: false };
+        control.current = controlFirma;
+        controlFirma.avisar = (procesando, error = '') => {
             const nuevo = { procesando, error };
             setEstado(nuevo);
             callbacks.current.onEstadoChange?.(nuevo);
         };
         // La imagen anterior solo se dibuja si no fue limpiada o reemplazada mientras cargaba.
-        c.pintarAnterior = texto => new Promise((resolve, reject) => {
-            const version = c.version;
+        controlFirma.pintarAnterior = texto => new Promise((resolve, reject) => {
+            const version = controlFirma.version;
             const imagen = new Image();
             imagen.onload = () => {
-                if (control.current === c && c.version === version && c.anterior === texto) {
-                    elemento.getContext('2d').drawImage(imagen,0,0,c.ancho,c.alto);
+                if (control.current === controlFirma && controlFirma.version === version && controlFirma.anterior === texto) {
+                    elemento.getContext('2d').drawImage(imagen,0,0,controlFirma.ancho,controlFirma.alto);
                 }
                 resolve();
             };
@@ -39,90 +41,104 @@ export default function Firma({ value = '', onChange, onEstadoChange, label = 'F
             imagen.src = texto;
         });
         const redimensionar = () => {
-            const rect = elemento.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const trazos = pad.toData();
-            const sx = rect.width / c.ancho, sy = rect.height / c.alto;
+            const dimensionesLienzo = elemento.getBoundingClientRect();
+            if (!dimensionesLienzo.width || !dimensionesLienzo.height) return;
+            const trazos = capturadorFirma.toData();
+            const escalaHorizontal = dimensionesLienzo.width / controlFirma.ancho, escalaVertical = dimensionesLienzo.height / controlFirma.alto;
             const ratio = Math.max(window.devicePixelRatio || 1, 1);
-            elemento.width = Math.round(rect.width * ratio);
-            elemento.height = Math.round(rect.height * ratio);
+            elemento.width = Math.round(dimensionesLienzo.width * ratio);
+            elemento.height = Math.round(dimensionesLienzo.height * ratio);
             elemento.getContext('2d').scale(ratio,ratio);
-            c.ancho = rect.width; c.alto = rect.height;
-            pad.clear();
-            if (c.anterior) {
-                const version = c.version;
-                c.pintarAnterior(c.anterior).catch(() => { if (control.current === c && version === c.version) c.avisar(false,'No se pudo recuperar la firma anterior.'); });
+            controlFirma.ancho = dimensionesLienzo.width;
+            controlFirma.alto = dimensionesLienzo.height;
+            capturadorFirma.clear();
+            if (controlFirma.anterior) {
+                const version = controlFirma.version;
+                controlFirma.pintarAnterior(controlFirma.anterior).catch(() => {
+                    if (control.current === controlFirma && version === controlFirma.version) controlFirma.avisar(false,'No se pudo recuperar la firma anterior.');
+                });
             }
-            else if (trazos.length) pad.fromData(trazos.map(t => ({ ...t, points: t.points.map(p => ({ ...p, x: p.x * sx, y: p.y * sy })) })));
+            else if (trazos.length) capturadorFirma.fromData(trazos.map(trazo => ({ ...trazo, points: trazo.points.map(punto => ({ ...punto, x: punto.x * escalaHorizontal, y: punto.y * escalaVertical })) })));
         };
         redimensionar();
-        const comenzar = () => { c.version++; c.avisar(true); };
-        const terminar = async () => {
-            const version = ++c.version;
-            try {
-                const texto = await codificarFirma(structuredClone(pad.toData()),c.ancho,c.alto);
-                if (control.current !== c || version !== c.version) return;
-                c.ultimo = texto;
-                callbacks.current.onChange(texto);
-                c.avisar(false);
-            } catch (error) { if (control.current === c && version === c.version) c.avisar(false,error.message); }
+        const comenzar = () => {
+            controlFirma.version++;
+            controlFirma.avisar(true);
         };
-        pad.addEventListener('beginStroke',comenzar);
-        pad.addEventListener('endStroke',terminar);
+        const terminar = async () => {
+            const version = ++controlFirma.version;
+            try {
+                const texto = await codificarFirma(structuredClone(capturadorFirma.toData()),controlFirma.ancho,controlFirma.alto);
+                if (control.current !== controlFirma || version !== controlFirma.version) return;
+                controlFirma.ultimo = texto;
+                callbacks.current.onChange(texto);
+                controlFirma.avisar(false);
+            } catch (errorOperacion) {
+                if (control.current === controlFirma && version === controlFirma.version) controlFirma.avisar(false,errorOperacion.message);
+            }
+        };
+        capturadorFirma.addEventListener('beginStroke',comenzar);
+        capturadorFirma.addEventListener('endStroke',terminar);
         const observador = new ResizeObserver(redimensionar);
         observador.observe(elemento);
         return () => {
             control.current = null;
-            c.version++;
+            controlFirma.version++;
             observador.disconnect();
-            pad.off();
-            pad.removeEventListener('beginStroke',comenzar);
-            pad.removeEventListener('endStroke',terminar);
+            capturadorFirma.off();
+            capturadorFirma.removeEventListener('beginStroke',comenzar);
+            capturadorFirma.removeEventListener('endStroke',terminar);
         };
     }, []);
 
     useEffect(() => {
-        const c = control.current;
-        if (value === c.ultimo) return;
-        const version = ++c.version;
-        c.restaurando = true;
-        c.pad.off();
-        c.pad.clear();
-        c.anterior = '';
-        c.avisar(true);
+        const controlFirma = control.current;
+        if (value === controlFirma.ultimo) return;
+        const version = ++controlFirma.version;
+        controlFirma.restaurando = true;
+        controlFirma.pad.off();
+        controlFirma.pad.clear();
+        controlFirma.anterior = '';
+        controlFirma.avisar(true);
         const restaurar = async () => {
             if (value.startsWith('data:image/png;base64,')) {
-                c.anterior = value;
-                await c.pintarAnterior(value);
+                controlFirma.anterior = value;
+                await controlFirma.pintarAnterior(value);
             } else if (value) {
                 const datos = await decodificarFirma(value);
-                if (control.current !== c || version !== c.version) return;
-                c.pad.fromData(datos.trazos.map(t => ({ ...t, points: t.points.map(p => ({ ...p, x: p.x * c.ancho / datos.ancho, y: p.y * c.alto / datos.alto })) })));
+                if (control.current !== controlFirma || version !== controlFirma.version) return;
+                controlFirma.pad.fromData(datos.trazos.map(trazo => ({ ...trazo, points: trazo.points.map(punto => ({ ...punto, x: punto.x * controlFirma.ancho / datos.ancho, y: punto.y * controlFirma.alto / datos.alto })) })));
             }
-            if (control.current !== c || version !== c.version) return;
-            c.ultimo = value;
-            c.restaurando = false;
-            if (!callbacks.current.disabled && !c.anterior) c.pad.on();
-            c.avisar(false);
+            if (control.current !== controlFirma || version !== controlFirma.version) return;
+            controlFirma.ultimo = value;
+            controlFirma.restaurando = false;
+            if (!callbacks.current.disabled && !controlFirma.anterior) controlFirma.pad.on();
+            controlFirma.avisar(false);
         };
         restaurar().catch(error => {
-            if (control.current === c && version === c.version) { c.restaurando = false; c.avisar(false,error.message); }
+            if (control.current === controlFirma && version === controlFirma.version) {
+                controlFirma.restaurando = false;
+                controlFirma.avisar(false,error.message);
+            }
         });
     }, [value]);
 
     useEffect(() => {
-        const c = control.current;
-        if (disabled || c.restaurando || c.anterior) c.pad.off();
-        else c.pad.on();
+        const controlFirma = control.current;
+        if (disabled || controlFirma.restaurando || controlFirma.anterior) controlFirma.pad.off();
+        else controlFirma.pad.on();
     }, [disabled]);
 
     function limpiar() {
-        const c = control.current;
-        c.version++; c.anterior = ''; c.ultimo = ''; c.restaurando = false;
-        c.pad.clear();
-        if (!disabled) c.pad.on();
+        const controlFirma = control.current;
+        controlFirma.version++;
+        controlFirma.anterior = '';
+        controlFirma.ultimo = '';
+        controlFirma.restaurando = false;
+        controlFirma.pad.clear();
+        if (!disabled) controlFirma.pad.on();
         callbacks.current.onChange('');
-        c.avisar(false);
+        controlFirma.avisar(false);
     }
     return <div className="gamma-firma">
         <span id={id}>{label}</span>

@@ -38,7 +38,7 @@ function campoTecnico(campo) {
 }
 function legible(texto='') {
     if(etiquetas[texto])return etiquetas[texto];
-    const frase=String(texto).split('_').map(p=>etiquetas[p.toLowerCase()] || p.toLowerCase()).join(' ');
+    const frase=String(texto).split('_').map(palabra=>etiquetas[palabra.toLowerCase()] || palabra.toLowerCase()).join(' ');
     return frase.charAt(0).toUpperCase()+frase.slice(1);
 }
 // Recorre los campos anidados para comparar valores, sin depender del orden de las claves.
@@ -57,32 +57,32 @@ function valorLegible(campo) {
     if(campo.ruta?.at(-1)==='tipo') return ({HOJA:'Hoja de servicio',CIERRE:'Entrega del trabajo',FIRMA_RECEPCION:'Confirmación de recepción',PRESUPUESTO:'Presupuesto'})[valor] || String(valor);
     return String(valor);
 }
-function Cambios({registro:r}) {
-    const antes=campos(r.valores_anteriores),despues=campos(r.valores_nuevos);
-    const diferencias=[...new Set([...antes.keys(),...despues.keys()])].filter(k=>JSON.stringify(antes.get(k)?.valor)!==JSON.stringify(despues.get(k)?.valor));
-    const cambios=diferencias.filter(k=>!campoTecnico(despues.get(k)||antes.get(k)));
-    return <div className="auditoria-cambios" id={`cambios-auditoria-${r.id_auditoria}`}>
-        <h3>Cambios del registro #{r.id_registro_afectado}</h3>
+function Cambios({registro}) {
+    const antes=campos(registro.valores_anteriores),despues=campos(registro.valores_nuevos);
+    const diferencias=[...new Set([...antes.keys(),...despues.keys()])].filter(claveCampo=>JSON.stringify(antes.get(claveCampo)?.valor)!==JSON.stringify(despues.get(claveCampo)?.valor));
+    const cambios=diferencias.filter(claveCampo=>!campoTecnico(despues.get(claveCampo)||antes.get(claveCampo)));
+    return <div className="auditoria-cambios" id={`cambios-auditoria-${registro.id_auditoria}`}>
+        <h3>Cambios del registro #{registro.id_registro_afectado}</h3>
         {cambios.length ? <>
-            <p>{r.valores_anteriores==null?'Datos registrados en esta acción.':`${cambios.length} ${cambios.length===1?'campo modificado':'campos modificados'}. Los campos sin cambios se omiten.`}</p>
-            <div className="auditoria-campos">{cambios.map(k=><section className="auditoria-campo" key={k}>
-                <h4 title={(despues.get(k)||antes.get(k)).ruta.join('.')}>{(despues.get(k)||antes.get(k)).ruta.map(legible).join(' · ')}</h4>
+            <p>{registro.valores_anteriores==null?'Datos registrados en esta acción.':`${cambios.length} ${cambios.length===1?'campo modificado':'campos modificados'}. Los campos sin cambios se omiten.`}</p>
+            <div className="auditoria-campos">{cambios.map(claveCampo=><section className="auditoria-campo" key={claveCampo}>
+                <h4 title={(despues.get(claveCampo)||antes.get(claveCampo)).ruta.join('.')}>{(despues.get(claveCampo)||antes.get(claveCampo)).ruta.map(legible).join(' · ')}</h4>
                 <dl className="auditoria-comparacion">
-                    <div><dt>Antes</dt><dd>{valorLegible(antes.get(k))}</dd></div>
-                    <div><dt>Después</dt><dd>{valorLegible(despues.get(k))}</dd></div>
+                    <div><dt>Antes</dt><dd>{valorLegible(antes.get(claveCampo))}</dd></div>
+                    <div><dt>Después</dt><dd>{valorLegible(despues.get(claveCampo))}</dd></div>
                 </dl>
             </section>)}</div>
         </> : <p>{!antes.size && !despues.size?'No se registraron valores para esta acción; se conserva su responsable y fecha.':diferencias.length?'Solo se registraron cambios técnicos. Puedes consultarlos en el detalle inferior.':'No hay diferencias entre los valores guardados.'}</p>}
         <details className="auditoria-tecnico"><summary>Información técnica y datos originales</summary>
-            <p>Auditoría #{r.id_auditoria} · Usuario #{r.id_usuario} · <code>{r.accion}</code> · <code>{r.tabla_afectada}</code> #{r.id_registro_afectado}</p>
-            <h4>Antes, datos originales</h4><pre>{JSON.stringify(r.valores_anteriores??null,null,2)}</pre>
-            <h4>Después, datos originales</h4><pre>{JSON.stringify(r.valores_nuevos??null,null,2)}</pre>
+            <p>Auditoría #{registro.id_auditoria} · Usuario #{registro.id_usuario} · <code>{registro.accion}</code> · <code>{registro.tabla_afectada}</code> #{registro.id_registro_afectado}</p>
+            <h4>Antes, datos originales</h4><pre>{JSON.stringify(registro.valores_anteriores??null,null,2)}</pre>
+            <h4>Después, datos originales</h4><pre>{JSON.stringify(registro.valores_nuevos??null,null,2)}</pre>
         </details>
     </div>;
 }
 
 export default function Auditoria() {
-    const [form, setForm] = useState(filtrosVacios);
+    const [formulario, setFormulario] = useState(filtrosVacios);
     const [consulta, setConsulta] = useState({ pagina: 1, ...filtrosVacios });
     const [abiertos,setAbiertos]=useState(new Set());
     const parametros = new URLSearchParams({ pagina: consulta.pagina, limite });
@@ -92,15 +92,15 @@ export default function Auditoria() {
     const registros = datos?.registros ?? [];
     const total = datos?.total ?? 0;
 
-    function filtrar(e) {
-        e.preventDefault();
-        setConsulta({ ...form, accion: form.accion.trim(), pagina: 1 });
+    function filtrar(evento) {
+        evento.preventDefault();
+        setConsulta({ ...formulario, accion: formulario.accion.trim(), pagina: 1 });
         recargar();
         setAbiertos(new Set());
     }
 
     function limpiar() {
-        setForm(filtrosVacios);
+        setFormulario(filtrosVacios);
         setConsulta({ ...filtrosVacios, pagina: 1 });
         recargar();
         setAbiertos(new Set());
@@ -115,12 +115,12 @@ export default function Auditoria() {
 
             <form className="auditoria-filtros" onSubmit={filtrar}>
                 <SelectorPaginado etiqueta="Responsable" ruta="/api/usuarios" campoId="id_usuario"
-                    valor={form.id_usuario} obligatorio={false} placeholder="Todos"
-                    nombre={u=>`${u.nombres} ${u.apellidos}${u.estado==='Anonimizado'?'':` (${u.email})`}`}
-                    alCambiar={valor=>setForm({...form,id_usuario:valor})} />
+                    valor={formulario.id_usuario} obligatorio={false} placeholder="Todos"
+                    nombre={usuario=>`${usuario.nombres} ${usuario.apellidos}${usuario.estado==='Anonimizado'?'':` (${usuario.email})`}`}
+                    alCambiar={valor=>setFormulario({...formulario,id_usuario:valor})} />
                 <label>Acción
-                    <input value={form.accion} maxLength={20} placeholder="Por ejemplo: eliminar"
-                        onChange={(e) => setForm({ ...form, accion: e.target.value })} />
+                    <input value={formulario.accion} maxLength={20} placeholder="Por ejemplo: eliminar"
+                        onChange={(evento) => setFormulario({ ...formulario, accion: evento.target.value })} />
                 </label>
                 <div className="auditoria-botones"><button type="submit" disabled={cargando}>Filtrar</button>
                 <button type="button" onClick={limpiar} disabled={cargando}>Limpiar filtros</button>
@@ -148,21 +148,25 @@ export default function Auditoria() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {registros.map((r) => (
-                                    <Fragment key={r.id_auditoria}><tr className="auditoria-registro">
-                                        <td data-label="Fecha y hora">{r.fecha_hora ? new Date(r.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha'}</td>
-                                        <td data-label="Responsable">{[r.nombres, r.apellidos].filter(Boolean).join(' ') || `Usuario #${r.id_usuario}`}</td>
-                                        <td data-label="Acción"><span className="auditoria-accion">{acciones[r.accion] || legible(r.accion)}</span></td>
-                                        <td data-label="Apartado">{apartados[r.tabla_afectada] || legible(r.tabla_afectada)}</td>
-                                        <td data-label="Registro">#{r.id_registro_afectado ?? 'Sin registro asociado'}</td>
+                                {registros.map((registro) => (
+                                    <Fragment key={registro.id_auditoria}><tr className="auditoria-registro">
+                                        <td data-label="Fecha y hora">{registro.fecha_hora ? new Date(registro.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' }) : 'Sin fecha'}</td>
+                                        <td data-label="Responsable">{[registro.nombres, registro.apellidos].filter(Boolean).join(' ') || `Usuario #${registro.id_usuario}`}</td>
+                                        <td data-label="Acción"><span className="auditoria-accion">{acciones[registro.accion] || legible(registro.accion)}</span></td>
+                                        <td data-label="Apartado">{apartados[registro.tabla_afectada] || legible(registro.tabla_afectada)}</td>
+                                        <td data-label="Registro">#{registro.id_registro_afectado ?? 'Sin registro asociado'}</td>
                                         <td data-label="Detalle">
-                                            <button type="button" aria-expanded={abiertos.has(r.id_auditoria)} aria-controls={`cambios-auditoria-${r.id_auditoria}`}
-                                                onClick={()=>setAbiertos(actual=>{const siguiente=new Set(actual);if(siguiente.has(r.id_auditoria))siguiente.delete(r.id_auditoria);else siguiente.add(r.id_auditoria);return siguiente;})}>
-                                                {abiertos.has(r.id_auditoria)?'Ocultar cambios':'Ver cambios'}
+                                            <button type="button" aria-expanded={abiertos.has(registro.id_auditoria)} aria-controls={`cambios-auditoria-${registro.id_auditoria}`}
+                                                onClick={()=>setAbiertos(actual=>{
+                                                    const siguiente=new Set(actual);
+                                                    if(siguiente.has(registro.id_auditoria))siguiente.delete(registro.id_auditoria);else siguiente.add(registro.id_auditoria);
+                                                    return siguiente;
+                                                })}>
+                                                {abiertos.has(registro.id_auditoria)?'Ocultar cambios':'Ver cambios'}
                                             </button>
                                         </td>
                                     </tr>
-                                    {abiertos.has(r.id_auditoria) && <tr className="auditoria-fila-detalle"><td colSpan={6}><Cambios registro={r} /></td></tr>}
+                                    {abiertos.has(registro.id_auditoria) && <tr className="auditoria-fila-detalle"><td colSpan={6}><Cambios registro={registro} /></td></tr>}
                                     </Fragment>
                                 ))}
                             </tbody>

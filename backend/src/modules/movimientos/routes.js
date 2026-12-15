@@ -1,3 +1,6 @@
+// Movimientos del Cardex, asignaciones, reversas y valorización de existencias.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
@@ -20,7 +23,7 @@ router.get('/:idArticulo/referencias', async (req, res) => {
 
 // GET /api/movimientos/:idArticulo/conteo/:idInventario: referencia vigente para ajuste.
 router.get('/:idArticulo/conteo/:idInventario', async (req, res) => {
-    res.json(await servicio.referenciaConteo(req.params.idArticulo,req.params.idInventario));
+    res.json(await servicio.referenciaConteo(req.params.idArticulo, req.params.idInventario));
 });
 
 // POST /api/movimientos/:idArticulo

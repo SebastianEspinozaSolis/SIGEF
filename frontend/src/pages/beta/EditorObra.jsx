@@ -22,19 +22,25 @@ function Formulario({ registro, presupuestoInicial, tecnicoInicial, nombreTecnic
     const presupuesto = useRegistro(ficha.id_presupuesto ? `/api/presupuestos/${encodeURIComponent(ficha.id_presupuesto)}` : null);
     const categoriaPresupuesto = presupuesto.datos?.id_categoria_servicio;
     const cambiar = (campo, valor) => setFicha(actual => ({ ...actual, [campo]: valor }));
-    async function guardar(e) {
-        e.preventDefault(); setGuardando(true); setError(null);
+    async function guardar(evento) {
+        evento.preventDefault();
+        setGuardando(true);
+        setError(null);
         try {
             const r = await api(`/api/obras${registro ? `/${registro.id_obra}` : ''}`, { method: registro ? 'PUT' : 'POST', body: ficha });
             navigate(`/obras/${r.id_obra}`);
-        } catch (err) { setError(err); }
-        finally { setGuardando(false); }
+        } catch (errorOperacion) {
+            setError(errorOperacion);
+        }
+        finally {
+            setGuardando(false);
+        }
     }
     return <form onSubmit={guardar}><fieldset className="alpha-campos" disabled={guardando || Boolean(registro && !['En proceso', 'Suspendida'].includes(registro.estado))}>
         <legend>Datos de la obra</legend>
         <SelectorPaginado compacto etiqueta="Presupuesto aprobado" ruta={`/api/presupuestos?estado=Aprobado${registro ? '' : '&sin_obra=true'}`} disabled={Boolean(registro)}
             valor={ficha.id_presupuesto} seleccionado={presupuesto.datos ? `#${presupuesto.datos.id_presupuesto} — ${presupuesto.datos.razon_social}` : undefined}
-            alCambiar={v => cambiar('id_presupuesto', v)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}`} />
+            alCambiar={valorActual => cambiar('id_presupuesto', valorActual)} campoId="id_presupuesto" nombre={p => `#${p.id_presupuesto} — ${p.razon_social}`} />
         {presupuesto.cargando && <p role="status">Consultando presupuesto…</p>}
         {presupuesto.error && <p role="alert">{presupuesto.error.message} <button type="button" onClick={presupuesto.recargar}>Reintentar</button></p>}
         {presupuesto.datos && <p>Cliente: {presupuesto.datos.razon_social} — {presupuesto.datos.rut_cliente} · Monto acordado: {pesos(presupuesto.datos.monto_total)} CLP{categoriaPresupuesto && <> · Categoría: {presupuesto.datos.nombre_servicio}</>}</p>}
@@ -46,12 +52,12 @@ function Formulario({ registro, presupuestoInicial, tecnicoInicial, nombreTecnic
                 <li key={tarea.id_detalle_presupuesto}>{tarea.descripcion} — {Number(tarea.cantidad)} {Number(tarea.cantidad) === 1 ? 'unidad' : 'unidades'}</li>
             )}</ul> : <p>Este presupuesto no tiene tareas registradas.</p>}
         </section>}
-        <label>Nombre de la obra * <input required maxLength={150} value={ficha.nombre_obra} onChange={e => cambiar('nombre_obra', e.target.value)} /></label>
+        <label>Nombre de la obra * <input required maxLength={150} value={ficha.nombre_obra} onChange={evento => cambiar('nombre_obra', evento.target.value)} /></label>
         <SelectorPaginado compacto etiqueta="Técnico responsable" ruta="/api/obras/tecnicos" valor={ficha.id_tecnico} seleccionado={registro?.tecnico || nombreTecnicoInicial}
-            alCambiar={v => cambiar('id_tecnico', v)} campoId="id_usuario" nombre={t => `${t.nombres} ${t.apellidos}`} />
+            alCambiar={valorActual => cambiar('id_tecnico', valorActual)} campoId="id_usuario" nombre={tareaCatalogo => `${tareaCatalogo.nombres} ${tareaCatalogo.apellidos}`} />
         {registro && ficha.id_tecnico !== String(registro.id_tecnico) && <p role="status">Al guardar, el nuevo técnico podrá continuar los borradores con sus avances y consumos registrados. Las hojas completadas conservan su autor. Los materiales asignados no se transfieren.</p>}
         <label className={`alpha-obra-materiales-opcion ${ficha.sin_materiales ? 'seleccionada' : ''}`}>
-            <input type="checkbox" checked={ficha.sin_materiales} onChange={e => cambiar('sin_materiales', e.target.checked)} />
+            <input type="checkbox" checked={ficha.sin_materiales} onChange={evento => cambiar('sin_materiales', evento.target.checked)} />
             <span><strong>Obra sin materiales</strong><small>Esta obra no requiere entrega ni consumo de materiales.</small></span>
         </label>
         <button type="submit" disabled={presupuesto.cargando || Boolean(presupuesto.error) || !categoriaPresupuesto}>{guardando ? 'Guardando…' : 'Guardar obra'}</button>

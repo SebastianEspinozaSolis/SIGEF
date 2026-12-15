@@ -22,7 +22,7 @@ export default function Presupuestos() {
     const soloAprobados = usuario.rol === ROLES.SUPERVISOR;
     const gestionaObras = [ROLES.ADMIN, ROLES.SUPERVISOR].includes(usuario.rol);
     const [estado, setEstado] = useState('');
-    const { datos, error, cargando, recargar, q, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(soloAprobados ? 'Aprobado' : estado)}&id_cliente=${encodeURIComponent(cliente)}`);
+    const { datos, error, cargando, recargar, q: busquedaActual, buscar, pagina, setPagina } = useListado(`/api/presupuestos?estado=${encodeURIComponent(soloAprobados ? 'Aprobado' : estado)}&id_cliente=${encodeURIComponent(cliente)}`);
     return <section className="alpha">
         <header className="encabezado-pagina">
             <h1>{soloAprobados ? 'Presupuestos aprobados' : 'Presupuestos'}</h1>
@@ -31,22 +31,28 @@ export default function Presupuestos() {
         <p><Link className="boton" to="/servicios/categorias">{soloAprobados ? 'Checklist de tareas' : 'Catálogo de servicios y precios'}</Link></p>
         {gestionaObras && <p><Link className="boton" to="/obras">Obras</Link></p>}
         {cliente && <p>Cliente: <strong>{nombreCliente}</strong> · <button type="button" onClick={() => {
-            const nuevos = new URLSearchParams(parametros); nuevos.delete('id_cliente'); nuevos.delete('cliente');
-            setPagina(1); setParametros(nuevos);
+            const nuevos = new URLSearchParams(parametros);
+            nuevos.delete('id_cliente');
+            nuevos.delete('cliente');
+            setPagina(1);
+            setParametros(nuevos);
         }}>Quitar filtro</button></p>}
         <h2>Registros</h2>
-        <div className="alpha-filtros"><label>Buscar cliente o presupuesto <input type="search" value={q} onChange={e => buscar(e.target.value)} /></label>
-        {!soloAprobados && <label>Estado <select value={estado} onChange={e => { setEstado(e.target.value); setPagina(1); }}>
-            <option value="">Todos</option>{['Pendiente', 'Aprobado', 'Rechazado'].map(e => <option key={e}>{e}</option>)}
+        <div className="alpha-filtros"><label>Buscar cliente o presupuesto <input type="search" value={busquedaActual} onChange={evento => buscar(evento.target.value)} /></label>
+        {!soloAprobados && <label>Estado <select value={estado} onChange={evento => {
+            setEstado(evento.target.value);
+            setPagina(1);
+        }}>
+            <option value="">Todos</option>{['Pendiente', 'Aprobado', 'Rechazado'].map(evento => <option key={evento}>{evento}</option>)}
         </select></label>}</div>
         {error && <p role="alert">{error.message} <button onClick={recargar}>Reintentar</button></p>}
         {cargando && <p role="status">Cargando…</p>}
         {datos && <><p>{datos.total} registros encontrados</p><div className="alpha-tabla"><table><caption>Presupuestos registrados</caption><thead><tr><th>Número</th><th>Cliente</th><th>Monto total (CLP)</th><th>Estado</th><th>Acciones</th></tr></thead>
-            <tbody>{datos.registros.map(p => <tr key={p.id_presupuesto}>
-                <td>{p.id_presupuesto}</td><td>{p.razon_social}</td><td>{pesos(p.monto_total)}</td><td>{p.estado}</td>
-                <td><div className="alpha-acciones-ficha"><button type="button" onClick={() => navigate(`/presupuestos/${p.id_presupuesto}`)}>{p.estado === 'Pendiente' ? 'Ver / editar' : 'Ver'}</button>
-                    {gestionaObras && p.estado === 'Aprobado' && !p.id_obra && <Link className="boton" to={`/obras/nuevo?presupuesto=${p.id_presupuesto}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Crear obra</Link>}
-                    {gestionaObras && p.id_obra && <button type="button" onClick={() => navigate(`/obras/${p.id_obra}`)}>Ver obra</button>}</div></td>
+            <tbody>{datos.registros.map(pago => <tr key={pago.id_presupuesto}>
+                <td>{pago.id_presupuesto}</td><td>{pago.razon_social}</td><td>{pesos(pago.monto_total)}</td><td>{pago.estado}</td>
+                <td><div className="alpha-acciones-ficha"><button type="button" onClick={() => navigate(`/presupuestos/${pago.id_presupuesto}`)}>{pago.estado === 'Pendiente' ? 'Ver / editar' : 'Ver'}</button>
+                    {gestionaObras && pago.estado === 'Aprobado' && !pago.id_obra && <Link className="boton" to={`/obras/nuevo?presupuesto=${pago.id_presupuesto}`}><i className="bi bi-plus-lg" aria-hidden="true" /> Crear obra</Link>}
+                    {gestionaObras && pago.id_obra && <button type="button" onClick={() => navigate(`/obras/${pago.id_obra}`)}>Ver obra</button>}</div></td>
             </tr>)}</tbody></table></div>
             {!datos.total && <p>No hay presupuestos.</p>}
             <Paginacion pagina={pagina} limite={datos.limite} total={datos.total} setPagina={setPagina} etiqueta="Paginación" />

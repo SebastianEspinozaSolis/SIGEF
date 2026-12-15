@@ -13,6 +13,7 @@ import { ROLES } from './roles'; // Constantes de roles de usuario
 import NoEncontrada from './pages/NoEncontrada';
 import { rutaActual } from './utils/rutas.js';
 
+// Conserva filtros, anclas y estado de navegación al abrir una dirección antigua del sistema.
 function RedireccionAnterior() {
     const ubicacion = useLocation();
     const destino = rutaActual(ubicacion.pathname);

@@ -40,8 +40,13 @@ function HistorialArticulo({ id, conteo }) {
         new Date(ultimoAjuste.fecha_hora).getTime() > new Date(referencia.datos.fecha_finalizacion).getTime();
     function volverAlHistorial() {
         // La referencia del conteo solo corresponde al ajuste que se está preparando.
-        if (conteo) { navigate(`/inventario/articulos/${id}/movimientos`, { replace: true, state: null }); return; }
-        setMostrarFormulario(false); setPagina(1); recargar();
+        if (conteo) {
+            navigate(`/inventario/articulos/${id}/movimientos`, { replace: true, state: null });
+            return;
+        }
+        setMostrarFormulario(false);
+        setPagina(1);
+        recargar();
     }
     return <section className="alpha alpha-cardex">
         {conteo ? <Link className="boton" to={`/inventario/conteos/${conteo.id}`}><i className="bi bi-arrow-left" aria-hidden="true" /> Volver al conteo #{conteo.id}</Link> : mostrarFormulario
@@ -81,7 +86,7 @@ function HistorialArticulo({ id, conteo }) {
                 </aside>}
                 <h3 id="titulo-movimiento">Datos del movimiento</h3>
                 <label className="alpha-cardex-tipo">Tipo de movimiento
-                    <select value={tipo} disabled={Boolean(conteo)} onChange={(e) => setTipo(e.target.value)}>
+                    <select value={tipo} disabled={Boolean(conteo)} onChange={(evento) => setTipo(evento.target.value)}>
                         {tiposMovimiento.filter(([valor])=>conteo ? valor==='AJUSTE' : valor!=='AJUSTE').map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
                     </select>
                 </label>
@@ -98,42 +103,56 @@ function HistorialArticulo({ id, conteo }) {
             {!mostrarFormulario && <>
             <h2>Historial de movimientos</h2>
             <div className="alpha-filtros">
-                <label>Desde<input type="date" value={fechas.desde} max={fechas.hasta || undefined} onChange={e=>{setFechas({...fechas,desde:e.target.value});setPagina(1);}} /></label>
-                <label>Hasta<input type="date" value={fechas.hasta} min={fechas.desde || undefined} onChange={e=>{setFechas({...fechas,hasta:e.target.value});setPagina(1);}} /></label>
+                <label>Desde<input type="date" value={fechas.desde} max={fechas.hasta || undefined} onChange={evento=>{
+                    setFechas({...fechas,desde:evento.target.value});
+                    setPagina(1);
+                }} /></label>
+                <label>Hasta<input type="date" value={fechas.hasta} min={fechas.desde || undefined} onChange={evento=>{
+                    setFechas({...fechas,hasta:evento.target.value});
+                    setPagina(1);
+                }} /></label>
                 <BotonExcel ruta={`/api/articulos/${id}/cardex/excel?${new URLSearchParams(fechas)}`} nombre={`cardex-${id}.xlsx`} />
-                {(fechas.desde || fechas.hasta) && <button type="button" onClick={() => { setFechas({desde:'',hasta:''}); setPagina(1); setDetalleAbierto(null); }}>Quitar fechas</button>}
+                {(fechas.desde || fechas.hasta) && <button type="button" onClick={() => {
+                    setFechas({desde:'',hasta:''});
+                    setPagina(1);
+                    setDetalleAbierto(null);
+                }}>Quitar fechas</button>}
             </div>
             <p>{datos.total} movimientos encontrados{fechas.desde || fechas.hasta ? ' para estas fechas' : ''}.</p>
             <div className="alpha-tabla"><table>
-                <thead><tr>{['Movimiento', 'Fecha', 'Cantidad', 'Destino', 'Detalle'].map((t) => <th key={t} scope="col">{t}</th>)}</tr></thead>
-                <tbody>{datos.registros.map((m) => <Fragment key={m.id_movimiento}>
+                <thead><tr>{['Movimiento', 'Fecha', 'Cantidad', 'Destino', 'Detalle'].map((tareaCatalogo) => <th key={tareaCatalogo} scope="col">{tareaCatalogo}</th>)}</tr></thead>
+                <tbody>{datos.registros.map((material) => <Fragment key={material.id_movimiento}>
                     <tr>
-                        <td><strong>{tiposMovimiento.find(([valor]) => valor === m.tipo_movimiento)?.[1] || m.tipo_movimiento}</strong><p>#{m.id_movimiento}</p></td>
-                        <td>{new Date(m.fecha_hora).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}</td>
-                        <td>{cantidadConUnidad(m.cantidad, datos.articulo.unidad_medida)}</td>
-                        <td>{m.id_obra ? `Obra #${m.id_obra}` : m.receptor_nombres ? `${m.receptor_nombres} ${m.receptor_apellidos || ''}` : '—'}</td>
-                        <td><button type="button" aria-expanded={detalleAbierto === m.id_movimiento} aria-controls={`detalle-movimiento-${m.id_movimiento}`}
-                            onClick={() => setDetalleAbierto(detalleAbierto === m.id_movimiento ? null : m.id_movimiento)}>
-                            {detalleAbierto === m.id_movimiento ? 'Ocultar detalle' : 'Ver detalle'}
+                        <td><strong>{tiposMovimiento.find(([valor]) => valor === material.tipo_movimiento)?.[1] || material.tipo_movimiento}</strong><p>#{material.id_movimiento}</p></td>
+                        <td>{new Date(material.fecha_hora).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}</td>
+                        <td>{cantidadConUnidad(material.cantidad, datos.articulo.unidad_medida)}</td>
+                        <td>{material.id_obra ? `Obra #${material.id_obra}` : material.receptor_nombres ? `${material.receptor_nombres} ${material.receptor_apellidos || ''}` : '—'}</td>
+                        <td><button type="button" aria-expanded={detalleAbierto === material.id_movimiento} aria-controls={`detalle-movimiento-${material.id_movimiento}`}
+                            onClick={() => setDetalleAbierto(detalleAbierto === material.id_movimiento ? null : material.id_movimiento)}>
+                            {detalleAbierto === material.id_movimiento ? 'Ocultar detalle' : 'Ver detalle'}
                         </button></td>
                     </tr>
-                    {detalleAbierto === m.id_movimiento && <tr id={`detalle-movimiento-${m.id_movimiento}`}><td colSpan={5}>
-                        <dl className="alpha-movimiento-detalle" aria-label={`Detalle del movimiento ${m.id_movimiento}`}>
-                            <div><dt>Fecha y hora</dt><dd>{new Date(m.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>
-                            <div><dt>Responsable</dt><dd>{m.nombres} {m.apellidos}</dd></div>
-                            <div><dt>Costo unitario (CLP)</dt><dd>{pesos(m.costo_unitario)}</dd></div>
-                            <div><dt>Receptor</dt><dd>{m.receptor_nombres ? `${m.receptor_nombres} ${m.receptor_apellidos || ''}` : '—'}</dd></div>
-                            <div><dt>Obra</dt><dd>{m.id_obra ? `Obra #${m.id_obra}` : '—'}</dd></div>
-                            <div><dt>Movimiento de origen</dt><dd>{(m.id_movimiento_revertido || m.id_movimiento_origen) ? `${tiposMovimiento.find(([valor]) => valor === m.tipo_movimiento_original)?.[1] || 'Movimiento'} #${m.id_movimiento_revertido || m.id_movimiento_origen} — ${cantidadConUnidad(m.cantidad_original, datos.articulo.unidad_medida)}` : '—'}</dd></div>
-                            <div><dt>Justificación</dt><dd>{m.justificacion || 'Sin justificación registrada'}</dd></div>
+                    {detalleAbierto === material.id_movimiento && <tr id={`detalle-movimiento-${material.id_movimiento}`}><td colSpan={5}>
+                        <dl className="alpha-movimiento-detalle" aria-label={`Detalle del movimiento ${material.id_movimiento}`}>
+                            <div><dt>Fecha y hora</dt><dd>{new Date(material.fecha_hora).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</dd></div>
+                            <div><dt>Responsable</dt><dd>{material.nombres} {material.apellidos}</dd></div>
+                            <div><dt>Costo unitario (CLP)</dt><dd>{pesos(material.costo_unitario)}</dd></div>
+                            <div><dt>Receptor</dt><dd>{material.receptor_nombres ? `${material.receptor_nombres} ${material.receptor_apellidos || ''}` : '—'}</dd></div>
+                            <div><dt>Obra</dt><dd>{material.id_obra ? `Obra #${material.id_obra}` : '—'}</dd></div>
+                            <div><dt>Movimiento de origen</dt><dd>{(material.id_movimiento_revertido || material.id_movimiento_origen) ? `${tiposMovimiento.find(([valor]) => valor === material.tipo_movimiento_original)?.[1] || 'Movimiento'} #${material.id_movimiento_revertido || material.id_movimiento_origen} — ${cantidadConUnidad(material.cantidad_original, datos.articulo.unidad_medida)}` : '—'}</dd></div>
+                            <div><dt>Justificación</dt><dd>{material.justificacion || 'Sin justificación registrada'}</dd></div>
                         </dl>
                     </td></tr>}
                 </Fragment>)}</tbody>
             </table></div>
             {datos.registros.length === 0 && <p>{fechas.desde || fechas.hasta ? 'No hay movimientos para estas fechas.' : 'Este artículo aún no tiene movimientos registrados.'}</p>}
             <nav aria-label="Paginación de movimientos">
-                <button disabled={pagina <= 1} onClick={() => { setPagina((p) => p - 1); }}>Anterior</button>
-                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => { setPagina((p) => p + 1); }}>Siguiente</button>
+                <button disabled={pagina <= 1} onClick={() => {
+                    setPagina((paginaActual) => paginaActual - 1);
+                }}>Anterior</button>
+                <span>Página {pagina}</span><button disabled={pagina * datos.limite >= datos.total} onClick={() => {
+                    setPagina((paginaActual) => paginaActual + 1);
+                }}>Siguiente</button>
             </nav>
             </>}
         </>}

@@ -1,3 +1,6 @@
+// Registro de compras, guías y notas de crédito de proveedores.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');
@@ -33,8 +36,8 @@ router.get('/:proveedor', async (req, res) => {
 });
 
 // Gu?as disponibles antes de la ruta con identificador de documento.
-router.get('/:proveedor/guias-disponibles', async (req,res) => {
-    res.json(await servicio.guiasDisponibles(req.params.proveedor,req.query));
+router.get('/:proveedor/guias-disponibles', async (req, res) => {
+    res.json(await servicio.guiasDisponibles(req.params.proveedor, req.query));
 });
 
 // GET /api/documentos-proveedor/:proveedor/referencias: originales para notas de crédito.

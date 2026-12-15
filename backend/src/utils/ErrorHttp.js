@@ -1,5 +1,6 @@
-// Centraliza y evita repetir la creación de errores HTTP con estado y mensaje
-// Error esperado: permite que el servicio indique el estado y mensaje sin usar res
+// Agrupa el codigo HTTP, el mensaje y los errores por campo en un mismo objeto.
+// app.js los envia al frontend de forma uniforme para mostrar el aviso correspondiente.
+// Asi los servicios pueden indicar un error esperado sin usar res directamente.
 class ErrorHttp extends Error {
     constructor(status, mensaje, errores) {
         super(mensaje);

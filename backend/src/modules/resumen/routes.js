@@ -1,3 +1,6 @@
+// Indicadores gerenciales y actualización de sus vistas materializadas.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const config = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');

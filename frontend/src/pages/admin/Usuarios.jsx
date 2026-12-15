@@ -20,7 +20,7 @@ export default function Usuarios() {
     const [cambiandoEstado, setCambiandoEstado] = useState(null);
     const [estado,setEstado]=useState('');
     const [rol,setRol]=useState('');
-    const {datos,cargando,error:errorListado,recargar,q,buscar,pagina,setPagina}=useListado(`/api/usuarios?${new URLSearchParams({estado,rol})}`);
+    const {datos,cargando,error:errorListado,recargar,q: busquedaActual,buscar,pagina,setPagina}=useListado(`/api/usuarios?${new URLSearchParams({estado,rol})}`);
     const usuarios=datos?.registros || [];
     const [error, setError] = useState('');
     const [ok, setOk] = useState(location.state?.mensaje || '');
@@ -36,26 +36,35 @@ export default function Usuarios() {
             await api(`/api/usuarios/${u.id_usuario}/estado`, {
                 method: 'PATCH', body: { estado: u.estado === 'Activo' ? 'Inactivo' : 'Activo' },
             });
-            setPagina(1);recargar();
+            setPagina(1);
+            recargar();
             setOk('Estado actualizado');
-        } catch (err) {
-            setError(err.message);
+        } catch (errorOperacion) {
+            setError(errorOperacion.message);
         } finally {
             setCambiandoEstado(null);
         }
     }
 
     // La baja definitiva se confirma por separado para evitar una seleccion accidental.
-    async function anonimizar(e) {
-        e.preventDefault();
+    async function anonimizar(evento) {
+        evento.preventDefault();
         if(cambiandoEstado!==null || !paraAnonimizar || confirmacion!=='ANONIMIZAR')return;
-        setCambiandoEstado(paraAnonimizar.id_usuario);setError('');setOk('');
+        setCambiandoEstado(paraAnonimizar.id_usuario);
+        setError('');
+        setOk('');
         try {
             await api(`/api/usuarios/${paraAnonimizar.id_usuario}/anonimizar`,{method:'POST',body:{confirmacion}});
-            setPagina(1);recargar();
-            setParaAnonimizar(null);setConfirmacion('');
+            setPagina(1);
+            recargar();
+            setParaAnonimizar(null);
+            setConfirmacion('');
             setOk('Usuario anonimizado. Su historial conserva el identificador interno.');
-        }catch(err){setError(err.message);}finally{setCambiandoEstado(null);}
+        }catch(errorOperacion){
+            setError(errorOperacion.message);
+        }finally{
+            setCambiandoEstado(null);
+        }
     }
 
     return (
@@ -67,12 +76,18 @@ export default function Usuarios() {
 
             <fieldset className="alpha-campos" disabled={cambiandoEstado!==null || paraAnonimizar!==null}>
                 <legend>Buscar usuarios</legend>
-                <label>Nombre, apellidos, RUT o correo<input type="search" maxLength={150} value={q} onChange={e=>buscar(e.target.value)} /></label>
-                <label>Rol<select value={rol} onChange={e=>{setRol(e.target.value);setPagina(1);}}>
-                    <option value="">Todos los roles</option>{Object.values(ROLES).map(r=><option key={r} value={r}>{r}</option>)}
+                <label>Nombre, apellidos, RUT o correo<input type="search" maxLength={150} value={busquedaActual} onChange={evento=>buscar(evento.target.value)} /></label>
+                <label>Rol<select value={rol} onChange={evento=>{
+                    setRol(evento.target.value);
+                    setPagina(1);
+                }}>
+                    <option value="">Todos los roles</option>{Object.values(ROLES).map(registro=><option key={registro} value={registro}>{registro}</option>)}
                 </select></label>
-                <label>Estado<select value={estado} onChange={e=>{setEstado(e.target.value);setPagina(1);}}>
-                    <option value="">Todos los estados</option>{['Activo','Inactivo','Anonimizado'].map(s=><option key={s} value={s}>{s}</option>)}
+                <label>Estado<select value={estado} onChange={evento=>{
+                    setEstado(evento.target.value);
+                    setPagina(1);
+                }}>
+                    <option value="">Todos los estados</option>{['Activo','Inactivo','Anonimizado'].map(estadoDisponible=><option key={estadoDisponible} value={estadoDisponible}>{estadoDisponible}</option>)}
                 </select></label>
             </fieldset>
 
@@ -89,9 +104,12 @@ export default function Usuarios() {
                 <p>Primero deben resolverse sus obras activas y materiales asignados. No podrá reactivarse esta cuenta; si vuelve a la empresa, deberás crear otra.</p>
                 <form onSubmit={anonimizar}>
                     <label htmlFor="confirmacion-anonimizar">Escribe ANONIMIZAR para confirmar</label>{' '}
-                    <input id="confirmacion-anonimizar" autoComplete="off" value={confirmacion} onChange={e=>setConfirmacion(e.target.value)} disabled={cambiandoEstado!==null} />{' '}
+                    <input id="confirmacion-anonimizar" autoComplete="off" value={confirmacion} onChange={evento=>setConfirmacion(evento.target.value)} disabled={cambiandoEstado!==null} />{' '}
                     <button type="submit" disabled={confirmacion!=='ANONIMIZAR' || cambiandoEstado!==null}>{cambiandoEstado!==null?'Anonimizando…':'Confirmar anonimización definitiva'}</button>{' '}
-                    <button type="button" disabled={cambiandoEstado!==null} onClick={()=>{setParaAnonimizar(null);setConfirmacion('');}}>Cancelar</button>
+                    <button type="button" disabled={cambiandoEstado!==null} onClick={()=>{
+                        setParaAnonimizar(null);
+                        setConfirmacion('');
+                    }}>Cancelar</button>
                 </form>
             </section>}
 
@@ -113,7 +131,12 @@ export default function Usuarios() {
                                 onClick={() => cambiarEstado(u)}>
                                 {u.estado === 'Activo' ? 'Desactivar' : 'Activar'}
                             </button>{' '}{u.estado==='Inactivo' && u.id_usuario!==usuario.id_usuario && <button type="button" disabled={cambiandoEstado!==null || paraAnonimizar!==null}
-                                onClick={()=>{setParaAnonimizar(u);setConfirmacion('');setError('');setOk('');}}>Anonimizar usuario</button>}</>}</td>
+                                onClick={()=>{
+                                    setParaAnonimizar(u);
+                                    setConfirmacion('');
+                                    setError('');
+                                    setOk('');
+                                }}>Anonimizar usuario</button>}</>}</td>
                         </tr>
                     ))}
                 </tbody>

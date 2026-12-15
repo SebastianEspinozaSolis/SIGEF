@@ -1,3 +1,6 @@
+// Alertas operativas de stock, vencimientos y trabajos pendientes.
+// Las rutas aplican permisos, reciben req y devuelven res; la lógica de negocio está en service.js.
+
 const router = require('express').Router();
 const { roles } = require('../../config');
 const { autenticar, autorizar } = require('../../middlewares/auth');

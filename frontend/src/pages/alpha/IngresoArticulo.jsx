@@ -16,7 +16,7 @@ import FormularioMovimiento from './FormularioMovimiento';
 export default function IngresoArticulo({ disponible, idArticulo, unidad, onConfirmado }) {
     const [asociar, setAsociar] = useState(false);
     return <div>
-        <label className="alpha-movimiento-opcion"><input type="checkbox" checked={asociar} onChange={(e)=>setAsociar(e.target.checked)} /> Asociar a una compra pendiente</label>
+        <label className="alpha-movimiento-opcion"><input type="checkbox" checked={asociar} onChange={(evento)=>setAsociar(evento.target.checked)} /> Asociar a una compra pendiente</label>
         {asociar ? <ComprasPendientes idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />
             : <FormularioMovimiento disponible={disponible} tipo="INGRESO" idArticulo={idArticulo} unidad={unidad} onConfirmado={onConfirmado} />}
     </div>;
@@ -30,11 +30,14 @@ function ComprasPendientes({ idArticulo, unidad, onConfirmado }) {
             vacio="No hay compras pendientes de este artículo para esta búsqueda."
             valor={seleccion?.id_detalle_documento ?? ''} opcionActual={seleccion} campoId="id_detalle_documento"
             alCambiar={(_id, registro) => setSeleccion(registro)}
-            nombre={l => `${tiposDocumento.find(([t]) => t === l.tipo_documento)?.[1]} ${l.folio} — ${l.razon_social} — Pendiente: ${cantidadVisible(l.cantidad_pendiente)} ${unidad} — línea ${l.id_detalle_documento}`} />
+            nombre={linea => `${tiposDocumento.find(([tareaCatalogo]) => tareaCatalogo === linea.tipo_documento)?.[1]} ${linea.folio} — ${linea.razon_social} — Pendiente: ${cantidadVisible(linea.cantidad_pendiente)} ${unidad} — línea ${linea.id_detalle_documento}`} />
         {seleccion&&<>
             <p>Costo neto unitario aplicado: {pesos(seleccion.costo_unitario_aplicado)} CLP, incluidos los descuentos del documento.</p>
             <Recepcion key={seleccion.id_detalle_documento} id={seleccion.id_documento} idArticulo={idArticulo} idLinea={seleccion.id_detalle_documento}
-                onConfirmado={()=>{listado.recargar();onConfirmado?.();}} />
+                onConfirmado={()=>{
+                    listado.recargar();
+                    onConfirmado?.();
+                }} />
         </>}
     </div>;
 }

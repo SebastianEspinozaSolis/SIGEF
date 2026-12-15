@@ -16,17 +16,17 @@ function validarRut(rut) {
     if (!/^\d{7,8}-[\dK]$/.test(rut)) return false; // 7 u 8 dígitos, guion, dígito verificador (0-9 o K)
 
     // Calcula el dígito verificador esperado según el algoritmo chileno
-    const [cuerpo, dv] = rut.split('-');
+    const [cuerpo, digitoVerificador] = rut.split('-');
     let suma = 0;
     let factor = 2;
-    for (let i = cuerpo.length - 1; i >= 0; i--) {
-        suma += Number(cuerpo[i]) * factor;
+    for (let indiceDigito = cuerpo.length - 1; indiceDigito >= 0; indiceDigito--) {
+        suma += Number(cuerpo[indiceDigito]) * factor;
         factor = factor === 7 ? 2 : factor + 1;
     }
     const resto = 11 - (suma % 11);
-    const esperado = resto === 11 ? '0' : resto === 10 ? 'K' : String(resto);
+    const digitoVerificadorEsperado = resto === 11 ? '0' : resto === 10 ? 'K' : String(resto);
 
-    return dv === esperado;
+    return digitoVerificador === digitoVerificadorEsperado;
 }
 
 // Recibe el RUT normalizado y distingue formato de cálculo del verificador.

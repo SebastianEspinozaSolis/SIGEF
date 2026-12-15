@@ -1,3 +1,6 @@
+// Catálogo de categorías de artículos.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 const { registrarAuditoria } = require('../auditoria/service');
@@ -19,13 +22,13 @@ function validar(datos) {
 async function listar(filtros) {
     const { pagina, limite, patron, offset } = filtrosListado(filtros);
     // Ejemplo: '%tubo%' encuentra 'Tubos PVC' y 'TUBO COBRE'.
-    const where = 'nombre_categoria ILIKE $1';
-    const total = await pool.query('SELECT COUNT(*) AS total FROM categoria_articulo WHERE ' + where, [patron]);
-    const r = await pool.query(
-        'SELECT id_categoria, nombre_categoria FROM categoria_articulo WHERE ' + where + ' ORDER BY nombre_categoria, id_categoria LIMIT $2 OFFSET $3',
+    const filtroSql = 'nombre_categoria ILIKE $1';
+    const total = await pool.query('SELECT COUNT(*) AS total FROM categoria_articulo WHERE ' + filtroSql, [patron]);
+    const resultadoConsulta = await pool.query(
+        'SELECT id_categoria, nombre_categoria FROM categoria_articulo WHERE ' + filtroSql + ' ORDER BY nombre_categoria, id_categoria LIMIT $2 OFFSET $3',
         [patron, limite, offset]
     );
-    return { registros: r.rows, total: Number(total.rows[0].total), pagina, limite };
+    return { registros: resultadoConsulta.rows, total: Number(total.rows[0].total), pagina, limite };
 }
 
 // Crea o edita la categoría y guarda su auditoría en la misma transacción.
@@ -43,26 +46,28 @@ async function guardar(datos, idResponsable, idFicha) {
             if (!anterior) throw new ErrorHttp(404, 'Registro no encontrado');
         }
         const valores = [ficha.nombre_categoria];
-        const r = id === null
+        const resultadoConsulta = id === null
         // Si es creación, inserta y devuelve el id y nombre de la nueva categoría. Si es edición, actualiza y devuelve el id y nombre de la categoría editada.
             ? await client.query('INSERT INTO categoria_articulo (nombre_categoria) VALUES ($1) RETURNING id_categoria, nombre_categoria', valores)
             : await client.query('UPDATE categoria_articulo SET nombre_categoria = $1 WHERE id_categoria = $2 RETURNING id_categoria, nombre_categoria', [...valores, id]);
-        const registro = r.rows[0];
+        const registro = resultadoConsulta.rows[0];
         // Registra la auditoria de creacion o actualización
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'categoria_articulo',
+            id_usuario: idResponsable,
+            tabla_afectada: 'categoria_articulo',
             id_registro_afectado: registro.id_categoria,
             accion: id === null ? 'CREAR_FICHA' : 'EDITAR_FICHA',
-            valores_anteriores: anterior, valores_nuevos: registro,
+            valores_anteriores: anterior,
+            valores_nuevos: registro,
         });
         // Confirma la transacción y devuelve la ficha creada o editada.
         await client.query('COMMIT');
         return registro;
-    } catch (err) {
+    } catch (error) {
         // Si hay error, revierte la transacción y lanza el error. Si es un error de clave duplicada, lanza un error 409.
         await client.query('ROLLBACK');
-        if (err.code === '23505') throw new ErrorHttp(409, 'La categoría ya existe');
-        throw err;
+        if (error.code === '23505') throw new ErrorHttp(409, 'La categoría ya existe');
+        throw error;
     } finally {
         client.release();
     }
@@ -80,16 +85,21 @@ async function eliminar(idFicha, idResponsable) {
         if (asociados.rows.length) throw new ErrorHttp(409, 'No puedes eliminar una categoría con artículos asociados, aunque estén inactivos');
         await client.query('DELETE FROM categoria_articulo WHERE id_categoria = $1', [id]);
         await registrarAuditoria(client, {
-            id_usuario: idResponsable, tabla_afectada: 'categoria_articulo',
-            id_registro_afectado: id, accion: 'ELIMINAR_FICHA', valores_anteriores: anterior,
+            id_usuario: idResponsable,
+            tabla_afectada: 'categoria_articulo',
+            id_registro_afectado: id,
+            accion: 'ELIMINAR_FICHA',
+            valores_anteriores: anterior,
         });
         await client.query('COMMIT');
         return { mensaje: 'Categoría eliminada' };
-    } catch (err) {
+    } catch (error) {
         await client.query('ROLLBACK');
-        if (err.code === '23503') throw new ErrorHttp(409, 'No puedes eliminar una categoría con artículos asociados');
-        throw err;
-    } finally { client.release(); }
+        if (error.code === '23503') throw new ErrorHttp(409, 'No puedes eliminar una categoría con artículos asociados');
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 module.exports = { listar, guardar, eliminar };

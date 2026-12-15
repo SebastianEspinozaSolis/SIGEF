@@ -1,3 +1,6 @@
+// Consulta y registro del historial de acciones del sistema.
+// El servicio recibe datos y devuelve resultados; las rutas manejan las peticiones HTTP.
+
 const pool = require('../../db');
 const ErrorHttp = require('../../utils/ErrorHttp');
 
@@ -32,22 +35,22 @@ async function listarAuditoria(filtros = {}) {
         condiciones.push(`a.accion ILIKE $${parametros.length}`);
     }
     // Solo se construyen fragmentos fijos de SQL; los valores van por separado
-    const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
+    const filtroSql = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
     const cantidad = await pool.query(
-        `SELECT COUNT(*) AS total FROM registro_auditoria a ${where}`, parametros
+        `SELECT COUNT(*) AS total FROM registro_auditoria a ${filtroSql}`, parametros
     );
-    const r = await pool.query(
+    const resultadoConsulta = await pool.query(
         `SELECT a.id_auditoria, a.id_usuario, u.nombres, u.apellidos,
                 a.tabla_afectada, a.id_registro_afectado, a.accion,
                 a.valores_anteriores, a.valores_nuevos, a.fecha_hora
          FROM registro_auditoria a
          LEFT JOIN usuario u ON u.id_usuario = a.id_usuario
-         ${where}
+         ${filtroSql}
          ORDER BY a.fecha_hora DESC, a.id_auditoria DESC
          LIMIT $${parametros.length + 1} OFFSET $${parametros.length + 2}`,
         [...parametros, limite, (pagina - 1) * limite]
     );
-    return { registros: r.rows, total: Number(cantidad.rows[0].total), pagina, limite };
+    return { registros: resultadoConsulta.rows, total: Number(cantidad.rows[0].total), pagina, limite };
 }
 
 // Evita guardar campos de contraseñas o tokens, incluso dentro de objetos anidados
@@ -74,7 +77,7 @@ async function registrarAuditoria(client, datos) {
     }
 
     // Para cambios de contraseña se registra solo la accion, sin valores sensibles
-    const r = await client.query(
+    const resultadoConsulta = await client.query(
         `INSERT INTO registro_auditoria
          (id_usuario, tabla_afectada, id_registro_afectado, accion, valores_anteriores, valores_nuevos)
          VALUES ($1, $2, $3, $4, $5, $6)
@@ -84,7 +87,7 @@ async function registrarAuditoria(client, datos) {
             valores_nuevos === null ? null : JSON.stringify(sinSecretos(valores_nuevos))]
     );
     // La transaccion (BEGIN, COMMIT, ROLLBACK y release) la controla el servicio que llama
-    return r.rows[0];
+    return resultadoConsulta.rows[0];
 }
 
 module.exports = { listarAuditoria, registrarAuditoria };

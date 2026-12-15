@@ -23,16 +23,16 @@ export default function Login({ terreno = false }) {
     if (volverAlErp) return <Navigate to="/" replace />;
     if (usuario) return <Navigate to={terreno ? '/terreno/' : '/'} replace />;
 
-    async function enviar(e) {
-        e.preventDefault();
+    async function enviar(evento) {
+        evento.preventDefault();
         if (envioEnCurso.current) return;
         envioEnCurso.current = true;
         setIngresando(true);
         setError('');
         try {
             await login(email, password);   // al guardar el usuario, la línea de arriba redirige sola
-        } catch (err) {
-            setError(err.message);
+        } catch (errorOperacion) {
+            setError(errorOperacion.message);
         } finally {
             envioEnCurso.current = false;
             setIngresando(false);
@@ -49,13 +49,13 @@ export default function Login({ terreno = false }) {
                 {mensajeSesion && <p role="status">{mensajeSesion}</p>}
                 <label>Correo electrónico
                     <input type="email" maxLength={120} autoComplete="username" placeholder="nombre@empresa.cl" required
-                        value={email} onChange={(e) => setEmail(e.target.value)} />
+                        value={email} onChange={(evento) => setEmail(evento.target.value)} />
                 </label>
                 <label>Contraseña
                     <span className="login-password">
                         <input type={verPassword ? 'text' : 'password'} maxLength={72} autoComplete="current-password" required
-                            value={password} onChange={(e) => setPassword(e.target.value)} />
-                        <button type="button" onClick={() => setVerPassword((v) => !v)} aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                            value={password} onChange={(evento) => setPassword(evento.target.value)} />
+                        <button type="button" onClick={() => setVerPassword((valorActual) => !valorActual)} aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                             <i className={`bi ${verPassword ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true" />
                         </button>
                     </span>

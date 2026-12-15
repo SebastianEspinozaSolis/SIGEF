@@ -34,8 +34,8 @@ function filtrosListado(filtros = {}) {
         throw new ErrorHttp(400, 'Búsqueda inválida (máximo 150 caracteres)');
     }
     // Los comodines del usuario se buscan literalmente, no amplían la consulta.
-    const q = (filtros.q || '').trim().replace(/[\\%_]/g, '\\$&');
-    return { pagina, limite, patron: `%${q}%`, offset: (pagina - 1) * limite };
+    const busqueda = (filtros.q || '').trim().replace(/[\\%_]/g, '\\$&');
+    return { pagina, limite, patron: `%${busqueda}%`, offset: (pagina - 1) * limite };
 }
 
 // Comprueba si hay errores y lanza una excepción si los hay
