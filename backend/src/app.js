@@ -65,6 +65,8 @@ app.use('/api/facturas-cliente', require('./modules/facturas-cliente/routes'));
 // Express reconoce este manejador por sus cuatro parámetros.
 app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') return res.status(413).json({ mensaje: 'El contenido enviado es demasiado grande' });
+  // Un JSON malformado es un error de la solicitud; no se devuelve su contenido ni el detalle del parser.
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ mensaje: 'El formato de los datos enviados no es válido' });
   // Los servicios lanzan estos errores para conservar los mensajes y estados esperados
   if (error instanceof ErrorHttp) {
     const respuesta = { mensaje: error.message };
