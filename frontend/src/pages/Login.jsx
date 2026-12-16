@@ -41,7 +41,7 @@ export default function Login({ terreno = false }) {
 
     // Renderiza el formulario de login con campos para correo y contraseña, y un botón para enviar
     return (
-        <div className="login">
+        <main className="login">
             <form onSubmit={enviar} className="login-tarjeta">
                 <img src={logo} alt="Frío y Agroindustria" className="login-logo" />
                 <h1>{terreno ? 'Acceso de técnicos' : 'Bienvenido a SIGEF'}</h1>
@@ -69,6 +69,6 @@ export default function Login({ terreno = false }) {
                 </p>
             </form>
             <p className="login-pie">Frío y Agroindustria SpA · SIGEF</p>
-        </div>
+        </main>
     );
 }
