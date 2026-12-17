@@ -178,3 +178,8 @@ body:has(.gamma) { margin: 0; background: #edf2f7; }
 .gamma-continuidad-limite { border-inline-start-color: var(--gamma-error); }
 .gamma-continuidad h2, .gamma-almacenamiento h2 { font-size: 1.15rem; margin-top: 0; }
 .gamma-continuidad p, .gamma-almacenamiento p { overflow-wrap: anywhere; }
+/* Información secundaria: cerrada por defecto y accesible con teclado. */
+.gamma details.gamma-almacenamiento { margin: 1.5rem 0 0; padding: 0; }
+.gamma-almacenamiento > summary { padding: .75rem 1rem; color: var(--gamma-secundario); }
+.gamma-almacenamiento-contenido { padding: 0 1rem 1rem; }
+.gamma-almacenamiento-contenido > p:last-child { margin-bottom: 0; }

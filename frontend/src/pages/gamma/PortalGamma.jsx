@@ -18,7 +18,7 @@ import { leerDescarga, descargarDatos, guardarOperacion, listarOperaciones, sinc
 import Firma from './Firma';
 import ResumenTrabajo from '../../components/ResumenTrabajo';
 import './gamma.css';
-import ContinuidadGamma from './ContinuidadGamma';
+import ContinuidadGamma, { AlmacenamientoGamma } from './ContinuidadGamma';
 import { estadoCola } from '../../utils/continuidadGamma';
 
 const fechaHoy = () => fechaSantiago();
@@ -451,7 +451,7 @@ export default function PortalGamma() {
         <header><Link to="/terreno" aria-label="Ir al inicio de terreno"><img className="gamma-logo" src={logo} alt="Frio y Agroindustria" /></Link><div><h1>Portal de terreno</h1><p>{usuario.nombres} {usuario.apellidos} · {online ? 'Con conexión' : 'Sin conexión'}</p></div><button onClick={() => logout()}>Cerrar sesión</button></header>
         {!inicio && <Link className="gamma-volver" to={obraFormulario ? `/terreno/obras/${obraFormulario}` : '/terreno'}>{obraFormulario ? 'Volver a la obra' : 'Volver al inicio'}</Link>}
         {error && <p role="alert">{error}</p>}{mensaje && rutaMensaje === ubicacion.pathname && <p role="status">{mensaje}</p>}
-        {!cargando && <ContinuidadGamma limite={limite} mostrarEspacio={inicio || ubicacion.pathname === '/terreno/pendientes'} />}
+        {!cargando && <ContinuidadGamma limite={limite} />}
         {cargando ? <p role="status">Cargando datos del dispositivo...</p> : <Routes>
             <Route index element={<>
                 <InstalarGamma />
@@ -471,5 +471,6 @@ export default function PortalGamma() {
             <Route path="recepciones" element={snapshot ? <FormularioTerreno key="FIRMA_RECEPCION" usuarioId={usuarioId} snapshot={snapshot} tipo="FIRMA_RECEPCION" operaciones={operaciones} alGuardar={actualizarCola} bloqueado={limite.bloqueado} /> : <p>Descarga los datos desde el inicio.</p>} />
             <Route path="*" element={<p>Selecciona una opción desde el <Link to="/terreno">inicio de terreno</Link>.</p>} />
         </Routes>}
+        {!cargando && (inicio || ubicacion.pathname === '/terreno/pendientes') && <AlmacenamientoGamma hayPendientes={limite.pendientes > 0} />}
     </main>;
 }

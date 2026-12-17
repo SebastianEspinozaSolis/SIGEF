@@ -4,16 +4,30 @@ import { consultarEspacio, solicitarPersistencia } from '../../utils/continuidad
 
 const espacioVisible = bytes => `${(bytes / (1024 * 1024)).toLocaleString('es-CL', { maximumFractionDigits: 1 })} MB`;
 
-export default function ContinuidadGamma({ limite, mostrarEspacio }) {
+// Los avisos importantes permanecen visibles antes del contenido de cada pantalla.
+export default function ContinuidadGamma({ limite }) {
+    if (!limite.aviso) return null;
+    return <section className={`gamma-panel gamma-continuidad ${limite.bloqueado ? 'gamma-continuidad-limite' : ''}`} role="status" aria-atomic="true">
+        <h2>{limite.bloqueado ? 'Sincroniza antes de crear nuevos registros' : 'Tienes trabajo pendiente de sincronizar'}</h2>
+        <p>{limite.pendientes} operaciones pendientes{limite.dias > 0 ? ` · La más antigua tiene ${limite.dias} días` : ''}.</p>
+        <p className="gamma-ayuda">{limite.bloqueado
+            ? 'Se alcanzaron 100 operaciones o siete días sin confirmar un envío. Puedes consultar tus datos y conservar los borradores ya iniciados. Usa papel para nuevos registros hasta sincronizar.'
+            : 'Al llegar a 100 operaciones o siete días se pausarán los nuevos registros. Sincroniza cuando tengas conexión.'}</p>
+        <Link className="gamma-volver" to="/terreno/pendientes">Ir a pendientes</Link>
+    </section>;
+}
+
+// La información secundaria se consulta al final, sin desplazar las tareas.
+export function AlmacenamientoGamma({ hayPendientes }) {
     const [espacio, setEspacio] = useState(null);
     const [mensaje, setMensaje] = useState('');
     const [ocupado, setOcupado] = useState(false);
     useEffect(() => {
         let activo = true;
         const actualizar = () => {
-            consultarEspacio().then(valor => {
-            if (activo) setEspacio(valor);
-        });
+            consultarEspacio().then(espacioActual => {
+                if (activo) setEspacio(espacioActual);
+            });
         };
         actualizar();
         window.addEventListener('focus', actualizar);
@@ -39,24 +53,19 @@ export default function ContinuidadGamma({ limite, mostrarEspacio }) {
             setOcupado(false);
         }
     }
-    return <>
-        {limite.aviso && <section className={`gamma-panel gamma-continuidad ${limite.bloqueado ? 'gamma-continuidad-limite' : ''}`} role="status" aria-atomic="true">
-            <h2>{limite.bloqueado ? 'Sincroniza antes de crear nuevos registros' : 'Tienes trabajo pendiente de sincronizar'}</h2>
-            <p>{limite.pendientes} operaciones pendientes{limite.dias > 0 ? ` · La más antigua tiene ${limite.dias} días` : ''}.</p>
-            <p className="gamma-ayuda">{limite.bloqueado
-                ? 'Se alcanzaron 100 operaciones o siete días sin confirmar un envío. Puedes consultar tus datos y conservar los borradores ya iniciados. Usa papel para nuevos registros hasta sincronizar.'
-                : 'Al llegar a 100 operaciones o siete días se pausarán los nuevos registros. Sincroniza cuando tengas conexión.'}</p>
-            <Link className="gamma-volver" to="/terreno/pendientes">Ir a pendientes</Link>
-        </section>}
-        {mostrarEspacio && <section className="gamma-panel gamma-almacenamiento" aria-label="Almacenamiento del dispositivo">
-            <h2>Datos guardados en este dispositivo</h2>
-            <p>{espacio?.disponible ? `Este sitio utiliza ${espacioVisible(espacio.usado)}. Cuota estimada del navegador: ${espacioVisible(espacio.capacidad)}.` : 'El navegador no informa el uso y la cuota de almacenamiento de este sitio.'}</p>
-            <p className="gamma-ayuda">Esta cuota no representa el espacio libre total del dispositivo.</p>
-            <p className="gamma-ayuda">{espacio?.persistente === true ? 'Protección del almacenamiento activada. Esto no reemplaza la sincronización.'
-                : 'Evita borrar los datos del navegador mientras tengas trabajo sin enviar.'}</p>
-            {espacio?.puedeSolicitar && espacio.persistente !== true && <button type="button" disabled={ocupado} onClick={proteger}>{ocupado ? 'Solicitando…' : 'Proteger datos sin conexión'}</button>}
+    return <details className="gamma-almacenamiento">
+        <summary>Almacenamiento</summary>
+        <div className="gamma-almacenamiento-contenido">
+            <p><strong>Espacio utilizado:</strong> {espacio?.disponible ? espacioVisible(espacio.usado) : 'No disponible en este navegador'}</p>
+            <p className="gamma-ayuda">Tus obras y registros se guardan en este navegador para trabajar sin conexión.</p>
+            {espacio?.persistente === true && <p className="gamma-ayuda">Protección del almacenamiento activada. Recuerda sincronizar tus registros.</p>}
+            {hayPendientes && <p className="gamma-ayuda">No borres los datos del navegador mientras tengas trabajo pendiente de envío.</p>}
+            {espacio?.puedeSolicitar && espacio.persistente !== true && <>
+                <p className="gamma-ayuda">Puedes solicitar al navegador que conserve estos datos frente a su limpieza automática.</p>
+                <button type="button" disabled={ocupado} onClick={proteger}>{ocupado ? 'Solicitando…' : 'Proteger datos sin conexión'}</button>
+            </>}
             {espacio && !espacio.puedeSolicitar && espacio.persistente !== true && <p className="gamma-ayuda">Este navegador no permite solicitar protección del almacenamiento.</p>}
             {mensaje && <p role="status">{mensaje}</p>}
-        </section>}
-    </>;
+        </div>
+    </details>;
 }
