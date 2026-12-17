@@ -14,19 +14,35 @@ export async function api(ruta, { method = 'GET', body, archivo = false, sesion,
     const claveToken = area === 'gamma' ? 'gamma-token' : 'token';
     const token = localStorage.getItem(claveToken); //Comprueba si hay token
 
-    //El token lo agrega a la cabecera de peticion 
-    const respuesta = await fetch(`${API_URL}${ruta}`, {
-        method,
-        signal,
-        headers: {
-            'Content-Type': 'application/json',
-            ...(token && { Authorization: `Bearer ${token}` }),
+    let respuesta;
+    let datos;
+    try {
+        // El token se agrega a la cabecera de la petición.
+        respuesta = await fetch(`${API_URL}${ruta}`, {
+            method,
+            signal,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
-        body: body ? JSON.stringify(body) : undefined, // Solo agrega body JSON si hay contenido
-    });
+            body: body ? JSON.stringify(body) : undefined, // Solo agrega body JSON si hay contenido
+        });
 
-    if (archivo && respuesta.ok) return respuesta.blob();
-    const datos = await respuesta.json().catch(() => ({})); // Evita errores si la respuesta no es JSON
+        if (archivo && respuesta.ok) return await respuesta.blob();
+        datos = await respuesta.json().catch(error => {
+            // Una respuesta sin JSON usa el mensaje general; un corte de red sí debe notificarse.
+            if (error instanceof SyntaxError) return {};
+            throw error;
+        });
+    } catch (error) {
+        // Conserva las cancelaciones para que los hooks no las muestren como errores.
+        signal?.throwIfAborted();
+        if (error.name === 'AbortError') throw error;
+        if (error instanceof TypeError) {
+            throw new Error('No se pudo completar la solicitud. Intenta nuevamente en unos momentos. Si el problema continúa, verifica tu conexión.', { cause: error });
+        }
+        throw error;
+    }
     // Cancelar una lectura no debe tratarse como un fallo ni cerrar la sesión.
     signal?.throwIfAborted();
 
