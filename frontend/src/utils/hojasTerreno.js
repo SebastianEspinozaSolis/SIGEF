@@ -29,33 +29,67 @@ export function unidadesObra(obra) {
 }
 
 
-// El saldo descargado ya descuenta consumos del servidor: resta solo el avance local adicional.
-export function misMateriales(snapshot, operaciones = []) {
-    const clave = h => `${h.id_detalle_presupuesto}:${h.numero_unidad ?? 1}`;
-    const servidor = new Map((snapshot.hojas || []).map(h => [clave(h),h]));
+// Trabajamos en milésimas para sumar cantidades sin acumular errores decimales.
+const milesCantidad = cantidad => Math.round(Number(cantidad || 0) * 1000);
+const claveHoja = hoja => `${hoja.id_detalle_presupuesto}:${hoja.numero_unidad ?? 1}`;
+
+// Cada hoja reserva solo su última cantidad guardada, menos lo ya incluido en la descarga.
+function consumosLocales(snapshot, operaciones) {
+    const servidor = new Map((snapshot.hojas || []).map(hoja => [claveHoja(hoja), hoja]));
     const ultimas = new Map();
-    for (const op of operaciones) {
-        if (op.tipo === 'HOJA' && !['rechazada','sustituida'].includes(op.estado)) ultimas.set(clave(op.datos),op);
-    }
-    const adicionales = new Map();
-    const miles = n => Math.round(Number(n || 0)*1000);
-    for (const [id,op] of ultimas) {
-        const previa = servidor.get(id);
-        if (previa?.id_operacion_offline && previa.id_operacion_offline === op.id_operacion_offline) continue;
-        for (const m of op.datos.materiales || []) {
-            const antes = (previa?.materiales || []).find(x => Number(x.id_movimiento_asignacion)===Number(m.id_movimiento_asignacion));
-            const asignacion = Number(m.id_movimiento_asignacion);
-            adicionales.set(asignacion,(adicionales.get(asignacion) || 0)+Math.max(0,miles(m.cantidad)-miles(antes?.cantidad)));
+    for (const operacion of operaciones) {
+        if (operacion.tipo === 'HOJA' && !['rechazada', 'sustituida'].includes(operacion.estado)) {
+            ultimas.set(claveHoja(operacion.datos), operacion);
         }
     }
-    const articulos = new Map();
-    for (const a of snapshot.asignaciones || []) {
-        const cantidad = Math.max(0,miles(a.cantidad_disponible)-(adicionales.get(Number(a.id_movimiento_asignacion)) || 0));
-        if (!cantidad) continue;
-        const id = Number(a.id_articulo);
-        const actual = articulos.get(id) || {id_articulo:id,codigo_interno:a.codigo_interno,nombre:a.nombre,unidad_medida:a.unidad_medida,miles:0};
-        actual.miles += cantidad;
-        articulos.set(id,actual);
+    const consumos = [];
+    for (const [clave, operacion] of ultimas) {
+        const previa = servidor.get(clave);
+        if (previa?.id_operacion_offline && previa.id_operacion_offline === operacion.id_operacion_offline) continue;
+        const obra = (snapshot.obras || []).find(item => Number(item.id_obra) === Number(operacion.datos.id_obra));
+        const tarea = obra?.tareas?.find(item => Number(item.id_detalle_presupuesto) === Number(operacion.datos.id_detalle_presupuesto));
+        for (const material of operacion.datos.materiales || []) {
+            const antes = previa?.materiales?.find(item => Number(item.id_movimiento_asignacion) === Number(material.id_movimiento_asignacion));
+            const cantidad = Math.max(0, milesCantidad(material.cantidad) - milesCantidad(antes?.cantidad));
+            if (cantidad) consumos.push({clave_hoja: clave, id_asignacion: Number(material.id_movimiento_asignacion),
+                cantidad: cantidad / 1000, obra: obra?.nombre_obra || `Obra ${operacion.datos.id_obra}`,
+                tarea: tarea?.descripcion || 'Hoja de servicio', numero_unidad: operacion.datos.numero_unidad ?? 1});
+        }
     }
-    return [...articulos.values()].map(({miles,...a}) => ({...a,cantidad:miles/1000})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    return consumos;
+}
+
+// La cantidad del formulario es acumulada: recupera lo confirmado de esta hoja y reserva las otras.
+export function limiteMaterialHoja(snapshot, operaciones, idAsignacion, idDetalle, numeroUnidad = 1) {
+    const clave = claveHoja({id_detalle_presupuesto: idDetalle, numero_unidad: numeroUnidad});
+    const asignacion = (snapshot.asignaciones || []).find(item => Number(item.id_movimiento_asignacion) === Number(idAsignacion));
+    const hoja = (snapshot.hojas || []).find(item => claveHoja(item) === clave);
+    const confirmado = hoja?.materiales?.find(item => Number(item.id_movimiento_asignacion) === Number(idAsignacion));
+    const otrasHojas = consumosLocales(snapshot, operaciones)
+        .filter(item => item.id_asignacion === Number(idAsignacion) && item.clave_hoja !== clave)
+        .reduce((total, item) => total + milesCantidad(item.cantidad), 0);
+    return (milesCantidad(confirmado?.cantidad) + Math.max(0, milesCantidad(asignacion?.cantidad_disponible) - otrasHojas)) / 1000;
+}
+
+export function misMateriales(snapshot, operaciones = []) {
+    const consumos = consumosLocales(snapshot, operaciones);
+    const articulos = new Map();
+    for (const asignacion of snapshot.asignaciones || []) {
+        const pendientes = consumos.filter(item => item.id_asignacion === Number(asignacion.id_movimiento_asignacion));
+        const reservado = pendientes.reduce((total, item) => total + milesCantidad(item.cantidad), 0);
+        const saldo = milesCantidad(asignacion.cantidad_disponible);
+        if (!saldo && !reservado) continue;
+        const id = Number(asignacion.id_articulo);
+        const actual = articulos.get(id) || {id_articulo: id, codigo_interno: asignacion.codigo_interno,
+            nombre: asignacion.nombre, unidad_medida: asignacion.unidad_medida,
+            saldo: 0, reservado: 0, disponible: 0, consumos_pendientes: []};
+        actual.saldo += saldo;
+        actual.reservado += reservado;
+        actual.disponible += Math.max(0, saldo - reservado);
+        actual.consumos_pendientes.push(...pendientes);
+        articulos.set(id, actual);
+    }
+    return [...articulos.values()].map(({saldo, reservado, disponible, ...articulo}) => ({...articulo,
+        cantidad: disponible / 1000, cantidad_confirmada: saldo / 1000, cantidad_pendiente: reservado / 1000
+    })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }

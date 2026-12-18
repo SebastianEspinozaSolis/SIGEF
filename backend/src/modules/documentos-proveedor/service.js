@@ -14,6 +14,9 @@ const { costoRecepcion } = require('../recepciones-compra/service');
 
 // Los vínculos se conservan: una guía solo puede pertenecer a una factura.
 const relaciones = `${totalNotasCreditoSql} AS total_notas_credito,
+        COALESCE((SELECT SUM(nota.monto_neto_correccion) FROM documento_tributario nota
+            WHERE nota.id_documento_referencia=d.id_documento AND nota.tipo_documento='nota_credito'
+            AND nota.id_proveedor=d.id_proveedor),0) AS total_neto_notas_credito,
         (SELECT ref.folio FROM documento_tributario ref WHERE ref.id_documento=d.id_documento_referencia) AS folio_documento_referencia,
         ${documentosGuiasSql} AS documentos_guias,
         EXISTS (SELECT 1 FROM documento_tributario guia WHERE guia.id_factura=d.id_documento) AS es_factura_guias,
@@ -198,6 +201,10 @@ async function guardar(proveedor, datos, responsable, documento) {
             if (original.tipo_documento !== 'factura' || original.id_proveedor !== idProveedor) throw new ErrorHttp(400, 'Selecciona una factura del mismo proveedor');
             // La NC conserva la tasa de su factura; el formulario no puede elegir otra.
             cabecera.tasa_iva = original.tasa_iva;
+            // El redondeo del IVA puede dejar saldo total aunque las notas ya agoten el neto.
+            // La factura sigue bloqueada para serializar también las notas simultáneas.
+            if (escalar(cabecera.monto_neto_correccion, 2) + escalar(original.total_neto_notas_credito ?? '0', 2)
+                > escalar(original.total_neto, 2)) throw new ErrorHttp(409, 'La rebaja supera el neto pendiente de la factura');
             if (String(original.saldo_pendiente).startsWith('-') || escalar(original.saldo_pendiente, 2) === 0n || escalar(calcular(cabecera, []).total, 2) > escalar(original.saldo_pendiente, 2)) throw new ErrorHttp(409, 'La rebaja supera el saldo pendiente de la factura');
         }
         if (guias.length && id !== null) throw new ErrorHttp(409, 'Los vínculos de una factura de guías no se pueden reemplazar');

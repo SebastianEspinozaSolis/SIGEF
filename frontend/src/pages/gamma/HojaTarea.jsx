@@ -3,7 +3,7 @@
  * Permite guardar avances o completar la hoja. Guarda localmente para sincronizar después, manteniendo separadas las unidades de una misma tarea.
  */
 
-import { hojaActual, identidadMaterial } from '../../utils/hojasTerreno';
+import { hojaActual, identidadMaterial, limiteMaterialHoja } from '../../utils/hojasTerreno';
 import { nombreUnidad } from '../../utils/movimientos';
 import { fechaSantiago } from '../../utils/fechas';
 import { useRef, useState } from 'react';
@@ -83,6 +83,12 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
             setFallo('La obra está declarada sin materiales. Conserva este borrador y solicita al supervisor actualizar la obra; después descarga los datos.');
             return;
         }
+        // Comprueba también al guardar: los límites HTML no sustituyen esta revisión local.
+        if (datos.materiales.some(material => Number(material.cantidad) > limiteMaterialHoja(
+            snapshot, operaciones, material.id_movimiento_asignacion, tarea.id_detalle_presupuesto, numeroUnidad))) {
+            setFallo('El consumo supera el saldo disponible. Revisa los consumos pendientes en Mis materiales.');
+            return;
+        }
         envio.current=true;
         setOcupado(true);
         try {
@@ -136,7 +142,7 @@ export default function HojaTarea({ usuarioId, snapshot, operaciones, obra, tare
                     <label className="gamma-material-seleccion"><input type="checkbox" checked={!!seleccionado} disabled={obra.sin_materiales || usado>0}
                         onChange={evento=>seleccionarMaterial(asignacion.id_movimiento_asignacion,evento.target.checked)} />Utilicé {asignacion.nombre}{asignacion.unidad_medida ? ` · ${nombreUnidad(asignacion.unidad_medida)}` : ''}</label>
                     {seleccionado && <label>Cantidad utilizada<input aria-label={`Cantidad utilizada de ${asignacion.nombre}`} type="number" required={!!seleccionado} disabled={obra.sin_materiales || !seleccionado}
-                        min={usado || paso} max={usado+Number(asignacion.cantidad_disponible)} step={paso} value={seleccionado?.cantidad ?? ''}
+                        min={usado || paso} max={limiteMaterialHoja(snapshot,operaciones,asignacion.id_movimiento_asignacion,tarea.id_detalle_presupuesto,numeroUnidad)} step={paso} value={seleccionado?.cantidad ?? ''}
                         onChange={evento=>material(asignacion.id_movimiento_asignacion,evento.target.value)} /></label>}
                 </div>;
             })}

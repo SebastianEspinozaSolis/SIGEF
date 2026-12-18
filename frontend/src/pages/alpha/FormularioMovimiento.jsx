@@ -5,11 +5,12 @@ import { nombreUnidad } from '../../utils/movimientos';
  */
 
 import { pesos, evitarCambioConRueda } from '../../utils/importes';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import SelectorPaginado from '../../components/SelectorPaginado';
 import { api } from '../../api/cliente';
 import { useAuth } from '../../context/AuthContext';
 import { cantidadVisible, limiteCantidadMovimiento, nombresMovimiento as nombres } from '../../utils/movimientos';
+import { confirmarPrimerMovimiento } from '../../utils/confirmarUnidadArticulo';
 export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,onConfirmado,justificacionInicial='',conteo=null}) {
     const {usuario}=useAuth();
     const almacenamiento=`movimiento-${usuario.id_usuario}-${idArticulo}-${tipo}${tipo==='AJUSTE'?`-${conteo?.id_inventario}`:''}`;
@@ -31,6 +32,7 @@ export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,
     const [error,setError]=useState('');
     const [errores,setErrores]=useState({});
     const [ok,setOk]=useState('');
+    const envio=useRef(false);
     const necesitaOrigen=['REVERSA','DEVOLUCION_PROVEEDOR'].includes(tipo);
     const necesitaReceptor=tipo==='USO_INTERNO';
     const limite=limiteCantidadMovimiento(tipo,disponible,original?.cantidad_disponible);
@@ -42,6 +44,7 @@ export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,
     const avisoCantidad=excedida ? ajuste ? `Usa el mismo sentido y como máximo la diferencia pendiente: ${cantidadVisible(restanteConteo)} ${nombreUnidad(unidad)}.` : `La cantidad supera el disponible para esta operación: ${cantidadVisible(limite)} ${nombreUnidad(unidad)}.` : '';
     async function guardar(evento) {
         evento.preventDefault();
+        if (envio.current) return;
         if (tipo==='AJUSTE' && !conteo) {
             setError('Abre el ajuste desde el último conteo finalizado del artículo.');
             return;
@@ -50,27 +53,28 @@ export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,
             setError(avisoCantidad);
             return;
         }
-        const solicitud=pendiente||{
-            id_operacion:crypto.randomUUID(),tipo_movimiento:tipo,cantidad,justificacion,
-            ...(tipo==='AJUSTE'&&{id_inventario:conteo.id_inventario}),
-            ...(tipo==='INGRESO'&&{costo_unitario:costo}),
-            ...(tipo==='EGRESO'&&{id_obra:obra?.id_obra}),
-            ...(necesitaReceptor&&{id_usuario_receptor:receptor?.id_usuario}),
-            ...(necesitaOrigen&&tipo!=='REVERSA'&&{id_movimiento_origen:original?.id_movimiento}),
-            ...(tipo==='REVERSA'&&{id_movimiento_revertido:original?.id_movimiento}),
-        };
-        try{
-            sessionStorage.setItem(almacenamiento,JSON.stringify(solicitud));
-        }catch{
-            setError('No se pudo conservar la confirmación en este navegador. Revisa el almacenamiento antes de continuar.');
-            return;
-        }
-        setPendiente(solicitud);
+        envio.current=true;
         setGuardando(true);
         setError('');
         setErrores({});
         setOk('');
         try {
+            if (!pendiente && !await confirmarPrimerMovimiento([idArticulo])) return;
+            const solicitud=pendiente||{
+                id_operacion:crypto.randomUUID(),tipo_movimiento:tipo,cantidad,justificacion,
+                ...(tipo==='AJUSTE'&&{id_inventario:conteo.id_inventario}),
+                ...(tipo==='INGRESO'&&{costo_unitario:costo}),
+                ...(tipo==='EGRESO'&&{id_obra:obra?.id_obra}),
+                ...(necesitaReceptor&&{id_usuario_receptor:receptor?.id_usuario}),
+                ...(necesitaOrigen&&tipo!=='REVERSA'&&{id_movimiento_origen:original?.id_movimiento}),
+                ...(tipo==='REVERSA'&&{id_movimiento_revertido:original?.id_movimiento}),
+            };
+            try{
+                sessionStorage.setItem(almacenamiento,JSON.stringify(solicitud));
+            }catch{
+                throw new Error('No se pudo conservar la confirmación en este navegador. Revisa el almacenamiento antes de continuar.');
+            }
+            setPendiente(solicitud);
             const registro=await api(`/api/movimientos/${idArticulo}`,{method:'POST',body:solicitud});
             setPendiente(null);
             sessionStorage.removeItem(almacenamiento);
@@ -89,6 +93,7 @@ export default function FormularioMovimiento({disponible,tipo,unidad,idArticulo,
         }
         }
         finally{
+            envio.current=false;
             setGuardando(false);
         }
     }

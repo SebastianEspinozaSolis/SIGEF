@@ -165,6 +165,17 @@ async function guardarHoja(client, entrada, usuario, uuid) {
     }
     if (anterior && (anterior.estado === 'Completada' || anterior.id_usuario !== usuario || anterior.id_operacion_offline !== datosOperacion.operacion_base)) throw new ErrorHttp(409, 'La hoja fue completada o modificada. Descarga los datos antes de continuar');
     if (!anterior && datosOperacion.operacion_base) throw new ErrorHttp(409, 'Falta sincronizar la version anterior de esta hoja');
+    // Una descarga antigua puede conservar preguntas eliminadas. Se archivan sin vínculo al catálogo.
+    // Consultar también otras tareas evita aceptar un identificador ajeno como si estuviera eliminado.
+    const fueraDelCatalogo = datosOperacion.respuestas.filter(respuesta => respuesta.id_item != null
+        && !items.some(item => item.id_item === respuesta.id_item)).map(respuesta => respuesta.id_item);
+    if (fueraDelCatalogo.length) {
+        const existentes = (await client.query('SELECT id_item,id_tarea FROM item_checklist WHERE id_item=ANY($1::int[]) FOR SHARE', [fueraDelCatalogo])).rows;
+        if (existentes.some(item => item.id_tarea !== detalle.id_tarea)) invalido('La comprobacion no pertenece a esta tarea');
+        datosOperacion = {...datosOperacion, respuestas: datosOperacion.respuestas.map(respuesta =>
+            fueraDelCatalogo.includes(respuesta.id_item) && !existentes.some(item => item.id_item === respuesta.id_item)
+                ? {...respuesta, id_item: null} : respuesta)};
+    }
     const copiadas = anterior ? (await client.query('SELECT id_item,pregunta FROM respuesta_checklist WHERE id_hoja_servicio=$1 ORDER BY id_respuesta', [anterior.id_hoja_servicio])).rows : items;
     if (copiadas.some(item => !datosOperacion.respuestas.some(respuesta => respuesta.id_item === item.id_item && respuesta.pregunta === item.pregunta))) invalido('Conserva las comprobaciones originales; si alguna no corresponde, indica No aplica');
     if (datosOperacion.respuestas.some(respuesta => respuesta.id_item != null && !copiadas.some(item => item.id_item === respuesta.id_item) && !items.some(item => item.id_item === respuesta.id_item))) invalido('La comprobacion no pertenece a esta tarea');

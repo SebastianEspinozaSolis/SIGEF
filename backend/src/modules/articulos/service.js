@@ -61,6 +61,7 @@ const columnas = `a.id_articulo, a.codigo_interno, a.codigo_barras, a.nombre,
         AND m.cantidad>COALESCE((SELECT SUM(abs(r.cantidad)) FROM movimiento_cardex r WHERE r.tipo_movimiento='REVERSA' AND r.id_movimiento_revertido=m.id_movimiento),0)
         ORDER BY m.fecha_hora DESC, m.id_movimiento DESC LIMIT 1) AS ultimo_costo_compra,
     a.stock_minimo, a.stock_actual, a.stock_comprometido, a.precio_pmp, a.activo,
+    EXISTS (SELECT 1 FROM movimiento_cardex historial WHERE historial.id_articulo=a.id_articulo) AS tiene_movimientos,
     (a.stock_actual - a.stock_comprometido) AS stock_disponible,
     (a.stock_actual - a.stock_comprometido <= a.stock_minimo) AS stock_critico`;
 
@@ -105,6 +106,13 @@ async function guardar(datos, idResponsable, idArticulo) {
             const resultadoConsulta = await client.query('SELECT * FROM articulo WHERE id_articulo = $1 FOR UPDATE', [id]);
             anterior = resultadoConsulta.rows[0];
             if (!anterior) throw new ErrorHttp(404, 'Artículo no encontrado');
+            // El bloqueo del artículo también serializa esta revisión con su primer movimiento.
+            if (anterior.unidad_medida !== articulo.unidad_medida) {
+                const historial = await client.query('SELECT id_movimiento FROM movimiento_cardex WHERE id_articulo=$1 LIMIT 1', [id]);
+                if (historial.rows.length) throw new ErrorHttp(409, 'La unidad de medida no puede cambiarse después del primer movimiento', {
+                    unidad_medida: 'Este artículo ya tiene movimientos registrados.'
+                });
+            }
             if (['nombre', 'unidad_medida'].some(campo => anterior[campo] !== articulo[campo])) {
                 const facturado = await client.query(`SELECT d.id_documento FROM documento_tributario d
                     JOIN movimiento_cardex m ON m.id_obra=d.id_obra WHERE d.id_proveedor IS NULL AND d.tipo_documento='factura'

@@ -171,7 +171,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                     {errores[campo] && <small id={`error-${campo}`}>{errores[campo]}</small>}
                 </label>)}
                 <label>Unidad de medida *
-                    <select name="unidad_medida" value={formulario.unidad_medida} required onChange={cambiar}
+                    <select name="unidad_medida" value={formulario.unidad_medida} required onChange={cambiar} disabled={Boolean(registroInicial?.tiene_movimientos)}
                         aria-invalid={Boolean(errores.unidad_medida)}>
                         <option value="">Selecciona una unidad</option>
                         {formulario.unidad_medida && !unidades.some(([codigo]) => codigo === formulario.unidad_medida)
@@ -179,6 +179,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                         {unidades.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
                     </select>
                     {errores.unidad_medida && <small>{errores.unidad_medida}</small>}
+                    {registroInicial?.tiene_movimientos && <small>La unidad no puede modificarse porque el artículo ya tiene movimientos.</small>}
                 </label>
                 <label>Categoría *
                     <select name="id_categoria" value={formulario.id_categoria} required onChange={cambiar}>
@@ -243,7 +244,7 @@ export default function Articulos({ soloFormulario = false, registroInicial = nu
                         <td>{articulo.bodega_sector || '—'}<p>{articulo.ubicacion_bodega || '—'}</p></td>
                         <td>{cantidadConUnidad(articulo.stock_disponible, articulo.unidad_medida)}</td>
                         <td>{cantidadConUnidad(articulo.stock_minimo, articulo.unidad_medida)}</td>
-                        <td><button type="button" disabled={guardando || !articulo.activo} title={!articulo.activo ? 'Artículo inactivo' : undefined} onClick={() => navigate(`/inventario/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button>
+                        <td><button type="button" disabled={guardando} onClick={() => navigate(`/inventario/articulos/${articulo.id_articulo}/movimientos`)}>Movimientos</button>
                             <button type="button" disabled={guardando} onClick={() => editar(articulo)}>Editar</button>
                             <button type="button" aria-expanded={detalleAbierto === articulo.id_articulo} aria-controls={`detalle-articulo-${articulo.id_articulo}`}
                                 onClick={() => setDetalleAbierto(detalleAbierto === articulo.id_articulo ? null : articulo.id_articulo)}>

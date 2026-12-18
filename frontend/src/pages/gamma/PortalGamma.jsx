@@ -191,7 +191,14 @@ function MisMateriales({ snapshot, operaciones }) {
         {!materiales.length && <div className="gamma-panel"><strong>Sin materiales pendientes de usar</strong><p className="gamma-ayuda">Si recibiste una nueva entrega, sincroniza para actualizar los datos.</p></div>}
         <div className="gamma-materiales-lista">{materiales.map(material => <article className="gamma-panel gamma-material-fila" key={material.id_articulo}>
             <div><h3>{material.nombre}</h3>{material.codigo_interno && <p className="gamma-ayuda">{material.codigo_interno}</p>}</div>
-            <div className="gamma-material-cantidad"><strong>{cantidadVisible(material.cantidad)}</strong>
+            {!!material.cantidad_pendiente && <details>
+                <summary>{cantidadVisible(material.cantidad_pendiente)} pendientes de actualizar en el saldo</summary>
+                <p className="gamma-ayuda">Saldo de la última descarga: {cantidadVisible(material.cantidad_confirmada)}. Disponible para registrar: {cantidadVisible(material.cantidad)}.</p>
+                <ul>{material.consumos_pendientes.map((consumo, indice) => <li key={`${consumo.clave_hoja}:${consumo.id_asignacion}:${indice}`}>
+                    {consumo.obra} · {consumo.tarea} · Unidad {consumo.numero_unidad}: {cantidadVisible(consumo.cantidad)} {material.unidad_medida}
+                </li>)}</ul>
+            </details>}
+            <div className="gamma-material-cantidad"><span>Disponible</span><strong>{cantidadVisible(material.cantidad)}</strong>
                 <span>{({UN: Number(material.cantidad) === 1 ? 'unidad' : 'unidades', M: Number(material.cantidad) === 1 ? 'metro' : 'metros', M2:'m²', M3:'m³', KG: Number(material.cantidad) === 1 ? 'kilogramo' : 'kilogramos', L: Number(material.cantidad) === 1 ? 'litro' : 'litros'})[material.unidad_medida] || material.unidad_medida}</span></div>
         </article>)}</div>
     </section>;
